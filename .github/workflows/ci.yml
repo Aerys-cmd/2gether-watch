@@ -121,7 +121,8 @@ jobs:
   playwright-e2e:
     needs: changes
     if: needs.changes.outputs.playwright == 'true'
-    runs-on: ubuntu-latest
+    # ubuntu-latest is now 26.04, which Playwright 1.59 cannot install browser deps for.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
 
