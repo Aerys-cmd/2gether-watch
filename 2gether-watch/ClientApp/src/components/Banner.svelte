@@ -1,0 +1,42 @@
+<script lang="ts">
+  import Icon from "./Icon.svelte";
+  import type { RoomStatus } from "../lib/room/room.svelte";
+
+  let { status, onRetry, onResync }: { status: RoomStatus; onRetry: () => void; onResync: () => void } = $props();
+</script>
+
+{#if status.kind === "peer-reconnecting"}
+  <div class="banner" role="status" data-testid="banner">
+    <span class="ico warn"><Icon name="refresh" size={18} /></span>
+    <span class="text">Reconnecting to {status.names.join(", ")}… {status.names.length === 1 ? "everyone else is fine." : ""}</span>
+  </div>
+{:else if status.kind === "reconnecting"}
+  <div class="banner" role="status" data-testid="banner">
+    <span class="ico warn"><Icon name="refresh" size={18} /></span>
+    <span class="text">Connection dropped. Reconnecting, no need to reload…</span>
+  </div>
+{:else if status.kind === "offline"}
+  <div class="banner" role="alert" data-testid="banner">
+    <span class="ico bad"><Icon name="refresh" size={18} /></span>
+    <span class="text">You're offline. Trying again (attempt {status.attempt})…</span>
+    <button class="btn small" onclick={onRetry}>Retry now</button>
+  </div>
+{:else if status.kind === "blocked"}
+  <div class="banner" role="alert" data-testid="banner">
+    <span class="ico warn"><Icon name="alert" size={18} /></span>
+    <span class="text">The room is playing. Your browser needs one tap to join in.</span>
+    <button class="btn small primary" onclick={onResync}>Resync</button>
+  </div>
+{/if}
+
+<style>
+  .banner {
+    display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; min-height: 44px;
+    border-radius: 12px; background: rgba(14, 13, 11, 0.92); border: 1px solid var(--line-2);
+    font-size: 14px; max-width: min(560px, calc(100% - 24px)); pointer-events: auto;
+  }
+  .text { flex-grow: 1; }
+  .ico { display: flex; }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+</style>

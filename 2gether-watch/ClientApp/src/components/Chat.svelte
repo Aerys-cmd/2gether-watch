@@ -1,0 +1,79 @@
+<script lang="ts">
+  import Icon from "./Icon.svelte";
+  import type { ChatItem } from "../lib/room/room.svelte";
+
+  let { items, onSend, alone = false, colorOf }:
+    { items: ChatItem[]; onSend: (text: string) => void; alone?: boolean; colorOf: (from: string) => string } = $props();
+
+  let text = $state("");
+  let list: HTMLElement | undefined = $state();
+  let stick = true;
+
+  const fmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
+  $effect.pre(() => {
+    void items.length;
+    if (list) stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  });
+  $effect(() => {
+    void items.length;
+    if (list && stick) list.scrollTop = list.scrollHeight;
+  });
+
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
+    if (!text.trim()) return;
+    onSend(text);
+    text = "";
+  }
+</script>
+
+<div class="chat">
+  <h2 class="title">Chat</h2>
+  <div class="list" bind:this={list} aria-live="polite" data-testid="chat-list">
+    {#if items.length === 0}
+      <p class="empty">{alone ? "Messages show up here once someone joins." : "Say hi. Only people in this room see messages."}</p>
+    {/if}
+    {#each items as item (item.id)}
+      {#if item.kind === "system"}
+        <div class="sys">{item.text} · {fmt.format(item.ts)}</div>
+      {:else}
+        <div class="msg">
+          <div class="meta"><span class="who" style:color={colorOf(item.from)}>{item.from === "self" ? "You" : item.name}</span><span class="time">{fmt.format(item.ts)}</span></div>
+          <div class="text">{item.text}</div>
+        </div>
+      {/if}
+    {/each}
+  </div>
+  <form class="compose" onsubmit={submit}>
+    <label class="sr-only" for="chat-input">Message</label>
+    <input id="chat-input" class="field" placeholder="Message everyone…" bind:value={text} maxlength="2000" autocomplete="off" enterkeyhint="send" data-testid="chat-input" />
+    <button class="send" type="submit" aria-label="Send" disabled={!text.trim()}><Icon name="send" size={18} /></button>
+  </form>
+</div>
+
+<style>
+  .chat { display: flex; flex-direction: column; gap: 12px; min-height: 0; height: 100%; }
+  .title { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .list { flex-grow: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; overscroll-behavior: contain; }
+  .empty { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+  .sys { font-size: 13px; color: var(--muted); }
+  .msg { display: flex; flex-direction: column; gap: 2px; }
+  .meta { display: flex; gap: 8px; align-items: baseline; }
+  .who { font-size: 12px; font-weight: 600; }
+  .time { font-size: 11px; color: var(--muted); }
+  .text { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .compose { display: flex; gap: 8px; flex-shrink: 0; }
+  .compose .field { flex-grow: 1; }
+  .send {
+    width: 44px; height: 44px; border-radius: var(--radius); border: 0; background: var(--raise); color: var(--accent);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  @media (max-width: 899px) {
+    .title { display: none; }
+    .text { font-size: 15px; }
+    .compose .field, .send { height: 48px; }
+    .send { width: 48px; border-radius: 12px; }
+    .compose .field { border-radius: 12px; font-size: 16px; } /* 16px stops iOS zooming on focus */
+  }
+</style>

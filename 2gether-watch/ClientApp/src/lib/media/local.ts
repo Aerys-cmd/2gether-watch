@@ -1,0 +1,110 @@
+import type { LaneTracks } from "../rtc/peer-link";
+import { emptyLanes } from "../rtc/peer-link";
+
+export type MediaKind = "mic" | "camera" | "screen";
+
+export class MediaError extends Error {}
+
+function explain(err: unknown, what: string): MediaError {
+  const name = (err as DOMException)?.name;
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return new MediaError(`${what} is blocked. Allow it from the icon in your browser's address bar.`);
+  if (name === "NotFoundError" || name === "OverconstrainedError") return new MediaError(`No ${what.toLowerCase()} found on this device.`);
+  if (name === "NotReadableError") return new MediaError(`${what} is in use by another app.`);
+  return new MediaError(`Couldn't start the ${what.toLowerCase()}.`);
+}
+
+export const canShareScreen = (): boolean => typeof navigator.mediaDevices?.getDisplayMedia === "function";
+
+/**
+ * Our own microphone, camera and screen share. Nothing is requested on page load:
+ * permission prompts before anyone has joined cost more visitors than they gain.
+ */
+export class LocalMedia {
+  tracks: LaneTracks = emptyLanes();
+  micOn = false;
+
+  constructor(private readonly onChange: (tracks: LaneTracks) => void) {}
+
+  get cameraOn(): boolean { return !!this.tracks.camera; }
+  get screenOn(): boolean { return !!this.tracks.screen; }
+
+  async toggleMic(): Promise<void> {
+    const t = this.tracks.mic;
+    if (t && t.readyState === "live") {
+      t.enabled = !t.enabled;
+      this.micOn = t.enabled;
+      this.emit();
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (err) {
+      throw explain(err, "Microphone");
+    }
+    this.set({ mic: stream.getAudioTracks()[0] ?? null });
+    this.micOn = true;
+    this.emit();
+  }
+
+  async toggleCamera(): Promise<void> {
+    if (this.tracks.camera) {
+      this.tracks.camera.stop();
+      this.set({ camera: null });
+      this.emit();
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24 } } });
+    } catch (err) {
+      throw explain(err, "Camera");
+    }
+    const track = stream.getVideoTracks()[0] ?? null;
+    if (track) track.onended = () => { if (this.tracks.camera === track) { this.set({ camera: null }); this.emit(); } };
+    this.set({ camera: track });
+    this.emit();
+  }
+
+  async toggleScreen(): Promise<void> {
+    if (this.tracks.screen) {
+      this.stopScreen();
+      return;
+    }
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: true });
+    } catch (err) {
+      if ((err as DOMException)?.name === "NotAllowedError") return; // user cancelled the picker
+      throw explain(err, "Screen sharing");
+    }
+    const video = stream.getVideoTracks()[0] ?? null;
+    if (video) {
+      video.contentHint = "detail";
+      video.onended = () => this.stopScreen(); // the browser's own "Stop sharing" bar
+    }
+    this.set({ screen: video, screenAudio: stream.getAudioTracks()[0] ?? null });
+    this.emit();
+  }
+
+  stopAll(): void {
+    for (const t of Object.values(this.tracks)) t?.stop();
+    this.tracks = emptyLanes();
+    this.micOn = false;
+    this.emit();
+  }
+
+  private stopScreen(): void {
+    this.tracks.screen?.stop();
+    this.tracks.screenAudio?.stop();
+    this.set({ screen: null, screenAudio: null });
+    this.emit();
+  }
+
+  private set(patch: Partial<LaneTracks>): void {
+    this.tracks = { ...this.tracks, ...patch };
+  }
+
+  private emit(): void { this.onChange(this.tracks); }
+}

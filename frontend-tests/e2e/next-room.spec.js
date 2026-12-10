@@ -1,0 +1,176 @@
+/**
+ * E2E tests for the rebuilt Svelte room at /next/room/{id}.
+ *
+ * Runtime state is read through window.room2 (the Room instance), the same way the
+ * legacy tests use window.rtcActions. A small WebM fixture is served through
+ * page.route so video sync can be tested without the network or YouTube.
+ */
+const { test, expect, devices } = require("@playwright/test");
+const fs = require("fs");
+const path = require("path");
+
+const CLIP_URL = "https://fixtures.2gether.test/clip.webm";
+const clip = fs.readFileSync(path.join(__dirname, "..", "fixtures", "clip.webm"));
+
+// Media elements only allow seeking when the server honours Range requests.
+function serveClip(route) {
+  const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers()["range"] ?? "");
+  if (!range) return route.fulfill({ status: 200, contentType: "video/webm", headers: { "Accept-Ranges": "bytes" }, body: clip });
+  const start = Number(range[1]);
+  const end = range[2] ? Math.min(Number(range[2]), clip.length - 1) : clip.length - 1;
+  return route.fulfill({
+    status: 206,
+    contentType: "video/webm",
+    headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${clip.length}` },
+    body: clip.subarray(start, end + 1),
+  });
+}
+
+const roomUrl = () => `/next/room/e2e-next-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+async function join(browser, url, name, contextOptions = {}) {
+  const context = await browser.newContext({ permissions: ["camera", "microphone"], ...contextOptions });
+  const page = await context.newPage();
+  await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
+  await page.route(CLIP_URL, serveClip);
+  await page.goto(url);
+  return { context, page };
+}
+
+const status = page => page.getByTestId("status");
+const allConnected = (page, n) =>
+  page.waitForFunction(count => {
+    const peers = window.room2.peers;
+    return peers.length === count && peers.every(p => p.link === "connected");
+  }, n, { timeout: 20_000 });
+
+test.describe("rebuilt room (/next/room)", () => {
+  test("a lone visitor gets the invite, and a friend joining is announced", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    await expect(status(a.page)).toHaveAttribute("data-status", "alone");
+    await expect(a.page.getByRole("heading", { name: "Invite a friend" })).toBeVisible();
+    await expect(a.page.getByTestId("invite-url")).toHaveValue(new RegExp(url.replace(/^\//, "")));
+
+    const b = await join(browser, url, "Ayşe");
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+    await expect(status(b.page)).toHaveAttribute("data-status", "ok");
+    await expect(a.page.getByTestId("chat-list")).toContainText("Ayşe joined");
+    await allConnected(a.page, 1);
+    await expect(a.page.locator('[data-testid="tile"][data-name="Ayşe"]')).toBeVisible();
+
+    await a.page.getByTestId("chat-input").fill("merhaba");
+    await a.page.getByTestId("chat-input").press("Enter");
+    await expect(b.page.getByTestId("chat-list")).toContainText("merhaba");
+
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test("camera turns on for the other side without renegotiation glitches", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await allConnected(a.page, 1);
+    await a.page.getByTestId("camera").click();
+    await b.page.waitForFunction(() => {
+      const p = window.room2.peers[0];
+      return p?.camera && p.tracks.camera?.readyState === "live";
+    }, null, { timeout: 10_000 });
+    await a.page.getByTestId("camera").click();
+    await b.page.waitForFunction(() => window.room2.peers[0]?.camera === false);
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test("play, pause and a late joiner stay in sync", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await b.page.waitForFunction(u => window.room2.sync.source?.url === u, CLIP_URL);
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    await a.page.getByTestId("play-toggle").click();
+    await b.page.waitForFunction(() => window.room2.sync.playing && window.room2.engine.player.isPlaying());
+    await a.page.waitForTimeout(2500);
+
+    const c = await join(browser, url, "Mert");
+    await c.page.waitForFunction(() => window.room2.engine.player?.isPlaying() && window.room2.engine.player.currentTime() > 1, null, { timeout: 15_000 });
+    const times = await Promise.all([a, b, c].map(p => p.page.evaluate(() => window.room2.engine.player.currentTime())));
+    expect(Math.max(...times) - Math.min(...times)).toBeLessThan(2.5);
+
+    await a.page.getByTestId("play-toggle").click();
+    await b.page.waitForFunction(() => !window.room2.sync.playing && !window.room2.engine.player.isPlaying());
+    await expect(b.page.getByTestId("stage")).toContainText("Deniz paused at");
+
+    for (const p of [a, b, c]) await p.context.close();
+  });
+
+  test("three people form a full mesh", async ({ browser }) => {
+    const url = roomUrl();
+    const people = [];
+    for (const name of ["Deniz", "Ayşe", "Mert"]) people.push(await join(browser, url, name));
+    for (const p of people) await allConnected(p.page, 2);
+    await expect(status(people[0].page)).toContainText("3 watching");
+    for (const p of people) await p.context.close();
+  });
+
+  test("a dropped signaling connection recovers by itself, without a reload", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await allConnected(a.page, 1);
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await b.page.waitForFunction(() => !!window.room2.sync.source);
+
+    // Simulate the network dropping B's WebSocket (what a Wi-Fi blip or proxy timeout does).
+    await b.page.evaluate(() => window.room2.signaling.socket.close());
+    await expect(status(a.page)).toHaveAttribute("data-status", "peer-reconnecting");
+    await expect(a.page.locator('[data-testid="tile"][data-name="Ayşe"]')).toContainText("Reconnecting");
+
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok", { timeout: 20_000 });
+    await allConnected(a.page, 1);
+    await allConnected(b.page, 1);
+    // A reconnect is not a leave and a re-join.
+    await expect(a.page.getByTestId("chat-list")).not.toContainText("Ayşe left");
+    expect(await a.page.evaluate(() => window.room2.chat.filter(c => c.text === "Ayşe joined").length)).toBe(1);
+    expect(await b.page.evaluate(() => window.room2.sync.source?.url)).toBe(CLIP_URL);
+
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test("bad links get an explanation instead of a silent failure", async ({ browser }) => {
+    const a = await join(browser, roomUrl(), "Deniz");
+    await a.page.getByTestId("video-url").fill("youtube.com/@somechannel");
+    await a.page.getByTestId("video-url").press("Enter");
+    await expect(a.page.getByRole("alert")).toContainText("channel, not a video");
+    await a.context.close();
+  });
+
+  test("phone layout: invite first, then video, people strip and labelled controls", async ({ browser }) => {
+    const url = roomUrl();
+    const phone = { ...devices["Pixel 7"] };
+    const a = await join(browser, url, "Deniz", phone);
+    await expect(a.page.getByRole("heading", { name: "Invite a friend" })).toBeVisible();
+    await expect(a.page.getByRole("navigation", { name: "Room controls" })).toContainText("Invite");
+
+    const b = await join(browser, url, "Ayşe");
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+    await expect(a.page.getByRole("heading", { name: "Invite a friend" })).toBeHidden();
+    await expect(a.page.getByTestId("stage")).toBeVisible();
+    await expect(a.page.getByRole("region", { name: "People in the room" }).or(a.page.locator(".strip"))).toContainText("Ayşe");
+
+    // Everything tappable in the footer is at least 44 px.
+    const sizes = await a.page.locator("nav[aria-label='Room controls'] button").evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => Math.min(r.width, r.height)));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+
+    await a.context.close();
+    await b.context.close();
+  });
+});

@@ -1,0 +1,115 @@
+import type { AdapterEvents, PlayerAdapter } from "./adapter";
+import type { VideoSource } from "./source";
+
+/* Minimal typing of the YouTube IFrame API surface we use. */
+interface YTPlayer {
+  playVideo(): void; pauseVideo(): void; seekTo(s: number, allowSeekAhead: boolean): void;
+  getCurrentTime(): number; getDuration(): number; getPlayerState(): number;
+  setVolume(v: number): void; mute(): void; unMute(): void; destroy(): void;
+}
+interface YTNamespace {
+  Player: new (el: HTMLElement, opts: object) => YTPlayer;
+  PlayerState: { PLAYING: number; PAUSED: number; BUFFERING: number; ENDED: number };
+}
+declare global {
+  interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void }
+}
+
+let apiPromise: Promise<YTNamespace> | null = null;
+function loadApi(): Promise<YTNamespace> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  apiPromise ??= new Promise((resolve, reject) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); resolve(window.YT!); };
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = () => { apiPromise = null; reject(new Error("YouTube failed to load")); };
+    document.head.appendChild(s);
+  });
+  return apiPromise;
+}
+
+const ERRORS: Record<number, string> = {
+  2: "That YouTube link is invalid.",
+  5: "This video can't play in an embedded player.",
+  100: "This video was removed or is private.",
+  101: "The owner doesn't allow this video to be played on other sites.",
+  150: "The owner doesn't allow this video to be played on other sites.",
+};
+
+export class YouTubeAdapter implements PlayerAdapter {
+  private player: YTPlayer | null = null;
+  private ready = false;
+  private destroyed = false;
+  private pending: (() => void)[] = [];
+  private states: YTNamespace["PlayerState"] | null = null;
+
+  constructor(readonly source: VideoSource & { kind: "youtube" }, host: HTMLElement, private readonly events: AdapterEvents) {
+    events.onStatus("loading");
+    const mount = document.createElement("div");
+    host.replaceChildren(mount);
+    loadApi().then(YT => {
+      if (this.destroyed) return;
+      this.states = YT.PlayerState;
+      this.player = new YT.Player(mount, {
+        videoId: source.id,
+        width: "100%",
+        height: "100%",
+        // Our own controls sit on top; YouTube's would let one person act without telling the others.
+        playerVars: { autoplay: 0, controls: 0, disablekb: 1, rel: 0, playsinline: 1, modestbranding: 1, fs: 0, iv_load_policy: 3 },
+        events: {
+          onReady: () => {
+            this.ready = true;
+            events.onStatus("ready");
+            const queued = this.pending.splice(0);
+            queued.forEach(fn => fn());
+          },
+          onStateChange: ({ data }: { data: number }) => {
+            if (data === YT.PlayerState.BUFFERING) events.onStatus("buffering");
+            else if (data === YT.PlayerState.PLAYING || data === YT.PlayerState.PAUSED) events.onStatus("ready");
+            else if (data === YT.PlayerState.ENDED) events.onEnded();
+          },
+          onError: ({ data }: { data: number }) => events.onStatus("error", ERRORS[data] ?? "This video can't be played here."),
+        },
+      });
+    }).catch(() => events.onStatus("error", "YouTube didn't load. Check your connection or ad blocker."));
+  }
+
+  private whenReady(fn: () => void): void {
+    if (this.ready) fn(); else this.pending.push(fn);
+  }
+
+  play(): Promise<boolean> {
+    return new Promise(resolve => {
+      this.whenReady(() => {
+        this.player?.playVideo();
+        // The IFrame API gives no signal when autoplay is blocked; check whether it took.
+        setTimeout(() => {
+          const s = this.player?.getPlayerState();
+          resolve(s === this.states?.PLAYING || s === this.states?.BUFFERING);
+        }, 1200);
+      });
+    });
+  }
+  pause(): void { this.whenReady(() => this.player?.pauseVideo()); }
+  seek(s: number): void { this.whenReady(() => this.player?.seekTo(s, true)); }
+  currentTime(): number { return this.ready ? this.player?.getCurrentTime() ?? 0 : 0; }
+  duration(): number { return this.ready ? this.player?.getDuration() ?? 0 : 0; }
+  isPlaying(): boolean {
+    if (!this.ready || !this.states) return false;
+    const s = this.player?.getPlayerState();
+    return s === this.states.PLAYING || s === this.states.BUFFERING;
+  }
+  setVolume(volume: number, muted: boolean): void {
+    this.whenReady(() => {
+      this.player?.setVolume(Math.round(volume * 100));
+      if (muted) this.player?.mute(); else this.player?.unMute();
+    });
+  }
+  destroy(): void {
+    this.destroyed = true;
+    this.pending = [];
+    this.player?.destroy();
+    this.player = null;
+  }
+}
