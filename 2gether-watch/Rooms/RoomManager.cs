@@ -65,6 +65,8 @@ public class RoomManager
         var buffer = new byte[1024 * 16];
         string? roomId = null;
         string? peerId = null;
+        long joinedAt = 0;
+        var endReason = "closed";
 
         try
         {
@@ -109,6 +111,7 @@ public class RoomManager
                 return;
             }
 
+            joinedAt = System.Diagnostics.Stopwatch.GetTimestamp();
             _logger.LogInformation("Peer {PeerId} joined room {RoomId} ({Count} existing)", peerId, roomId, existingIds.Length);
 
             // ── Step 3: send welcome messages to the new peer ──────────────
@@ -129,14 +132,19 @@ public class RoomManager
         }
         catch (WebSocketException ex)
         {
-            _logger.LogWarning(ex, "WebSocket error for peer {PeerId} in room {RoomId}", peerId, roomId);
+            // Usually the client vanished without a close handshake (tab killed, network gone).
+            // One line, no stack trace: these are expected and the stack says nothing new.
+            endReason = $"error:{ex.WebSocketErrorCode}";
+            _logger.LogWarning("WebSocket error for peer {PeerId} in room {RoomId}: {Error}", peerId, roomId, ex.Message);
         }
         finally
         {
             if (roomId != null && peerId != null)
             {
                 RemovePeer(roomId, peerId);
-                _logger.LogInformation("Peer {PeerId} left room {RoomId}", peerId, roomId);
+                var seconds = joinedAt == 0 ? 0 : System.Diagnostics.Stopwatch.GetElapsedTime(joinedAt).TotalSeconds;
+                _logger.LogInformation("Peer {PeerId} left room {RoomId} after {Seconds:F0}s ({Reason}, {Remaining} remaining)",
+                    peerId, roomId, seconds, endReason, GetRoomSize(roomId));
                 await BroadcastRawAsync(roomId, peerId, $"peer-left:{peerId}");
             }
         }

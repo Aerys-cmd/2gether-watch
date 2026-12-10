@@ -1,5 +1,5 @@
 /**
- * E2E tests for the rebuilt Svelte room at /next/room/{id}.
+ * E2E tests for the Svelte room at /room/{id}.
  *
  * Runtime state is read through window.room2 (the Room instance), the same way the
  * legacy tests use window.rtcActions. A small WebM fixture is served through
@@ -26,7 +26,7 @@ function serveClip(route) {
   });
 }
 
-const roomUrl = () => `/next/room/e2e-next-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const roomUrl = () => `/room/e2e-room-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function join(browser, url, name, contextOptions = {}) {
   const context = await browser.newContext({ permissions: ["camera", "microphone"], ...contextOptions });
@@ -44,7 +44,7 @@ const allConnected = (page, n) =>
     return peers.length === count && peers.every(p => p.link === "connected");
   }, n, { timeout: 20_000 });
 
-test.describe("rebuilt room (/next/room)", () => {
+test.describe("room (/room)", () => {
   test("a lone visitor gets the invite, and a friend joining is announced", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");
@@ -171,6 +171,33 @@ test.describe("rebuilt room (/next/room)", () => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
 
     await a.context.close();
+    await b.context.close();
+  });
+
+  test("old preview links redirect to the room", async ({ page }) => {
+    await page.goto("/next/room/abc123");
+    await expect(page).toHaveURL(/\/room\/abc123$/);
+  });
+
+  test("funnel events: creator role, first peer and a visit summary", async ({ browser }) => {
+    const url = roomUrl();
+    const id = url.split("/").pop();
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.addInitScript(roomId => {
+      window.__events = [];
+      window.gtag = (kind, name, params) => window.__events.push({ name, ...params });
+      sessionStorage.setItem("2gw_created", roomId);
+    }, id);
+    await page.goto(url);
+    const b = await join(browser, url, "Ayşe");
+    await page.waitForFunction(() => window.__events.some(e => e.name === "first_peer_joined"));
+    await page.evaluate(() => window.room2.leave());
+    const events = await page.evaluate(() => window.__events);
+    expect(events.find(e => e.name === "room_open")).toMatchObject({ role: "creator" });
+    expect(events.find(e => e.name === "first_peer_joined")).toMatchObject({ role: "creator" });
+    expect(events.find(e => e.name === "room_session")).toMatchObject({ role: "creator", max_peers: 1 });
+    await context.close();
     await b.context.close();
   });
 });

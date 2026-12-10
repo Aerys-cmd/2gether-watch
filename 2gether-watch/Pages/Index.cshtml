@@ -196,9 +196,17 @@
             return Math.random().toString(36).substring(2, 14);
         }
 
+        // Funnel: the room page reports role "creator" for rooms made here, "guest" otherwise.
+        function track(event, params) {
+            try { window.gtag?.("event", event, { ...params, transport_type: "beacon" }); } catch { }
+        }
+
         document.getElementById("btnCreate").addEventListener("click", () => {
             saveName();
-            window.location.href = "/room/" + generateRoomId();
+            const id = generateRoomId();
+            try { sessionStorage.setItem("2gw_created", id); } catch { }
+            track("room_created");
+            window.location.href = "/room/" + id;
         });
 
         const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -218,6 +226,7 @@
                 return;
             }
             saveName();
+            track("room_join_by_id");
             window.location.href = "/room/" + id;
         });
 

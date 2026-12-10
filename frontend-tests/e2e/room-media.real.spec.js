@@ -5,7 +5,7 @@ function roomId() {
 }
 
 async function waitForBootstrap(page, id) {
-  await page.goto(`/room/${id}`);
+  await page.goto(`/classic/room/${id}`);
   await expect(page.locator("header")).toBeVisible();
 
   // Real-flow smoke test: do not stub CDN scripts; ensure runtime bootstraps naturally.

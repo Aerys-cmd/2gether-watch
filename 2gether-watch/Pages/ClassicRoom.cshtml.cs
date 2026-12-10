@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace _2gether_watch.Pages;
 
-/// <summary>Hosts the rebuilt Svelte room app (ClientApp) while it is in preview.</summary>
-public class RoomNextModel : PageModel
+/// <summary>The previous Alpine.js room, kept for a while as a fallback at /classic/room/{id}.</summary>
+public class ClassicRoomModel : PageModel
 {
     public string RoomId { get; set; } = string.Empty;
 

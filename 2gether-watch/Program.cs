@@ -142,6 +142,9 @@ app.MapGet("/llms.txt", (HttpContext context, BlogService blog) =>
     return Results.Text(text, "text/plain");
 });
 
+// Preview links from before the switch-over.
+app.MapGet("/next/room/{id}", (string id) => Results.Redirect($"/room/{Uri.EscapeDataString(id)}"));
+
 app.MapGet("/api/ice-servers", async (HttpContext context, IceServerProvider ice, CancellationToken ct) =>
 {
     context.Response.Headers.CacheControl = "no-store";
