@@ -29,6 +29,58 @@ jobs:
               - 'global.json'
               - '.github/workflows/ci.yml'
 
+  client-app:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: 2gether-watch/ClientApp
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: 2gether-watch/ClientApp/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+  docker-build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: 2gether-watch/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
   backend-tests:
     runs-on: ubuntu-latest
     permissions:
@@ -50,6 +102,13 @@ jobs:
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'global.json') }}
           restore-keys: ${{ runner.os }}-nuget-
 
+      - name: Setup Node (builds the Svelte client during dotnet build)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: 2gether-watch/ClientApp/package-lock.json
+
       - name: Restore
         run: dotnet restore 2gether-watch.sln
 
@@ -62,7 +121,8 @@ jobs:
   playwright-e2e:
     needs: changes
     if: needs.changes.outputs.playwright == 'true'
-    runs-on: ubuntu-latest
+    # ubuntu-latest is now 26.04, which Playwright 1.59 cannot install browser deps for.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
 
@@ -85,9 +145,11 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
-          cache-dependency-path: frontend-tests/package-lock.json
+          cache-dependency-path: |
+            frontend-tests/package-lock.json
+            2gether-watch/ClientApp/package-lock.json
 
       - name: Install frontend test dependencies
         working-directory: frontend-tests

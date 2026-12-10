@@ -22,11 +22,18 @@ npm run test:e2e
 
 # Single E2E test file
 npx playwright test e2e/video-sync.spec.js
+
+# Svelte room app (rewrite in progress) — dotnet build also runs `npm run build` here
+cd 2gether-watch/ClientApp
+npm ci
+npm run check   # svelte-check / TypeScript
+npm test        # Vitest unit tests
+npm run dev     # rebuild into wwwroot/app on change
 ```
 
 ## Architecture
 
-**Stack:** ASP.NET Core 10 Razor Pages + vanilla JS (no build step). Frontend CSS/Alpine.js loaded from CDN — there is no `package.json` at the repo root and no bundler.
+**Stack:** ASP.NET Core 10 Razor Pages. The legacy room (`/room/{id}`) is vanilla JS + Alpine.js/Tailwind from CDN with no build step. The rewrite lives in `2gether-watch/ClientApp` (Svelte 5 + Vite + TypeScript), built into `wwwroot/app/` (gitignored) by the `BuildClientApp` MSBuild target, or by the Dockerfile's Node stage with `-p:SkipClientAppBuild=true`. It is served in preview at `/next/room/{id}` (`Pages/RoomNext.cshtml`) until it replaces the legacy room.
 
 **WebSocket signaling (`/ws`)** — `RoomManager` (singleton) is the entire backend. It maintains a `ConcurrentDictionary<roomId, Dictionary<peerId, WebSocket>>` protected by a single `Lock`. The server is a pure signaling relay; it never touches media. The text protocol is documented in the `RoomManager` class summary.
 

@@ -6,6 +6,9 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <RootNamespace>_2gether_watch</RootNamespace>
         <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+        <ClientAppDir>ClientApp\</ClientAppDir>
+        <!-- Sources and node_modules of the Svelte client must not leak into Content/publish. -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);ClientApp\**</DefaultItemExcludes>
     </PropertyGroup>
 
     <ItemGroup>
@@ -21,5 +24,18 @@
     <ItemGroup>
       <Content Include="Content\blog\**\*.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
+
+    <!--
+      Builds the Svelte room app (ClientApp) into wwwroot/app before the static web asset
+      manifest is computed. Pass -p:SkipClientAppBuild=true when the assets were already
+      built elsewhere (the Dockerfile does this in its Node stage).
+    -->
+    <Target Name="BuildClientApp" BeforeTargets="ResolveStaticWebAssetsConfiguration;AssignTargetPaths" Condition="'$(SkipClientAppBuild)' != 'true'">
+        <Exec Command="npm ci --no-audit --no-fund" WorkingDirectory="$(ClientAppDir)" Condition="!Exists('$(ClientAppDir)node_modules')" />
+        <Exec Command="npm run build" WorkingDirectory="$(ClientAppDir)" />
+        <ItemGroup>
+            <Content Include="wwwroot\app\**" Exclude="@(Content)" />
+        </ItemGroup>
+    </Target>
 
 </Project>
