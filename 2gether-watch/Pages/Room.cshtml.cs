@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace _2gether_watch.Pages;
 
+/// <summary>Hosts the Svelte room app (ClientApp).</summary>
 public class RoomModel : PageModel
 {
     public string RoomId { get; set; } = string.Empty;

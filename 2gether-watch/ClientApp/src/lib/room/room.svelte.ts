@@ -98,9 +98,19 @@ export class Room {
   private clock: ReturnType<typeof setInterval> | null = null;
   private chatSeq = 0;
   private everHadPeer = false;
+  // Funnel bookkeeping for the end-of-visit summary.
+  private readonly openedAt = Date.now();
+  private readonly role: "creator" | "guest";
+  private maxPeers = 0;
+  private reconnects = 0;
+  private hadVideo = false;
+  private summarySent = false;
 
   constructor(roomId: string, deps: RoomDeps) {
     this.roomId = roomId;
+    let created: string | null = null;
+    try { created = sessionStorage.getItem("2gw_created"); } catch { /* private mode */ }
+    this.role = created === roomId ? "creator" : "guest";
     this.media = new LocalMedia(tracks => this.onLocalTracks(tracks));
     this.engine = new SyncEngine({
       send: (msg, to) => this.relay(msg, to),
@@ -128,7 +138,7 @@ export class Room {
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────
   async start(): Promise<void> {
-    track("room_open", { room_size_hint: 0 });
+    track("room_open", { role: this.role });
     this.clock = setInterval(() => (this.now = Date.now()), 1000);
     this.iceServers = await fetchIceServers();
     this.usingTurn = hasTurn(this.iceServers);
@@ -164,6 +174,7 @@ export class Room {
   async toggleScreen(): Promise<void> { await this.mediaAction(() => this.media.toggleScreen()); }
 
   loadVideo(source: VideoSource): void {
+    this.hadVideo = true;
     this.engine.load(source);
     track("video_loaded", { kind: source.kind, peers: this.present.length });
   }
@@ -185,7 +196,22 @@ export class Room {
 
   leave(): void {
     track("room_leave", { peers: this.present.length });
+    this.sendSummary();
     this.destroy();
+  }
+
+  /** One event per visit with the numbers the retention funnel needs. */
+  private sendSummary(): void {
+    if (this.summarySent) return;
+    this.summarySent = true;
+    track("room_session", {
+      role: this.role,
+      duration_s: Math.round((Date.now() - this.openedAt) / 1000),
+      max_peers: this.maxPeers,
+      had_video: this.hadVideo,
+      reconnects: this.reconnects,
+      turn_available: this.usingTurn,
+    });
   }
 
   // ── Signaling ───────────────────────────────────────────────────────────────
@@ -195,7 +221,10 @@ export class Room {
     if (s === "reconnecting") {
       this.offlineSince ??= Date.now();
       this.offlineAttempt++;
-      if (this.offlineAttempt === 1) track("signaling_reconnect");
+      if (this.offlineAttempt === 1) {
+        this.reconnects++;
+        track("signaling_reconnect");
+      }
     } else if (s === "open") {
       this.offlineSince = null;
       this.offlineAttempt = 0;
@@ -276,8 +305,9 @@ export class Room {
       this.system(`${peer.name} joined`);
       if (!this.everHadPeer) {
         this.everHadPeer = true;
-        track("first_peer_joined");
+        track("first_peer_joined", { role: this.role, wait_s: Math.round((Date.now() - this.openedAt) / 1000) });
       }
+      this.maxPeers = Math.max(this.maxPeers, this.present.length);
     }
     // Someone arrived without a video while we have one (e.g. we were the one who
     // reconnected and the room had emptied): share ours.
@@ -387,6 +417,7 @@ export class Room {
 
   private refreshSync(): void {
     const e = this.engine;
+    if (e.source) this.hadVideo = true;
     const la = e.lastAction;
     this.sync = {
       source: e.source,
@@ -408,6 +439,7 @@ export class Room {
   }
 
   private onPageHide = (): void => {
+    this.sendSummary();
     this.signaling?.close();
   };
 }

@@ -42,7 +42,7 @@ function roomId() {
 
 /** Navigate to the room and wait until the JS runtime has bootstrapped. */
 async function waitForBootstrap(page, id) {
-    await page.goto(`/room/${id}`);
+    await page.goto(`/classic/room/${id}`);
     await expect(page.locator("header")).toBeVisible();
     await expect
         .poll(() => page.evaluate(() => !!window.rtcActions?.toggleCamera), { timeout: 20_000 })

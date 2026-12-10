@@ -7,6 +7,8 @@ services:
       - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
       - SaySift__PublicKey=${SAYSIFT_PUBLIC_KEY:-}
       - GoogleAnalytics__MeasurementId=${GA_MEASUREMENT_ID:-}
+      - CloudflareTurn__KeyId=${CLOUDFLARE_TURN_KEY_ID:-}
+      - CloudflareTurn__ApiToken=${CLOUDFLARE_TURN_API_TOKEN:-}
     networks:
       - web
     labels:
