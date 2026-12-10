@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from "svelte";
   import { Room } from "../lib/room/room.svelte";
   import { createAdapter } from "../lib/player/hosts";
+  import { parseVideoInput } from "../lib/player/source";
   import { canShareScreen } from "../lib/media/local";
   import { colorsFor } from "../lib/room/colors";
   import { track } from "../lib/room/analytics";
@@ -39,6 +40,7 @@
     const onMq = () => (phone = mq.matches);
     mq.addEventListener("change", onMq);
     void room.start();
+    openLinkedVideo();
     // Test hook, mirroring window.rtcActions on the legacy room.
     (window as unknown as { room2: Room }).room2 = room;
     return () => mq.removeEventListener("change", onMq);
@@ -53,6 +55,21 @@
   function colorOf(from: string): string {
     if (from === "self") return "var(--accent)";
     return colorsFor(room.peers.find(p => p.id === from)?.name ?? "")[0];
+  }
+
+  // "Paste a YouTube link and start" on the homepage opens /room/{id}?v=<link>.
+  // Only the room's creator honours it, so a shared link can't swap a running video.
+  function openLinkedVideo() {
+    const params = new URLSearchParams(location.search);
+    const raw = params.get("v");
+    if (raw === null) return;
+    params.delete("v");
+    const rest = params.toString();
+    history.replaceState(history.state, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
+    if (room.role !== "creator" || !raw.trim()) return;
+    const parsed = parseVideoInput(raw);
+    if (parsed.ok) room.loadVideo(parsed.source);
+    else room.mediaError = parsed.error;
   }
 
   function load(s: VideoSource) {
