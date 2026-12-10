@@ -1,13 +1,74 @@
-/* Placeholder styles; the design system lands once a design direction is chosen. */
+/* Direction A "Cinema Night" tokens (approved on the design canvas, row A v2). */
 :root {
   color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  --bg: #0e0d0b;
+  --surface: #15130f;
+  --raise: #1e1b16;
+  --line: #26221c;
+  --line-2: #3a342b;
+  --field: #6a6152; /* >= 3:1 against bg and surface (WCAG 1.4.11) */
+  --text: #ede6da;
+  --text-2: #b5ac9e;
+  --muted: #8f8678;
+  --accent: #f2a93b;
+  --accent-ink: #1a1408;
+  --ok: #6fcf8e;
+  --ok-bg: #1f2a1f;
+  --warn: #f2a93b;
+  --bad: #ff8a7a;
+  --off-bg: #3a1e1a;
+  --off-fg: #ffb4a6;
+  --off-line: #6b3a32;
+  --danger-text: #ff9c8c;
+  --radius: 10px;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
 }
-body {
-  margin: 0;
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  background: #0c1018;
-  color: #dce4f2;
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+input::placeholder { color: var(--muted); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Shared building blocks */
+.btn {
+  height: 44px; padding: 0 16px; border-radius: var(--radius); border: 1px solid var(--field);
+  background: transparent; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-weight: 500; font-size: 14px; white-space: nowrap;
+}
+.btn:hover { background: var(--raise); }
+.btn.primary { border: 0; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { background: #ffb84f; }
+.btn.raised { border-color: var(--line-2); background: var(--raise); }
+.btn.raised:hover { background: #26221b; }
+.btn.copied { border: 0; background: var(--ok-bg); color: var(--ok); font-weight: 600; }
+.btn.small { height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; border-radius: 8px; }
+.btn.danger-text { color: var(--danger-text); border-color: var(--line-2); border-radius: 999px; }
+
+.field {
+  height: 44px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--field);
+  background: var(--surface); min-width: 0;
+}
+.field[aria-invalid="true"] { border-color: var(--bad); }
+.field-error { font-size: 13px; color: var(--danger-text); margin: 0; }
+
+.round {
+  width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--raise);
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.round:hover { background: #2a251e; }
+.round.off { background: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); }
+
+.logo { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; text-decoration: none; color: var(--text); }
+.logo span { color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
