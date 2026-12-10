@@ -1,5 +1,6 @@
 using _2gether_watch.Blog;
 using _2gether_watch.Rooms;
+using _2gether_watch.Turn;
 using Microsoft.AspNetCore.Hosting.StaticWebAssets;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -10,6 +11,14 @@ var builder = WebApplication.CreateBuilder(args);
 // explicitly enable static web assets so JS/CSS from wwwroot are resolved.
 StaticWebAssetsLoader.UseStaticWebAssets(builder.Environment, builder.Configuration);
 
+
+// Timestamps on every log line, so docker logs can be analysed over time (connection drops, peak hours).
+builder.Logging.AddSimpleConsole(o =>
+{
+    o.TimestampFormat = "yyyy-MM-ddTHH:mm:ssZ ";
+    o.UseUtcTimestamp = true;
+    o.SingleLine = true;
+});
 
 // Add services to the container.
 builder.Services.AddRazorPages();
@@ -24,6 +33,20 @@ builder.Services.AddOptions<SaySiftOptions>()
 
 builder.Services.AddOptions<AnalyticsOptions>()
     .Bind(builder.Configuration.GetSection(AnalyticsOptions.SectionName));
+
+builder.Services.AddOptions<TurnOptions>()
+    .Bind(builder.Configuration.GetSection(TurnOptions.SectionName))
+    .PostConfigure(o =>
+    {
+        // Also accept the plain names Cloudflare's docs use, for hosts that can't set "__" keys.
+        o.KeyId ??= Environment.GetEnvironmentVariable("CLOUDFLARE_TURN_KEY_ID");
+        o.ApiToken ??= Environment.GetEnvironmentVariable("CLOUDFLARE_TURN_API_TOKEN");
+    });
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient(nameof(IceServerProvider), c => c.Timeout = TimeSpan.FromSeconds(5));
+// Singleton so the minted-credential cache lives as long as the app.
+builder.Services.AddSingleton(sp => ActivatorUtilities.CreateInstance<IceServerProvider>(sp,
+    sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IceServerProvider))));
 
 var app = builder.Build();
 
@@ -117,6 +140,12 @@ app.MapGet("/llms.txt", (HttpContext context, BlogService blog) =>
         - [Privacy]({baseUrl}/Privacy): Privacy policy
         """;
     return Results.Text(text, "text/plain");
+});
+
+app.MapGet("/api/ice-servers", async (HttpContext context, IceServerProvider ice, CancellationToken ct) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Results.Json(new { iceServers = await ice.GetAsync(ct) });
 });
 
 app.Map("/ws", async context =>
