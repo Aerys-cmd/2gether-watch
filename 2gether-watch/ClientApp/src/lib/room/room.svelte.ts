@@ -1,0 +1,413 @@
+import { SignalingClient, signalingUrl, type ConnectionState } from "../signaling/client";
+import type { RelayPayload, ServerMessage } from "../signaling/protocol";
+import { Mesh, isRtcSignal } from "../rtc/mesh";
+import { emptyLanes, type LaneTracks, type LinkState } from "../rtc/peer-link";
+import { fetchIceServers, hasTurn } from "../rtc/ice";
+import { LocalMedia, MediaError } from "../media/local";
+import { SyncEngine, isSyncMessage, type LastAction } from "../player/sync";
+import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
+import type { VideoSource } from "../player/source";
+import { clientId, loadName, sanitizeName, saveName } from "./identity";
+import { track } from "./analytics";
+
+export interface Peer {
+  id: string;
+  clientId: string | null;
+  name: string;
+  mic: boolean;
+  camera: boolean;
+  screen: boolean;
+  /** Has a video loaded, as announced in its hello. */
+  video: string | null;
+  link: LinkState | "waiting";
+  tracks: LaneTracks;
+  /** Left the room moments ago; shown as "Reconnecting…" until it returns or times out. */
+  ghost: boolean;
+}
+
+export type ChatItem =
+  | { kind: "message"; id: number; from: "self" | string; name: string; text: string; ts: number }
+  | { kind: "system"; id: number; text: string; ts: number };
+
+export interface SyncView {
+  source: VideoSource | null;
+  status: PlayerStatus | "idle";
+  error: string | null;
+  blocked: boolean;
+  playing: boolean;
+  lastAction: (LastAction & { name: string }) | null;
+}
+
+export type RoomStatus =
+  | { kind: "connecting" }
+  | { kind: "alone" }
+  | { kind: "ok"; watching: number }
+  | { kind: "peer-reconnecting"; names: string[] }
+  | { kind: "reconnecting" }
+  | { kind: "offline"; attempt: number }
+  | { kind: "blocked" }
+  | { kind: "full" };
+
+interface Hello {
+  type: "hello";
+  name: string;
+  clientId: string;
+  mic: boolean;
+  camera: boolean;
+  screen: boolean;
+  video: string | null;
+  /** true when this hello answers ours; answering again would loop. */
+  reply?: boolean;
+}
+
+const GHOST_MS = 20_000;
+const OFFLINE_AFTER_MS = 4_000;
+const MAX_CHAT = 300;
+
+export interface RoomDeps {
+  createAdapter: (source: VideoSource, events: AdapterEvents) => PlayerAdapter;
+}
+
+/**
+ * Everything one participant knows about the room, as reactive state for the UI:
+ * signaling (with reconnect), the WebRTC mesh, local media, chat and video sync.
+ */
+export class Room {
+  readonly roomId: string;
+  readonly clientId = clientId();
+
+  name = $state(loadName());
+  connection = $state<ConnectionState | "full">("connecting");
+  selfId = $state<string | null>(null);
+  peers = $state<Peer[]>([]);
+  chat = $state<ChatItem[]>([]);
+  local = $state({ mic: false, camera: false, screen: false, tracks: emptyLanes() });
+  mediaError = $state<string | null>(null);
+  sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, playing: false, lastAction: null });
+  usingTurn = $state(false);
+  offlineAttempt = $state(0);
+  private offlineSince = $state<number | null>(null);
+  private now = $state(Date.now());
+
+  private signaling: SignalingClient | null = null;
+  private mesh: Mesh | null = null;
+  private iceServers: RTCIceServer[] = [];
+  private readonly media: LocalMedia;
+  readonly engine: SyncEngine;
+  private ghostTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private clock: ReturnType<typeof setInterval> | null = null;
+  private chatSeq = 0;
+  private everHadPeer = false;
+
+  constructor(roomId: string, deps: RoomDeps) {
+    this.roomId = roomId;
+    this.media = new LocalMedia(tracks => this.onLocalTracks(tracks));
+    this.engine = new SyncEngine({
+      send: (msg, to) => this.relay(msg, to),
+      createAdapter: deps.createAdapter,
+      onChange: () => this.refreshSync(),
+    });
+  }
+
+  // ── Derived view state ──────────────────────────────────────────────────────
+  get present(): Peer[] { return this.peers.filter(p => !p.ghost); }
+
+  get status(): RoomStatus {
+    if (this.connection === "full") return { kind: "full" };
+    if (this.connection === "connecting" && !this.selfId) return { kind: "connecting" };
+    if (this.connection === "reconnecting") {
+      const since = this.offlineSince ?? this.now;
+      return this.now - since > OFFLINE_AFTER_MS ? { kind: "offline", attempt: this.offlineAttempt } : { kind: "reconnecting" };
+    }
+    const shaky = this.peers.filter(p => p.ghost || p.link === "reconnecting").map(p => p.name);
+    if (shaky.length) return { kind: "peer-reconnecting", names: shaky };
+    if (this.sync.blocked) return { kind: "blocked" };
+    if (this.present.length === 0) return { kind: "alone" };
+    return { kind: "ok", watching: this.present.length + 1 };
+  }
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────
+  async start(): Promise<void> {
+    track("room_open", { room_size_hint: 0 });
+    this.clock = setInterval(() => (this.now = Date.now()), 1000);
+    this.iceServers = await fetchIceServers();
+    this.usingTurn = hasTurn(this.iceServers);
+    this.signaling = new SignalingClient({
+      url: signalingUrl(window.location),
+      roomId: this.roomId,
+      onStateChange: s => this.onConnection(s),
+      onMessage: m => this.onServer(m),
+    });
+    this.signaling.connect();
+    window.addEventListener("pagehide", this.onPageHide);
+  }
+
+  destroy(): void {
+    window.removeEventListener("pagehide", this.onPageHide);
+    if (this.clock) clearInterval(this.clock);
+    for (const t of this.ghostTimers.values()) clearTimeout(t);
+    this.mesh?.close();
+    this.signaling?.close();
+    this.engine.destroy();
+    this.media.stopAll();
+  }
+
+  /** Try now instead of waiting for the next backoff step. */
+  retryNow(): void {
+    this.signaling?.close();
+    this.signaling?.connect();
+  }
+
+  // ── User actions ────────────────────────────────────────────────────────────
+  async toggleMic(): Promise<void> { await this.mediaAction(() => this.media.toggleMic()); }
+  async toggleCamera(): Promise<void> { await this.mediaAction(() => this.media.toggleCamera()); }
+  async toggleScreen(): Promise<void> { await this.mediaAction(() => this.media.toggleScreen()); }
+
+  loadVideo(source: VideoSource): void {
+    this.engine.load(source);
+    track("video_loaded", { kind: source.kind, peers: this.present.length });
+  }
+
+  sendChat(text: string): void {
+    const clean = text.trim().slice(0, 2000);
+    if (!clean) return;
+    this.relay({ type: "chat", text: clean, name: this.name, ts: Date.now() });
+    this.pushChat({ kind: "message", id: ++this.chatSeq, from: "self", name: this.name, text: clean, ts: Date.now() });
+    track("chat_sent");
+  }
+
+  rename(name: string): void {
+    const clean = saveName(name);
+    if (!clean) return;
+    this.name = clean;
+    this.broadcastHello();
+  }
+
+  leave(): void {
+    track("room_leave", { peers: this.present.length });
+    this.destroy();
+  }
+
+  // ── Signaling ───────────────────────────────────────────────────────────────
+  private onConnection(s: ConnectionState): void {
+    if (this.connection === "full") return;
+    this.connection = s;
+    if (s === "reconnecting") {
+      this.offlineSince ??= Date.now();
+      this.offlineAttempt++;
+      if (this.offlineAttempt === 1) track("signaling_reconnect");
+    } else if (s === "open") {
+      this.offlineSince = null;
+      this.offlineAttempt = 0;
+    }
+  }
+
+  private onServer(msg: ServerMessage): void {
+    switch (msg.kind) {
+      case "room-full":
+        this.connection = "full";
+        track("room_full");
+        break;
+      case "self":
+        this.selfId = msg.peerId;
+        this.rebuildMesh(msg.peerId);
+        break;
+      case "peers":
+        // Fresh session (first join or after our own reconnect): everyone listed keeps their id.
+        this.peers = this.peers.filter(p => p.ghost || msg.peerIds.includes(p.id));
+        for (const id of msg.peerIds) {
+          this.upsertPeer(id);
+          this.mesh?.connectTo(id);
+        }
+        this.broadcastHello();
+        break;
+      case "peer-joined":
+        this.upsertPeer(msg.peerId);
+        this.sendHello(msg.peerId, false);
+        this.engine.sendStateTo(msg.peerId);
+        break;
+      case "peer-left":
+        this.onPeerLeft(msg.peerId);
+        break;
+      case "relay":
+        this.onRelay(msg.from, msg.payload);
+        break;
+    }
+  }
+
+  private onRelay(from: string, payload: RelayPayload): void {
+    if (isRtcSignal(payload)) {
+      void this.mesh?.handleSignal(from, payload);
+      return;
+    }
+    if (isSyncMessage(payload)) {
+      this.engine.handleRemote(from, payload);
+      return;
+    }
+    if (payload.type === "hello") {
+      this.onHello(from, payload as unknown as Hello);
+      return;
+    }
+    if (payload.type === "chat") {
+      const text = typeof payload.text === "string" ? payload.text.slice(0, 2000) : "";
+      if (!text) return;
+      const peer = this.peers.find(p => p.id === from);
+      const name = peer?.name ?? sanitizeName(payload.name, "Someone");
+      this.pushChat({ kind: "message", id: ++this.chatSeq, from, name, text, ts: Date.now() });
+    }
+  }
+
+  private onHello(from: string, h: Hello): void {
+    const cid = typeof h.clientId === "string" ? h.clientId.slice(0, 64) : null;
+    const peer = this.upsertPeer(from);
+    const returning = cid ? this.peers.find(p => p.ghost && p.clientId === cid) : undefined;
+    const wasNamed = peer.clientId !== null;
+
+    peer.clientId = cid;
+    peer.name = sanitizeName(h.name, peer.name);
+    peer.mic = !!h.mic;
+    peer.camera = !!h.camera;
+    peer.screen = !!h.screen;
+    peer.video = typeof h.video === "string" ? h.video : null;
+
+    if (returning) {
+      this.dropGhost(returning.id);
+    } else if (!wasNamed) {
+      this.system(`${peer.name} joined`);
+      if (!this.everHadPeer) {
+        this.everHadPeer = true;
+        track("first_peer_joined");
+      }
+    }
+    // Someone arrived without a video while we have one (e.g. we were the one who
+    // reconnected and the room had emptied): share ours.
+    if (!h.reply && !peer.video && this.engine.source) this.engine.sendStateTo(from);
+    if (!h.reply) this.sendHello(from, true);
+  }
+
+  private onPeerLeft(id: string): void {
+    this.mesh?.removePeer(id);
+    const peer = this.peers.find(p => p.id === id);
+    if (!peer) return;
+    if (!peer.clientId) {
+      this.peers = this.peers.filter(p => p.id !== id);
+      return;
+    }
+    // Keep a ghost: most "leaves" are reloads or network drops that come straight back.
+    peer.ghost = true;
+    peer.link = "reconnecting";
+    peer.tracks = emptyLanes();
+    this.ghostTimers.set(id, setTimeout(() => {
+      this.dropGhost(id);
+      this.system(`${peer.name} left`);
+    }, GHOST_MS));
+  }
+
+  private dropGhost(id: string): void {
+    const t = this.ghostTimers.get(id);
+    if (t) clearTimeout(t);
+    this.ghostTimers.delete(id);
+    this.peers = this.peers.filter(p => p.id !== id);
+  }
+
+  private upsertPeer(id: string): Peer {
+    let peer = this.peers.find(p => p.id === id);
+    if (!peer) {
+      this.peers.push({
+        id, clientId: null, name: "Someone", mic: false, camera: false, screen: false,
+        video: null, link: "waiting", tracks: emptyLanes(), ghost: false,
+      });
+      peer = this.peers[this.peers.length - 1]!; // the reactive proxy, not the raw object
+    }
+    return peer;
+  }
+
+  private hello(reply: boolean): Hello {
+    return {
+      type: "hello", name: this.name, clientId: this.clientId,
+      mic: this.local.mic, camera: this.local.camera, screen: this.local.screen,
+      video: this.engine.source?.url ?? null, reply,
+    };
+  }
+
+  private broadcastHello(): void { this.relay({ ...this.hello(true), reply: true }); }
+  private sendHello(to: string, reply: boolean): void { this.relay(this.hello(reply), to); }
+
+  private relay(payload: object, to?: string): void {
+    this.signaling?.send(to ? { ...payload, to } : payload);
+  }
+
+  // ── Mesh ────────────────────────────────────────────────────────────────────
+  private rebuildMesh(selfId: string): void {
+    this.mesh?.close();
+    this.mesh = new Mesh({
+      selfId,
+      config: { iceServers: this.iceServers, bundlePolicy: "max-bundle", iceCandidatePoolSize: 2 },
+      send: (to, signal) => this.relay(signal, to),
+      onChange: () => this.refreshLinks(),
+    });
+    this.mesh.setLocalTracks(this.media.tracks);
+  }
+
+  private refreshLinks(): void {
+    const mesh = this.mesh;
+    if (!mesh) return;
+    for (const peer of this.peers) {
+      const link = mesh.links.get(peer.id);
+      if (!link) continue;
+      if (peer.link !== link.state) {
+        if (link.state === "connected" && peer.link !== "connected") void this.reportRoute(peer.id);
+        if (link.state === "reconnecting") track("peer_reconnecting");
+        peer.link = link.state;
+      }
+      peer.tracks = { ...link.remote };
+    }
+  }
+
+  private async reportRoute(peerId: string): Promise<void> {
+    const route = await this.mesh?.links.get(peerId)?.route().catch(() => null);
+    track("peer_connected", { route: route ?? "unknown", turn_available: this.usingTurn });
+  }
+
+  // ── Media, sync, chat helpers ───────────────────────────────────────────────
+  private async mediaAction(fn: () => Promise<void>): Promise<void> {
+    this.mediaError = null;
+    try {
+      await fn();
+    } catch (err) {
+      this.mediaError = err instanceof MediaError ? err.message : "Something went wrong with your camera or mic.";
+    }
+  }
+
+  private onLocalTracks(tracks: LaneTracks): void {
+    this.local = { mic: this.media.micOn, camera: this.media.cameraOn, screen: this.media.screenOn, tracks };
+    this.mesh?.setLocalTracks(tracks);
+    this.broadcastHello();
+  }
+
+  private refreshSync(): void {
+    const e = this.engine;
+    const la = e.lastAction;
+    this.sync = {
+      source: e.source,
+      status: e.status,
+      error: e.error,
+      blocked: e.blocked,
+      playing: e.playing,
+      lastAction: la ? { ...la, name: la.by === "self" ? "You" : this.peers.find(p => p.id === la.by)?.name ?? "Someone" } : null,
+    };
+  }
+
+  private system(text: string): void {
+    this.pushChat({ kind: "system", id: ++this.chatSeq, text, ts: Date.now() });
+  }
+
+  private pushChat(item: ChatItem): void {
+    this.chat.push(item);
+    if (this.chat.length > MAX_CHAT) this.chat.splice(0, this.chat.length - MAX_CHAT);
+  }
+
+  private onPageHide = (): void => {
+    this.signaling?.close();
+  };
+}

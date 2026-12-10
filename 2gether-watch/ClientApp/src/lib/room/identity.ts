@@ -1,0 +1,35 @@
+const NAME_KEY = "2gw_username";
+const CLIENT_KEY = "2gw_client";
+
+function randomId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Survives reloads within the tab, so peers can tell "Ayşe reconnected" from "someone new joined". */
+export function clientId(): string {
+  try {
+    let id = sessionStorage.getItem(CLIENT_KEY);
+    if (!id) sessionStorage.setItem(CLIENT_KEY, (id = randomId()));
+    return id;
+  } catch {
+    return randomId();
+  }
+}
+
+export function loadName(): string {
+  try {
+    const saved = localStorage.getItem(NAME_KEY)?.trim();
+    if (saved && saved !== "Viewer") return saved.slice(0, 32);
+  } catch { /* private mode */ }
+  return `Guest ${Math.floor(100 + Math.random() * 900)}`;
+}
+
+export function saveName(name: string): string {
+  const clean = name.trim().replace(/\s+/g, " ").slice(0, 32);
+  try { if (clean) localStorage.setItem(NAME_KEY, clean); } catch { /* ignore */ }
+  return clean;
+}
+
+export function sanitizeName(value: unknown, fallback: string): string {
+  return typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 32) : fallback;
+}

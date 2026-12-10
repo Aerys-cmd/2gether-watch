@@ -1,0 +1,235 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import Icon from "./Icon.svelte";
+  import Banner from "./Banner.svelte";
+  import TrackVideo from "./TrackVideo.svelte";
+  import { hosts } from "../lib/player/hosts";
+  import type { Room } from "../lib/room/room.svelte";
+
+  let { room, empty, onToggleChat = null, chatHidden = false, phone = false }:
+    { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean } = $props();
+
+  let stageEl: HTMLElement | undefined = $state();
+  let ytEl: HTMLElement | undefined = $state();
+  let videoEl: HTMLVideoElement | undefined = $state();
+  let time = $state(0);
+  let duration = $state(0);
+  let scrubbing = $state<number | null>(null);
+  let muted = $state(false);
+  let controlsVisible = $state(true);
+  let hideTimer: ReturnType<typeof setTimeout> | null = null;
+  let isFullscreen = $state(false);
+
+  $effect(() => {
+    hosts.yt = ytEl ?? null;
+    hosts.video = videoEl ?? null;
+    return () => { hosts.yt = null; hosts.video = null; };
+  });
+
+  $effect(() => {
+    const t = setInterval(() => {
+      const p = room.engine.player;
+      time = p?.currentTime() ?? 0;
+      duration = p?.duration() ?? 0;
+    }, 250);
+    return () => clearInterval(t);
+  });
+
+  const sync = $derived(room.sync);
+  const screenPeer = $derived(room.present.find(p => p.screen && p.tracks.screen));
+  const sharingSelf = $derived(room.local.screen);
+  const screenActive = $derived(!!screenPeer || sharingSelf);
+
+  // Mute the film while a screen share has the stage.
+  $effect(() => { room.engine.player?.setVolume(1, muted || screenActive); });
+  $effect(() => { void sync.source; poke(); });
+
+  const shown = $derived(scrubbing ?? time);
+  const pct = $derived(duration > 0 ? Math.min(100, (shown / duration) * 100) : 0);
+
+  function fmt(s: number): string {
+    if (!Number.isFinite(s) || s < 0) s = 0;
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.floor(s % 60);
+    return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+  }
+
+  function togglePlay() {
+    if (sync.blocked) room.engine.unblock();
+    else if (sync.playing) room.engine.pause();
+    else room.engine.play();
+    poke();
+  }
+
+  function poke() {
+    controlsVisible = true;
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => { if (room.sync.playing) controlsVisible = false; }, 2800);
+  }
+
+  function onSurfaceClick() {
+    if (phone && !controlsVisible) { poke(); return; }
+    togglePlay();
+  }
+
+  async function toggleFullscreen() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await stageEl?.requestFullscreen?.().catch(() => {});
+  }
+
+  export function handleKey(e: KeyboardEvent): boolean {
+    if (!sync.source) return false;
+    switch (e.key) {
+      case " ": case "k": togglePlay(); return true;
+      case "m": muted = !muted; poke(); return true;
+      case "f": void toggleFullscreen(); return true;
+      case "ArrowRight": room.engine.seek(Math.min(duration, time + 10)); poke(); return true;
+      case "ArrowLeft": room.engine.seek(Math.max(0, time - 10)); poke(); return true;
+    }
+    return false;
+  }
+
+  const chip = $derived.by(() => {
+    const a = sync.lastAction;
+    if (!a || a.by === "self") return null;
+    if (a.action === "pause" && !sync.playing) return { icon: "pause", text: `${a.name} paused at ${fmt(a.time)}` };
+    if (a.action === "load") return { icon: "film", text: `${a.name} picked this video` };
+    if (a.action === "seek") return { icon: "refresh", text: `${a.name} jumped to ${fmt(a.time)}` };
+    if (a.action === "play") return { icon: "play", text: `${a.name} pressed play` };
+    return null;
+  });
+</script>
+
+<svelte:document onfullscreenchange={() => (isFullscreen = !!document.fullscreenElement)} />
+
+<div class="stage" class:phone bind:this={stageEl} onpointermove={poke} role="region" aria-label="Video" data-testid="stage">
+  <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
+  <div class="surface" class:hidden={!sync.source || sync.source.kind !== "youtube"}><div class="yt" bind:this={ytEl}></div></div>
+  <video class="surface" class:hidden={!sync.source || sync.source.kind !== "html5"} bind:this={videoEl} playsinline preload="metadata"></video>
+
+  {#if !sync.source}
+    <div class="empty">{@render empty()}</div>
+  {:else}
+    <!-- Click layer over the iframe: our controls are the only way to act, so everyone stays in sync. -->
+    <button class="hit" aria-label={sync.playing ? "Pause" : "Play"} onclick={onSurfaceClick}></button>
+
+    {#if sync.status === "loading"}
+      <div class="center"><span class="spinner"></span><strong>Loading video…</strong></div>
+    {:else if sync.status === "error"}
+      <div class="center card" role="alert">
+        <span class="bad"><Icon name="alert" size={24} /></span>
+        <strong>This video can't play here</strong>
+        <span class="sub">{sync.error}</span>
+      </div>
+    {:else if sync.status === "buffering" && sync.playing}
+      <div class="center"><span class="spinner"></span><span class="sub">Buffering…</span></div>
+    {/if}
+
+    {#if chip && controlsVisible}
+      <div class="chip"><Icon name={chip.icon} size={phone ? 12 : 14} />{chip.text}</div>
+    {/if}
+
+    {#if phone && !sync.playing && sync.status !== "error"}
+      <button class="bigplay" aria-label="Play" onclick={togglePlay}><Icon name="play" size={24} /></button>
+    {/if}
+
+    <div class="controls" class:visible={controlsVisible || !sync.playing}>
+      <input class="seek" type="range" min="0" max={duration || 0} step="0.1" value={shown}
+        style:--pct="{pct}%" aria-label="Seek" aria-valuetext={fmt(shown)}
+        oninput={e => (scrubbing = +(e.currentTarget as HTMLInputElement).value)}
+        onchange={e => { room.engine.seek(+(e.currentTarget as HTMLInputElement).value); scrubbing = null; poke(); }}
+        disabled={!duration} data-testid="seek" />
+      <div class="row">
+        {#if !phone}
+          <button class="ctl" aria-label={sync.playing ? "Pause (Space)" : "Play (Space)"} title={sync.playing ? "Pause (Space)" : "Play (Space)"} onclick={togglePlay} data-testid="play-toggle">
+            <Icon name={sync.playing ? "pause" : "play"} size={22} />
+          </button>
+          <button class="ctl" aria-label={muted ? "Unmute (M)" : "Mute (M)"} title={muted ? "Unmute (M)" : "Mute (M)"} onclick={() => (muted = !muted)}>
+            <Icon name={muted ? "mute" : "vol"} />
+          </button>
+        {/if}
+        <span class="time">{fmt(shown)} <span class="dim">/ {fmt(duration)}</span></span>
+        <span class="grow"></span>
+        {#if phone}
+          <button class="ctl" aria-label={muted ? "Unmute" : "Mute"} onclick={() => (muted = !muted)}><Icon name={muted ? "mute" : "vol"} size={18} /></button>
+        {/if}
+        {#if onToggleChat && !phone}
+          <button class="ctl" aria-label={chatHidden ? "Show chat" : "Hide chat"} title={chatHidden ? "Show chat" : "Hide chat"} onclick={onToggleChat}><Icon name="sidebar" /></button>
+        {/if}
+        <button class="ctl" aria-label={isFullscreen ? "Exit full screen (F)" : "Full screen (F)"} title="Full screen (F)" onclick={toggleFullscreen}><Icon name="full" size={phone ? 18 : 20} /></button>
+      </div>
+    </div>
+  {/if}
+
+  {#if screenActive}
+    <div class="screen">
+      {#if screenPeer}
+        <TrackVideo track={screenPeer.tracks.screen} fit="contain" label="{screenPeer.name}'s screen" />
+        <div class="chip"><Icon name="screen" size={14} />{screenPeer.name} is sharing their screen</div>
+      {:else}
+        <div class="center">
+          <Icon name="screen" size={28} />
+          <strong>You're sharing your screen</strong>
+          <span class="sub">Everyone in the room sees it here.</span>
+          <button class="btn raised" onclick={() => room.toggleScreen()}>Stop sharing</button>
+        </div>
+      {/if}
+    </div>
+  {/if}
+
+  <div class="banners"><Banner status={room.status} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} /></div>
+</div>
+
+<style>
+  .stage { position: relative; overflow: hidden; background: #000; border-radius: 14px; isolation: isolate; }
+  .stage.phone { border-radius: 0; }
+  .stage:fullscreen { border-radius: 0; }
+  .surface, .yt, .yt :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  video.surface { object-fit: contain; background: #000; }
+  .hidden { display: none; }
+  .hit { position: absolute; inset: 0; background: transparent; border: 0; z-index: 1; cursor: pointer; }
+  .hit:focus-visible { outline-offset: -4px; }
+  .empty {
+    position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--line); border-radius: inherit;
+    display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; z-index: 2;
+  }
+  .center {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; padding: 16px; text-align: center; z-index: 2; pointer-events: none;
+  }
+  .center.card { background: #0a0908; pointer-events: auto; }
+  .center .btn { pointer-events: auto; }
+  .sub { font-size: 13px; color: var(--text-2); max-width: 360px; }
+  .bad { color: var(--bad); display: flex; }
+  .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .chip {
+    position: absolute; top: 16px; left: 16px; z-index: 3; display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px; border-radius: 999px; background: rgba(14, 13, 11, 0.85); font-size: 13px; pointer-events: none;
+  }
+  .phone .chip { top: 10px; left: 10px; padding: 6px 10px; font-size: 12px; gap: 6px; }
+  .bigplay {
+    position: absolute; left: calc(50% - 28px); top: calc(50% - 36px); z-index: 3; width: 56px; height: 56px; border-radius: 50%;
+    border: 0; background: rgba(14, 13, 11, 0.75); display: flex; align-items: center; justify-content: center;
+  }
+  .controls {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 48px 16px 8px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0));
+    display: flex; flex-direction: column; gap: 2px; opacity: 0; transition: opacity 0.25s;
+  }
+  .controls.visible, .controls:focus-within { opacity: 1; }
+  .phone .controls { padding: 28px 4px 0 12px; }
+  .row { display: flex; align-items: center; gap: 4px; }
+  .grow { flex-grow: 1; }
+  .ctl { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+  .ctl:hover { background: rgba(255, 255, 255, 0.08); }
+  .time { font-size: 13px; font-variant-numeric: tabular-nums; padding: 0 4px; }
+  .phone .time { font-size: 12px; }
+  .dim { color: var(--text-2); }
+  .seek { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; margin: 0; cursor: pointer; }
+  .seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }
+  .seek::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }
+  .seek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%; background: var(--text); border: 0; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.4); }
+  .seek::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
+  .screen { position: absolute; inset: 0; z-index: 4; background: #000; }
+  .banners { position: absolute; top: 12px; left: 0; right: 0; z-index: 5; display: flex; justify-content: center; pointer-events: none; }
+</style>
