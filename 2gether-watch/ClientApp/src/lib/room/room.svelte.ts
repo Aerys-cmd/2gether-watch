@@ -100,7 +100,7 @@ export class Room {
   private everHadPeer = false;
   // Funnel bookkeeping for the end-of-visit summary.
   private readonly openedAt = Date.now();
-  private readonly role: "creator" | "guest";
+  readonly role: "creator" | "guest";
   private maxPeers = 0;
   private reconnects = 0;
   private hadVideo = false;

@@ -1,11 +1,18 @@
-﻿@page
+@page
 @model IndexModel
+@using Microsoft.Extensions.Options
+@inject IOptions<SaySiftOptions> SaySiftOptions
 @{
-    ViewData["Title"] = "2gether Watch — Watch Videos Together in Perfect Sync";
-    ViewData["BodyClass"] = "min-h-screen bg-slate-950 text-white flex items-center justify-center p-4";
+    Layout = null;
 }
-
-@section Head {
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>2gether Watch — Watch Videos Together in Perfect Sync</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="theme-color" content="#0e0d0b" />
     <meta name="title" content="2gether Watch — Watch Videos Together in Perfect Sync" />
     <meta name="description" content="Watch videos together in perfect sync from anywhere. Free watch party app with calls, live chat, and screen sharing. No sign-up required." />
     <meta name="keywords" content="watch together, watch party, video sync, watch videos together, online watch party, video chat, screen sharing, WebRTC, sync video, YouTube watch party, group video watching, free watch party" />
@@ -17,15 +24,18 @@
     <meta property="og:url" content="@Model.BaseUrl/" />
     <meta property="og:title" content="2gether Watch — Watch Videos Together in Perfect Sync" />
     <meta property="og:description" content="Watch videos together in perfect sync from anywhere. Free watch party app with audio/video calls, live chat, and screen sharing. No sign-up required." />
-    <meta property="og:image" content="@Model.BaseUrl/favicon.ico" />
+    <meta property="og:image" content="@Model.BaseUrl/img/home/og-room.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A 2gether Watch room: three friends watching the same video with chat on the side" />
     <meta property="og:site_name" content="2gether Watch" />
     <meta property="og:locale" content="en_US" />
 
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="@Model.BaseUrl/" />
     <meta name="twitter:title" content="2gether Watch — Watch Videos Together in Perfect Sync" />
     <meta name="twitter:description" content="Watch videos together in perfect sync from anywhere. Free watch party app with audio/video calls, live chat, and screen sharing. No sign-up required." />
-    <meta name="twitter:image" content="@Model.BaseUrl/favicon.ico" />
+    <meta name="twitter:image" content="@Model.BaseUrl/img/home/og-room.jpg" />
 
     <script type="application/ld+json">
     {
@@ -56,186 +66,207 @@
       "permissions": "camera, microphone, display-capture"
     }
     </script>
+    <script type="application/ld+json">
+    {
+      "@@context": "https://schema.org",
+      "@@type": "FAQPage",
+      "mainEntity": [
+        { "@@type": "Question", "name": "Is it really free?", "acceptedAnswer": { "@@type": "Answer", "text": "Yes. No sign-up, no ads, no paid plan. The code is open source." } },
+        { "@@type": "Question", "name": "What can we watch?", "acceptedAnswer": { "@@type": "Answer", "text": "Any YouTube video or a direct video link. For everything else, share your screen from a computer." } },
+        { "@@type": "Question", "name": "Does it work on phones?", "acceptedAnswer": { "@@type": "Answer", "text": "Yes, in the browser. Screen sharing needs a computer." } },
+        { "@@type": "Question", "name": "Who can see our room?", "acceptedAnswer": { "@@type": "Answer", "text": "Only people with the link. Video and voice are encrypted and never pass through our server." } }
+      ]
+    }
+    </script>
+    <script type="application/ld+json">
+    { "@@context": "https://schema.org", "@@type": "Organization", "name": "2gether Watch", "url": "@Model.BaseUrl", "logo": "@Model.BaseUrl/logo.svg" }
+    </script>
+    <script type="application/ld+json">
+    { "@@context": "https://schema.org", "@@type": "WebSite", "name": "2gether Watch", "url": "@Model.BaseUrl" }
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+    <link rel="preload" as="image" href="/img/home/room-desktop-960.webp" imagesrcset="/img/home/room-desktop-960.webp 960w, /img/home/room-desktop-1440.webp 1440w" imagesizes="640px" media="(min-width: 900px)" />
+    <partial name="_Analytics" />
+</head>
+<body>
+    <a class="skip" href="#start">Skip to start a room</a>
+    <header class="nav">
+        <div class="wrap">
+            <a class="logo" href="/">2gether<span>.</span>watch</a>
+            <div class="grow"></div>
+            <a class="link" href="#how">How it works</a>
+            <a class="link" href="/blog">Blog</a>
+            <a class="btn-ghost" href="#join">Join a room</a>
+        </div>
+    </header>
 
-    <style>
-        @@keyframes float-up-down {
-            0%, 100% { transform: translateY(0px); }
-            50%       { transform: translateY(-10px); }
-        }
-        .film-frame { animation: float-up-down 3.2s ease-in-out infinite; }
-    </style>
-}
-
-    <div class="w-full max-w-xs sm:max-w-sm">
-
-        <!-- Room-full banner (shown when redirected from a full room) -->
-        <div id="roomFullBanner" class="hidden mb-4 px-4 py-2 bg-amber-950 border border-amber-800 text-amber-300 text-xs text-center flex items-center justify-between gap-2">
-            <span>That room is full — create your own or try a different ID.</span>
-            <button onclick="this.parentElement.classList.add('hidden')" class="shrink-0 text-amber-500 hover:text-amber-200 transition-colors duration-150">
-                <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
+    <main class="wrap">
+        <div id="roomFullBanner" class="banner" role="status" hidden>
+            <span>That room is full (10 people). Start your own, or try another link.</span>
+            <button type="button" aria-label="Dismiss" data-dismiss><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
 
-        <!-- Animated logo -->
-        <div class="flex justify-center mb-5 select-none">
-            <div class="film-frame">
-                <a href="/" class="hover:opacity-85 transition-opacity duration-150 block">
-                   <img src="/logo.svg" alt="2gWatch" width="360" height="96" class="w-full" />
-                </a>
+        <section class="hero">
+            <div class="hero-copy">
+                <h1>Watch together.<br><em>Same second.</em><br>Any distance.</h1>
+                <p class="lede">Start a room, send one link, press play. Everyone sees the same frame, hears each other and chats on the side.</p>
+                <form id="start" class="start" novalidate>
+                    <label>
+                        <span>Paste a YouTube link · optional</span>
+                        <input id="videoInput" class="field" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+                               placeholder="youtube.com/watch?v=…" aria-describedby="videoErr" data-testid="home-video" />
+                    </label>
+                    <p id="videoErr" class="err" role="alert"></p>
+                    <button id="btnCreate" class="btn-primary" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>Start a room</button>
+                    <p class="fine">Free · no sign-up · you get a link to send</p>
+                </form>
             </div>
-        </div>
+            <figure class="shot">
+                <picture>
+                    <source media="(max-width: 899px)" srcset="/img/home/room-phone-390.webp 390w, /img/home/room-phone-780.webp 780w" sizes="300px" width="390" height="664" />
+                    <img class="shot-desk" src="/img/home/room-desktop-960.webp"
+                         srcset="/img/home/room-desktop-960.webp 960w, /img/home/room-desktop-1440.webp 1440w"
+                         sizes="640px" width="1440" height="860" fetchpriority="high"
+                         alt="A 2gether Watch room on a laptop: the video is paused at 0:58 for three friends, Deniz, Ayşe and Mert, who chat on the side." />
+                </picture>
+                <img class="shot-phone" src="/img/home/room-phone-390.webp"
+                     srcset="/img/home/room-phone-390.webp 390w, /img/home/room-phone-780.webp 780w"
+                     sizes="180px" width="390" height="664" loading="lazy"
+                     alt="The same room on Ayşe's phone, at the same second." />
+                <figcaption>A real room. Film: <a href="https://peach.blender.org/">Big Buck Bunny</a> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</figcaption>
+            </figure>
+        </section>
 
-        <!-- Brand -->
-        <div class="text-center mb-6 select-none">
-            <p class="mt-1 text-slate-400 text-xs tracking-wide">Watch together, in sync, from anywhere.</p>
-        </div>
+        <section id="how" class="sec how">
+            <h2>Three steps, under a minute</h2>
+            <ol class="steps">
+                <li><span class="num" aria-hidden="true">1</span><h3>Start a room</h3><p>One tap. No account, no download. Paste a video now or later.</p></li>
+                <li><span class="num" aria-hidden="true">2</span><h3>Send the link</h3><p>WhatsApp, Telegram, anywhere. Your friend opens it and they're in.</p></li>
+                <li><span class="num" aria-hidden="true">3</span><h3>Press play</h3><p>Pause for snacks, rewind the good part. It happens for everyone.</p></li>
+            </ol>
+        </section>
 
-        <!-- Card -->
-        <div class="bg-slate-900 border border-slate-700/60 p-5 space-y-4">
+        <section class="sec split">
+            <h2>Built for the couch you can't share</h2>
+            <ul class="feats">
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><div><h3>Play, pause, skip: together</h3><p>Anyone can control the video and everyone follows. Late arrivals jump to the right spot.</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><div><h3>Faces and voices</h3><p>Turn on camera or mic when you want. Off by default, nothing asked on arrival.</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div><h3>Chat on the side</h3><p>Talk without talking over the film.</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><div><h3>Share any screen</h3><p>Netflix tab, slides, a game: share it from a computer.</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><div><h3>Survives bad Wi-Fi</h3><p>Drops reconnect by themselves. Nobody has to reload.</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><div><h3>No accounts</h3><p>One link. Up to 10 people. Nothing to install.</p></div></li>
+            </ul>
+        </section>
 
-            <!-- Display name -->
-            <div class="space-y-1">
-                <label for="usernameInput" class="text-[10px] text-slate-400 uppercase tracking-wider">Display name</label>
-                <input id="usernameInput" type="text" placeholder="Enter your name…" maxlength="30"
-                    autocomplete="nickname"
-                    class="w-full h-8 px-3 bg-slate-800 border border-slate-700 text-slate-100
-                           placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors duration-150 text-sm" />
+        <section class="sec split">
+            <h2>Questions</h2>
+            <dl class="faq">
+                    <div><dt>Is it really free?</dt><dd>Yes. No sign-up, no ads, no paid plan. The code is <a href="https://github.com/Aerys-cmd/2gether-watch">open source</a>.</dd></div>
+                    <div><dt>What can we watch?</dt><dd>Any YouTube video or a direct video link. For everything else, share your screen from a computer.</dd></div>
+                    <div><dt>Does it work on phones?</dt><dd>Yes, in the browser. Screen sharing needs a computer.</dd></div>
+                    <div><dt>Who can see our room?</dt><dd>Only people with the link. Video and voice are encrypted and never pass through our server.</dd></div>
+            </dl>
+        </section>
+
+        <section id="join" class="join">
+            <div class="join-copy">
+                <h2>Got a room link or code?</h2>
+                <p>Paste it here to jump in.</p>
             </div>
-
-            <!-- Create Room -->
-            <button id="btnCreate"
-                class="w-full h-9 bg-indigo-600 hover:bg-indigo-500 border border-indigo-600 hover:border-indigo-500
-                       text-sm font-semibold transition-colors duration-150">
-                Create New Room
-            </button>
-
-            <!-- Divider -->
-            <div class="flex items-center gap-3">
-                <div class="flex-1 h-px bg-slate-700/50"></div>
-                <span class="text-slate-500 text-[10px] shrink-0 uppercase tracking-wider">or join existing</span>
-                <div class="flex-1 h-px bg-slate-700/50"></div>
-            </div>
-
-            <!-- Join Room -->
-            <div class="space-y-1.5">
-                <div class="flex">
-                    <input id="roomIdInput" type="text" placeholder="Enter room ID…"
-                        autocomplete="off" spellcheck="false" maxlength="64"
-                        class="flex-1 h-8 px-3 bg-slate-800 border border-slate-700 border-r-0 text-slate-100
-                               placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors duration-150
-                               font-mono text-sm min-w-0" />
-                    <button id="btnJoin"
-                        class="h-8 px-4 bg-slate-700 hover:bg-slate-600 border border-slate-700 hover:border-slate-600
-                               font-semibold text-sm transition-colors duration-150 shrink-0 text-slate-200">
-                        Join →
-                    </button>
+            <form id="joinForm" novalidate>
+                <div class="row">
+                    <input id="roomIdInput" class="field" type="text" autocomplete="off" spellcheck="false" maxlength="300"
+                           placeholder="2gether.watch/room/… or code" aria-label="Room link or code" aria-describedby="joinErr" data-testid="home-join" />
+                    <button id="btnJoin" class="btn-raise" type="submit">Join</button>
                 </div>
-                <p id="errMsg" class="hidden text-red-400 text-xs flex items-center gap-1">
-                    <span id="errText">Please enter a room ID.</span>
-                </p>
-            </div>
-        </div>
+                <p id="joinErr" class="err" role="alert"></p>
+            </form>
+        </section>
+    </main>
 
-        <!-- Feature row -->
-        <div class="mt-3 grid grid-cols-4 gap-1.5 text-center">
-            <div class="bg-slate-900 border border-slate-700/60 py-2.5 px-1">
-                <div class="flex justify-center mb-1 text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-                </div>
-                <div class="text-[10px] text-slate-400">Private</div>
-            </div>
-            <div class="bg-slate-900 border border-slate-700/60 py-2.5 px-1">
-                <div class="flex justify-center mb-1 text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                </div>
-                <div class="text-[10px] text-slate-400">Synced</div>
-            </div>
-            <div class="bg-slate-900 border border-slate-700/60 py-2.5 px-1">
-                <div class="flex justify-center mb-1 text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                </div>
-                <div class="text-[10px] text-slate-400">Chat</div>
-            </div>
-            <div class="bg-slate-900 border border-slate-700/60 py-2.5 px-1">
-                <div class="flex justify-center mb-1 text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                </div>
-                <div class="text-[10px] text-slate-400">Screen</div>
-            </div>
-        </div>
+    <footer class="foot">
+        <a href="/blog">Blog</a>
+        <a href="/Privacy">Privacy</a>
+        <a href="https://github.com/Aerys-cmd/2gether-watch">Open source on GitHub</a>
+        <span>© 2gether.watch</span>
+    </footer>
 
-        <p class="mt-4 text-center text-slate-500 text-[10px] uppercase tracking-wider">No sign-up required · Free forever</p>
-        <p class="mt-2 text-center text-[10px] space-x-3">
-            <a href="/blog" class="text-slate-500 hover:text-slate-300 transition-colors duration-150">Blog</a>
-            <a href="/Privacy" class="text-slate-500 hover:text-slate-300 transition-colors duration-150">Privacy</a>
-        </p>
-    </div>
-
-@section Scripts {
     <script>
-        // ── Room-full redirect banner ──────────────────────────────────
-        if (new URLSearchParams(location.search).get("roomFull") === "1")
-            document.getElementById("roomFullBanner")?.classList.remove("hidden");
-
-        // ── Persist display name ───────────────────────────────────────
-        const usernameInput = document.getElementById("usernameInput");
-        const saved = localStorage.getItem("2gw_username");
-        if (saved) usernameInput.value = saved;
-
-        function saveName() {
-            const name = usernameInput.value.trim();
-            if (name) localStorage.setItem("2gw_username", name);
-        }
-
-        // ── Room helpers ───────────────────────────────────────────────
-        function generateRoomId() {
-            if (typeof crypto !== "undefined" && crypto.randomUUID) {
-                // Strip dashes and take 12 hex chars → 48-bit of UUID randomness.
-                return crypto.randomUUID().replace(/-/g, "").slice(0, 12);
-            }
-            return Math.random().toString(36).substring(2, 14);
-        }
+        // Room-full redirect banner
+        const banner = document.getElementById("roomFullBanner");
+        if (new URLSearchParams(location.search).get("roomFull") === "1") banner.hidden = false;
+        banner.querySelector("[data-dismiss]").addEventListener("click", () => (banner.hidden = true));
 
         // Funnel: the room page reports role "creator" for rooms made here, "guest" otherwise.
         function track(event, params) {
             try { window.gtag?.("event", event, { ...params, transport_type: "beacon" }); } catch { }
         }
 
-        document.getElementById("btnCreate").addEventListener("click", () => {
-            saveName();
+        function generateRoomId() {
+            if (typeof crypto !== "undefined" && crypto.randomUUID)
+                return crypto.randomUUID().replace(/-/g, "").slice(0, 12); // 48 bits
+            return Math.random().toString(36).substring(2, 14);
+        }
+
+        // Light check only; the room parses the link fully and explains anything it can't play.
+        function looksLikeVideoLink(s) {
+            return /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}\/\S*$/i.test(s) || /^[\w-]{11}$/.test(s);
+        }
+
+        const videoInput = document.getElementById("videoInput");
+        const videoErr = document.getElementById("videoErr");
+        videoInput.addEventListener("input", () => { videoErr.textContent = ""; videoInput.removeAttribute("aria-invalid"); });
+
+        document.getElementById("start").addEventListener("submit", e => {
+            e.preventDefault();
+            const video = videoInput.value.trim();
+            if (video && !looksLikeVideoLink(video)) {
+                videoErr.textContent = "That doesn't look like a video link. Paste a YouTube link, or leave it empty.";
+                videoInput.setAttribute("aria-invalid", "true");
+                videoInput.focus();
+                return;
+            }
             const id = generateRoomId();
             try { sessionStorage.setItem("2gw_created", id); } catch { }
-            track("room_created");
-            window.location.href = "/room/" + id;
+            track("room_created", { with_video: !!video });
+            location.href = "/room/" + id + (video ? "?v=" + encodeURIComponent(video) : "");
         });
 
+        // Accepts a full room link, a path like /room/abc, or a bare code.
         const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+        function roomIdFrom(raw) {
+            const m = raw.match(/\/(?:classic\/|next\/)?room\/([^/?#\s]+)/);
+            const id = m ? decodeURIComponent(m[1]) : raw;
+            return ROOM_ID_PATTERN.test(id) ? id : null;
+        }
 
-        document.getElementById("btnJoin").addEventListener("click", () => {
-            const id = document.getElementById("roomIdInput").value.trim();
-            const errMsg  = document.getElementById("errMsg");
-            const errText = document.getElementById("errText");
+        const joinInput = document.getElementById("roomIdInput");
+        const joinErr = document.getElementById("joinErr");
+        joinInput.addEventListener("input", () => { joinErr.textContent = ""; joinInput.removeAttribute("aria-invalid"); });
+
+        document.getElementById("joinForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const raw = joinInput.value.trim();
+            const id = raw ? roomIdFrom(raw) : null;
             if (!id) {
-                errText.textContent = "Please enter a room ID.";
-                errMsg.classList.remove("hidden");
+                joinErr.textContent = raw
+                    ? "That isn't a room link or code. Codes use letters, numbers, - and _."
+                    : "Paste the room link your friend sent, or its code.";
+                joinInput.setAttribute("aria-invalid", "true");
+                joinInput.focus();
                 return;
             }
-            if (!ROOM_ID_PATTERN.test(id)) {
-                errText.textContent = "Room ID may only contain letters, numbers, hyphens and underscores.";
-                errMsg.classList.remove("hidden");
-                return;
-            }
-            saveName();
             track("room_join_by_id");
-            window.location.href = "/room/" + id;
-        });
-
-        document.getElementById("roomIdInput").addEventListener("input", () => {
-            document.getElementById("errMsg").classList.add("hidden");
-        });
-
-        document.getElementById("roomIdInput").addEventListener("keydown", e => {
-            if (e.key === "Enter") document.getElementById("btnJoin").click();
+            location.href = "/room/" + id;
         });
     </script>
-}
+    @if (SaySiftOptions.Value.Enabled)
+    {
+        <script src="https://saysift.com/widget/feedback-widget.js"
+                data-project-key="@SaySiftOptions.Value.PublicKey" data-locale="auto"></script>
+    }
+</body>
+</html>
