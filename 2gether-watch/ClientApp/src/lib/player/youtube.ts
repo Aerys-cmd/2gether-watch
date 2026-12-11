@@ -83,11 +83,21 @@ export class YouTubeAdapter implements PlayerAdapter {
     return new Promise(resolve => {
       this.whenReady(() => {
         this.player?.playVideo();
-        // The IFrame API gives no signal when autoplay is blocked; check whether it took.
-        setTimeout(() => {
+        // The IFrame API gives no signal when autoplay is blocked: watch whether it takes.
+        // Buffering is not proof (a blocked start can buffer first), so wait for PLAYING,
+        // and give up when the player settles anywhere else.
+        const started = Date.now();
+        const check = () => {
+          if (this.destroyed) return resolve(false);
           const s = this.player?.getPlayerState();
-          resolve(s === this.states?.PLAYING || s === this.states?.BUFFERING);
-        }, 1200);
+          if (s === this.states?.PLAYING) return resolve(true);
+          const waited = Date.now() - started;
+          if (s === this.states?.BUFFERING && waited < 8000) return void setTimeout(check, 250);
+          if (waited < 1500) return void setTimeout(check, 250);
+          // Still buffering after 8 s is a slow network, not a block; the sync watchdog takes it from here.
+          resolve(s === this.states?.BUFFERING);
+        };
+        setTimeout(check, 250);
       });
     });
   }

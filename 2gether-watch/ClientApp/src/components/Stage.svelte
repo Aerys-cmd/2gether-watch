@@ -14,6 +14,7 @@
 
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
+  let hitEl: HTMLButtonElement | undefined = $state();
   let videoEl: HTMLVideoElement | undefined = $state();
   let time = $state(0);
   let duration = $state(0);
@@ -44,7 +45,22 @@
   const screenActive = $derived(!!screenPeer || sharingSelf);
 
   // Mute the film while a screen share has the stage.
-  $effect(() => { room.engine.player?.setVolume(1, muted || screenActive); });
+  // Read every input before touching the player: with `player?.setVolume(...)` the arguments are
+  // skipped while there is no player yet, so the effect would never subscribe to them.
+  $effect(() => {
+    const silent = muted || screenActive || sync.autoMuted;
+    void sync.source; // a new video means a new player
+    room.engine.player?.setVolume(1, silent);
+  });
+
+  // The first click or key anywhere lifts the browser's autoplay limits. If that first click
+  // landed on the video itself, it only meant "let me in", not "pause for everyone".
+  let swallowClick = false;
+  function onGesture(e: Event) {
+    if (!sync.autoMuted && !sync.blocked) return;
+    swallowClick = e.type === "pointerdown" && e.target === hitEl;
+    room.engine.userGesture();
+  }
   $effect(() => { void sync.source; poke(); });
 
   const shown = $derived(scrubbing ?? time);
@@ -71,6 +87,7 @@
   }
 
   function onSurfaceClick() {
+    if (swallowClick) { swallowClick = false; return; }
     if (phone && !controlsVisible) { poke(); return; }
     togglePlay();
   }
@@ -106,6 +123,7 @@
 </script>
 
 <svelte:document onfullscreenchange={() => (isFullscreen = !!document.fullscreenElement)} />
+<svelte:window onpointerdowncapture={onGesture} onkeydowncapture={onGesture} />
 
 <div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label="Video" data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
@@ -116,7 +134,7 @@
     <div class="empty">{@render empty()}</div>
   {:else}
     <!-- Click layer over the iframe: our controls are the only way to act, so everyone stays in sync. -->
-    <button class="hit" aria-label={sync.playing ? "Pause" : "Play"} onclick={onSurfaceClick}></button>
+    <button class="hit" bind:this={hitEl} aria-label={sync.playing ? "Pause" : "Play"} onclick={onSurfaceClick}></button>
 
     {#if sync.status === "loading"}
       <div class="center"><span class="spinner"></span><strong>Loading video…</strong></div>
@@ -128,6 +146,12 @@
       </div>
     {:else if sync.status === "buffering" && sync.playing}
       <div class="center"><span class="spinner"></span><span class="sub">Buffering…</span></div>
+    {/if}
+
+    {#if sync.autoMuted && sync.playing}
+      <button class="unmute" onclick={() => room.engine.userGesture()} data-testid="unmute">
+        <Icon name="mute" size={16} />Tap to turn the sound on
+      </button>
     {/if}
 
     {#if chip && controlsVisible}
@@ -199,6 +223,12 @@
   .surface, .yt, .yt :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   video.surface { object-fit: contain; background: #000; }
   .hidden { display: none; }
+  .unmute {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 3;
+    display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px;
+    background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; border: 0; cursor: pointer;
+    box-shadow: 0 6px 24px rgb(0 0 0 / .45);
+  }
   .hit { position: absolute; inset: 0; background: transparent; border: 0; z-index: 1; cursor: pointer; }
   .hit:focus-visible { outline-offset: -4px; }
   .empty {

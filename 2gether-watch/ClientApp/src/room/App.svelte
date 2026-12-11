@@ -66,7 +66,7 @@
     document.addEventListener("fullscreenchange", onFs);
     void room.start();
     openLinkedVideo();
-    // Test hook, mirroring window.rtcActions on the legacy room.
+    // Test hook for the Playwright e2e tests.
     (window as unknown as { room2: Room }).room2 = room;
     return () => {
       mq.removeEventListener("change", onMq);

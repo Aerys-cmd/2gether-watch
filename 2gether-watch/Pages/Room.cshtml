@@ -21,7 +21,7 @@
     <partial name="_Analytics" />
 </head>
 <body>
-    @* Svelte room app (ClientApp). The previous room stays at /classic/room/{id} as a fallback. *@
+    @* Svelte room app (ClientApp). *@
     <div id="app" data-room-id="@Model.RoomId"></div>
     <script type="module" src="~/app/room.js" asp-append-version="true"></script>
     @if (SaySiftOptions.Value.Enabled)
