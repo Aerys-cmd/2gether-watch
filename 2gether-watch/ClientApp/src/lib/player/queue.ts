@@ -44,6 +44,8 @@ export function sanitizeItems(raw: unknown): QueueItem[] | null {
 
 export function fallbackTitle(s: VideoSource): string {
   if (s.kind === "youtube") return `YouTube video ${s.id}`;
+  if (s.kind === "vimeo") return `Vimeo video ${s.id}`;
+  if (s.kind === "twitch") return s.channel ? `${s.channel} on Twitch` : `Twitch video ${s.video}`;
   try {
     const u = new URL(s.url);
     return decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() ?? "") || u.hostname;
@@ -161,12 +163,20 @@ export class QueueEngine {
 }
 
 /** Ask YouTube for a video's title (oEmbed allows cross-origin requests). Never throws. */
+/** Public oEmbed endpoints that allow CORS; others fall back to a title from the URL. */
+const OEMBED: Partial<Record<VideoSource["kind"], string>> = {
+  youtube: "https://www.youtube.com/oembed",
+  vimeo: "https://vimeo.com/api/oembed.json",
+  soundcloud: "https://soundcloud.com/oembed",
+};
+
 export async function fetchTitle(source: VideoSource, fetcher: typeof fetch = fetch): Promise<string> {
-  if (source.kind !== "youtube") return fallbackTitle(source);
+  const endpoint = OEMBED[source.kind];
+  if (!endpoint) return fallbackTitle(source);
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 4000);
-    const res = await fetcher(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(source.url)}`, { signal: ctl.signal });
+    const res = await fetcher(`${endpoint}?format=json&url=${encodeURIComponent(source.url)}`, { signal: ctl.signal });
     clearTimeout(t);
     if (!res.ok) return fallbackTitle(source);
     const body = (await res.json()) as { title?: unknown };

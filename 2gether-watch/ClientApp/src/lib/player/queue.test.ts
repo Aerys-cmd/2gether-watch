@@ -103,4 +103,15 @@ describe("fetchTitle", () => {
     expect(await fetchTitle(A, bad)).toBe("YouTube video aaaaaaaaaaa");
     expect(await fetchTitle({ kind: "html5", url: "https://cdn.example.com/films/my%20movie.mp4" }, ok)).toBe("my movie.mp4");
   });
+
+  it("asks Vimeo and SoundCloud oEmbed, and names Twitch from the URL", async () => {
+    const seen: string[] = [];
+    const ok = (async (u: string) => { seen.push(u); return new Response(JSON.stringify({ title: "T" })); }) as unknown as typeof fetch;
+    expect(await fetchTitle({ kind: "vimeo", id: "76979871", hash: null, url: "https://vimeo.com/76979871" }, ok)).toBe("T");
+    expect(await fetchTitle({ kind: "soundcloud", url: "https://soundcloud.com/forss/flickermood" }, ok)).toBe("T");
+    expect(seen[0]).toMatch(/^https:\/\/vimeo\.com\/api\/oembed\.json\?/);
+    expect(seen[1]).toMatch(/^https:\/\/soundcloud\.com\/oembed\?/);
+    expect(await fetchTitle({ kind: "twitch", channel: "somechan", video: null, url: "https://www.twitch.tv/somechan" }, ok)).toBe("somechan on Twitch");
+    expect(seen).toHaveLength(2);
+  });
 });

@@ -26,7 +26,7 @@
   <label class="sr-only" for={id}>Video link</label>
   <div class="row">
     <!-- svelte-ignore a11y_autofocus -->
-    <input {id} class="field" type="url" inputmode="url" autocomplete="off" placeholder="YouTube or video link"
+    <input {id} class="field" type="url" inputmode="url" autocomplete="off" placeholder="YouTube, Vimeo, Twitch, SoundCloud or video link"
       bind:value aria-invalid={error ? "true" : undefined} aria-describedby={error ? `${id}-err` : undefined}
       oninput={() => (error = null)} {autofocus} data-testid="video-url" />
     {#if onQueue}

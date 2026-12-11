@@ -28,6 +28,9 @@ describe("chat links", () => {
     expect(isLikelyVideo(v("https://youtu.be/aqz-KE-bpKQ"))).toBe(true);
     expect(isLikelyVideo(v("https://cdn.example.com/a/film.mp4"))).toBe(true);
     expect(isLikelyVideo(v("https://example.com/page"))).toBe(false);
+    expect(isLikelyVideo(v("https://vimeo.com/76979871"))).toBe(true);
+    expect(isLikelyVideo(v("https://soundcloud.com/forss/flickermood"))).toBe(true);
+    expect(isLikelyVideo(v("https://www.twitch.tv/somechan"))).toBe(true);
   });
 });
 

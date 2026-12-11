@@ -39,6 +39,6 @@ export function splitLinks(text: string): Part[] {
 
 /** Only links to YouTube, or that end in a video file, are offered as "play"; any https page "plays" as HTML5 otherwise. */
 export function isLikelyVideo(s: VideoSource): boolean {
-  if (s.kind === "youtube") return true;
+  if (s.kind !== "html5") return true; // YouTube, Vimeo, Twitch, SoundCloud links are always playable
   try { return /\.(mp4|webm|ogv|ogg|mov|m4v|m3u8)$/i.test(new URL(s.url).pathname); } catch { return false; }
 }
