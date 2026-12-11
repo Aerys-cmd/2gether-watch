@@ -18,6 +18,9 @@
   import Sheet from "../components/Sheet.svelte";
   import NameEditor from "../components/NameEditor.svelte";
   import type { VideoSource } from "../lib/player/source";
+  import Splitter from "../components/Splitter.svelte";
+  import FloatingPanel from "../components/FloatingPanel.svelte";
+  import { clampBox, clampSide, loadPrefs, peopleColumns, savePrefs, SIDE_DEFAULT, SIDE_MAX, SIDE_MIN, type Box } from "../lib/ui/layout";
 
   let { roomId }: { roomId: string } = $props();
 
@@ -28,7 +31,22 @@
 
   const mq = matchMedia("(max-width: 899px)");
   let phone = $state(mq.matches);
-  let chatHidden = $state(false);
+  // Layout the person arranged last time (side panel width, collapsed sections, floating boxes).
+  const prefs = $state(loadPrefs());
+  $effect(() => savePrefs($state.snapshot(prefs)));
+  let viewportW = $state(window.innerWidth);
+  const sideWidth = $derived(clampSide(prefs.sideWidth, viewportW));
+  const chatHidden = $derived(prefs.chatHidden);
+  // Cinema: the video takes the whole window; chat and cameras float over it.
+  let cinema = $state(false);
+  let fullscreen = $state(false);
+  let cinemaFromFullscreen = false;
+  let floatChatOpen = $state(false);
+  let floatCamsOpen = $state(true);
+  let roomEl: HTMLElement | undefined = $state();
+  let wrapEl: HTMLElement | undefined = $state();
+  let bounds = $state({ w: 0, h: 0 });
+  let seenChat = $state(0);
   let leaveOpen = $state(false);
   let inviteOpen = $state(false);
   let videoOpen = $state(false);
@@ -37,13 +55,24 @@
   let stage: Stage | undefined = $state();
 
   onMount(() => {
-    const onMq = () => (phone = mq.matches);
+    const onMq = () => { phone = mq.matches; if (phone) cinema = false; };
     mq.addEventListener("change", onMq);
+    const onResize = () => (viewportW = window.innerWidth);
+    window.addEventListener("resize", onResize);
+    const onFs = () => {
+      fullscreen = document.fullscreenElement === roomEl && !!roomEl;
+      if (!fullscreen && cinemaFromFullscreen) { cinema = false; cinemaFromFullscreen = false; }
+    };
+    document.addEventListener("fullscreenchange", onFs);
     void room.start();
     openLinkedVideo();
     // Test hook, mirroring window.rtcActions on the legacy room.
     (window as unknown as { room2: Room }).room2 = room;
-    return () => mq.removeEventListener("change", onMq);
+    return () => {
+      mq.removeEventListener("change", onMq);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("fullscreenchange", onFs);
+    };
   });
   onDestroy(() => room.destroy());
 
@@ -51,6 +80,39 @@
   const tiles = $derived(room.peers);
   const remoteAudio = $derived(room.present.flatMap(p => [p.tracks.mic, p.tracks.screenAudio].filter((t): t is MediaStreamTrack => !!t)));
   const phoneInviteMode = $derived(phone && alone && !room.sync.source && !room.local.screen);
+
+  // Floating panels are sized against the video area.
+  $effect(() => {
+    const el = wrapEl;
+    if (!el) return;
+    const ro = new ResizeObserver(() => (bounds = { w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+  const camsBox = $derived(clampBox(prefs.camsBox ?? { x: bounds.w - 236, y: 60, w: 220, h: 300 }, bounds));
+  const chatBox = $derived(clampBox(prefs.chatBox ?? { x: bounds.w - 356, y: Math.max(60, bounds.h - 480), w: 340, h: 380 }, bounds));
+
+  // Chat messages from others that arrived while the chat was out of sight.
+  const chatVisible = $derived(phone || (cinema ? floatChatOpen : !chatHidden));
+  const othersSaid = $derived(room.chat.filter(c => c.kind === "message" && c.from !== "self").length);
+  $effect(() => { if (chatVisible) seenChat = othersSaid; });
+  const unread = $derived(chatVisible ? 0 : Math.max(0, othersSaid - seenChat));
+
+  function setSide(w: number) { prefs.sideWidth = clampSide(w, viewportW); }
+  function toggleChat() {
+    if (cinema) floatChatOpen = !floatChatOpen;
+    else prefs.chatHidden = !prefs.chatHidden;
+  }
+  function toggleCinema() {
+    cinema = !cinema;
+    if (!cinema && document.fullscreenElement) void document.exitFullscreen();
+    cinemaFromFullscreen = false;
+  }
+  async function toggleFullscreen() {
+    if (document.fullscreenElement) { await document.exitFullscreen().catch(() => {}); return; }
+    if (!cinema) { cinema = true; cinemaFromFullscreen = true; }
+    await roomEl?.requestFullscreen?.().catch(() => {});
+  }
 
   function colorOf(from: string): string {
     if (from === "self") return "var(--accent)";
@@ -93,6 +155,9 @@
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (t?.closest("input, textarea, select, dialog, [contenteditable]")) return;
     if (e.key === "m" && !room.sync.source) return;
+    if (!phone && e.key === "c") { toggleChat(); e.preventDefault(); return; }
+    if (!phone && e.key === "t" && !room.sync.source) { toggleCinema(); e.preventDefault(); return; }
+    if (cinema && e.key === "Escape" && !document.fullscreenElement) { toggleCinema(); e.preventDefault(); return; }
     if (stage?.handleKey(e)) e.preventDefault();
   }
 </script>
@@ -115,8 +180,8 @@
     <a class="btn primary" href="/">Start a new room</a>
   </div>
 {:else}
-<div class="room" class:phone class:nochat={chatHidden && !phone}>
-  <header class="top">
+<div class="room" class:phone class:cinema class:nochat={chatHidden && !phone} bind:this={roomEl} style:--side="{sideWidth}px" data-testid="room">
+  <header class="top" class:gone={cinema}>
     {#if phone}
       <div class="brand"><a class="logo" href="/" style:font-size="17px">2gether<span>.</span>watch</a><div class="roomname">{roomId}</div></div>
       <StatusPill status={room.status} compact />
@@ -143,8 +208,46 @@
       </div>
     {/if}
 
-    <div class="stage-wrap" class:gone={phoneInviteMode}>
-      <Stage bind:this={stage} {room} {phone} chatHidden={chatHidden} onToggleChat={() => (chatHidden = !chatHidden)}>
+    <div class="stage-wrap" class:gone={phoneInviteMode} bind:this={wrapEl}>
+      <Stage bind:this={stage} {room} {phone} chatHidden={!chatVisible} onToggleChat={toggleChat}
+        {cinema} onToggleCinema={phone ? null : toggleCinema} onToggleFullscreen={phone ? null : toggleFullscreen} {fullscreen}>
+        {#snippet overlay()}
+          {#if cinema}
+            {#if floatCamsOpen}
+              <FloatingPanel title="In the room · {room.present.length + 1}" box={camsBox} {bounds} onChange={b => (prefs.camsBox = b)}
+                onClose={() => (floatCamsOpen = false)} testid="float-cams">
+                {#snippet actions()}
+                  <button class="mini" class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()}
+                    aria-label={room.local.mic ? "Mute microphone" : "Turn microphone on"}><Icon name={room.local.mic ? "mic" : "micoff"} size={15} /></button>
+                  <button class="mini" class:off={!room.local.camera} aria-pressed={room.local.camera} onclick={() => room.toggleCamera()}
+                    aria-label={room.local.camera ? "Turn camera off" : "Turn camera on"}><Icon name={room.local.camera ? "cam" : "camoff"} size={15} /></button>
+                {/snippet}
+                <div class="float-grid" style:--cols={camsBox.w >= 420 ? 3 : camsBox.w >= 260 ? 2 : 1}>
+                  <Tile name={room.name} self camera={room.local.tracks.camera} mic={room.local.mic} />
+                  {#each tiles as p (p.id)}
+                    <Tile name={p.name} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
+                  {/each}
+                </div>
+              </FloatingPanel>
+            {/if}
+            {#if floatChatOpen}
+              <FloatingPanel title="Chat" box={chatBox} {bounds} onChange={b => (prefs.chatBox = b)} onClose={() => (floatChatOpen = false)} testid="float-chat">
+                <Chat items={room.chat} onSend={t => room.sendChat(t)} {alone} {colorOf} heading={false} />
+              </FloatingPanel>
+            {/if}
+            <div class="float-dock">
+              {#if !floatCamsOpen}<button class="dock-btn" onclick={() => (floatCamsOpen = true)}><Icon name="users" size={16} />People</button>{/if}
+              {#if !floatChatOpen}
+                <button class="dock-btn" onclick={() => (floatChatOpen = true)} data-testid="open-float-chat">
+                  <Icon name="chat" size={16} />Chat{#if unread}<span class="badge" aria-label="{unread} unread">{unread}</span>{/if}
+                </button>
+              {/if}
+              <button class="dock-btn" onclick={toggleCinema} title="Exit cinema mode (T)"><Icon name="x" size={16} />Exit cinema</button>
+            </div>
+          {:else if chatHidden && unread && !phone}
+            <button class="unread-pill" onclick={toggleChat} data-testid="unread"><Icon name="chat" size={16} />{unread} new {unread === 1 ? "message" : "messages"}</button>
+          {/if}
+        {/snippet}
         {#snippet empty()}
           {#if alone && !phone}
             <div class="desk-empty">
@@ -166,6 +269,7 @@
     </div>
 
     {#if !phone}
+      {#if !cinema}
       <div class="controlbar">
         <span class="grow"></span>
         <button class="round" class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()}
@@ -185,6 +289,7 @@
         <button class="btn raised pillbtn" onclick={() => (videoOpen = true)}><Icon name="film" size={18} />{room.sync.source ? "Change video" : "Pick a video"}</button>
         <span class="grow end"><button class="btn danger-text" onclick={() => (leaveOpen = true)}><Icon name="leave" size={16} />Leave</button></span>
       </div>
+      {/if}
     {:else if !phoneInviteMode}
       <div class="strip" aria-label="People in the room">
         <Tile name={room.name} self camera={room.local.tracks.camera} mic={room.local.mic} size="phone" />
@@ -206,17 +311,24 @@
     {/if}
   </main>
 
-  {#if !phone && !chatHidden}
+  {#if !phone && !chatHidden && !cinema}
+    <Splitter width={sideWidth} min={SIDE_MIN} max={Math.max(SIDE_MIN, Math.min(SIDE_MAX, viewportW - 420))} onChange={setSide} onReset={() => setSide(SIDE_DEFAULT)} />
     <aside class="side">
-      <section class="people">
-        <h2>In the room · {room.present.length + 1}</h2>
-        <div class="grid">
+      <section class="people" class:collapsed={!prefs.peopleOpen}>
+        <h2>
+          <button class="collapse" aria-expanded={prefs.peopleOpen} onclick={() => (prefs.peopleOpen = !prefs.peopleOpen)} data-testid="people-toggle">
+            <span class="chev" class:shut={!prefs.peopleOpen}><Icon name="chevron" size={16} /></span>In the room · {room.present.length + 1}
+          </button>
+        </h2>
+        {#if prefs.peopleOpen}
+        <div class="grid" style:--cols={peopleColumns(sideWidth)}>
           <Tile name={room.name} self camera={room.local.tracks.camera} mic={room.local.mic} />
           {#each tiles as p (p.id)}
             <Tile name={p.name} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
           {/each}
           <button class="invite-tile" onclick={openInvite}><Icon name="plus" />Invite</button>
         </div>
+        {/if}
       </section>
       <section class="chatbox">
         <Chat items={room.chat} onSend={t => room.sendChat(t)} {alone} {colorOf} />
@@ -271,8 +383,11 @@
 </Sheet>
 
 <style>
-  .room { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: 64px minmax(0, 1fr); }
-  .room.nochat { grid-template-columns: minmax(0, 1fr); }
+  .room { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) auto var(--side, 320px); grid-template-rows: 64px minmax(0, 1fr); background: var(--bg); }
+  .room.nochat, .room.cinema { grid-template-columns: minmax(0, 1fr); }
+  .room.cinema { grid-template-rows: minmax(0, 1fr); }
+  .cinema .main { padding: 0; gap: 0; }
+  .cinema .stage-wrap { position: relative; }
   .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line); min-width: 0; }
   .divider { width: 1px; height: 24px; background: #2e2922; }
   .roomname { font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -287,8 +402,26 @@
   .pillbtn { height: 52px; border-radius: 999px; padding: 0 18px; }
   .side { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .people { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); max-height: 50%; overflow-y: auto; }
+  .people.collapsed { padding-bottom: 10px; }
   .people h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .collapse { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: inherit; font: inherit; padding: 4px 6px 4px 0; border-radius: 6px; cursor: pointer; }
+  .collapse:hover { color: var(--text); }
+  .chev { display: flex; transition: transform .15s; }
+  .chev.shut { transform: rotate(-90deg); }
+  .grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 8px; }
+  .stage-wrap { position: relative; }
+  .float-grid { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 6px; }
+  .mini { width: 28px; height: 28px; border-radius: 8px; border: 0; background: transparent; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
+  .mini:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .mini.off { color: var(--off-fg); background: var(--off-bg); }
+  .float-dock { position: absolute; top: 12px; right: 12px; z-index: 6; display: flex; gap: 6px; }
+  .dock-btn, .unread-pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(14, 13, 11, 0.78); backdrop-filter: blur(8px); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .dock-btn:hover { border-color: var(--field); }
+  .unread-pill { position: absolute; top: 14px; right: 14px; z-index: 6; background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; }
+  .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
   .invite-tile {
     aspect-ratio: 4 / 3; border-radius: 10px; border: 1px dashed var(--field); background: transparent; color: var(--text-2);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500;
