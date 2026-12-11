@@ -7,8 +7,11 @@
   import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
 
-  let { room, empty, onToggleChat = null, chatHidden = false, phone = false }:
-    { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean } = $props();
+  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null }:
+    { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
+      /** Desktop "cinema" layout: the room owns fullscreen and floats chat and cameras over the video. */
+      cinema?: boolean; onToggleCinema?: (() => void) | null; onToggleFullscreen?: (() => void) | null; fullscreen?: boolean;
+      overlay?: Snippet | null } = $props();
 
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
@@ -63,6 +66,7 @@
   $effect(() => { void sync.source; poke(); });
 
   const shown = $derived(scrubbing ?? time);
+  const fs = $derived(onToggleFullscreen ? fullscreen : isFullscreen);
   const pct = $derived(duration > 0 ? Math.min(100, (shown / duration) * 100) : 0);
 
   function fmt(s: number): string {
@@ -91,6 +95,7 @@
   }
 
   async function toggleFullscreen() {
+    if (onToggleFullscreen) { onToggleFullscreen(); return; }
     if (document.fullscreenElement) await document.exitFullscreen();
     else await stageEl?.requestFullscreen?.().catch(() => {});
   }
@@ -101,6 +106,7 @@
       case " ": case "k": togglePlay(); return true;
       case "m": muted = !muted; poke(); return true;
       case "f": void toggleFullscreen(); return true;
+      case "t": if (!onToggleCinema) return false; onToggleCinema(); poke(); return true;
       case "ArrowRight": room.engine.seek(Math.min(duration, time + 10)); poke(); return true;
       case "ArrowLeft": room.engine.seek(Math.max(0, time - 10)); poke(); return true;
     }
@@ -111,6 +117,7 @@
     const a = sync.lastAction;
     if (!a || a.by === "self") return null;
     if (a.action === "pause" && !sync.playing) return { icon: "pause", text: `${a.name} paused at ${fmt(a.time)}` };
+    if (a.action === "load" && a.by === "server") return { icon: "refresh", text: `Back where you left off, at ${fmt(a.time)}` };
     if (a.action === "load") return { icon: "film", text: `${a.name} picked this video` };
     if (a.action === "seek") return { icon: "refresh", text: `${a.name} jumped to ${fmt(a.time)}` };
     if (a.action === "play") return { icon: "play", text: `${a.name} pressed play` };
@@ -123,7 +130,7 @@
   onpointerdown={e => { if (reactOpen && !(e.target as HTMLElement).closest?.(".reactwrap")) reactOpen = false; }}
   onkeydown={e => { if (reactOpen && e.key === "Escape") reactOpen = false; }} />
 
-<div class="stage" class:phone bind:this={stageEl} onpointermove={poke} role="region" aria-label="Video" data-testid="stage">
+<div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label="Video" data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
   <div class="surface" class:hidden={!sync.source || sync.source.kind !== "youtube"}><div class="yt" bind:this={ytEl}></div></div>
   <video class="surface" class:hidden={!sync.source || sync.source.kind !== "html5"} bind:this={videoEl} playsinline preload="metadata"></video>
@@ -191,9 +198,12 @@
           <button class="ctl" aria-label={muted ? "Unmute" : "Mute"} onclick={() => (muted = !muted)}><Icon name={muted ? "mute" : "vol"} size={18} /></button>
         {/if}
         {#if onToggleChat && !phone}
-          <button class="ctl" aria-label={chatHidden ? "Show chat" : "Hide chat"} title={chatHidden ? "Show chat" : "Hide chat"} onclick={onToggleChat}><Icon name="sidebar" /></button>
+          <button class="ctl" aria-label={chatHidden ? "Show chat (C)" : "Hide chat (C)"} title={chatHidden ? "Show chat (C)" : "Hide chat (C)"} onclick={onToggleChat} data-testid="toggle-chat"><Icon name="sidebar" /></button>
         {/if}
-        <button class="ctl" aria-label={isFullscreen ? "Exit full screen (F)" : "Full screen (F)"} title="Full screen (F)" onclick={toggleFullscreen}><Icon name="full" size={phone ? 18 : 20} /></button>
+        {#if onToggleCinema && !phone}
+          <button class="ctl" class:on={cinema} aria-pressed={cinema} aria-label={cinema ? "Exit cinema mode (T)" : "Cinema mode (T)"} title={cinema ? "Exit cinema mode (T)" : "Cinema mode (T)"} onclick={onToggleCinema} data-testid="cinema"><Icon name="theater" /></button>
+        {/if}
+        <button class="ctl" aria-label={fs ? "Exit full screen (F)" : "Full screen (F)"} title={fs ? "Exit full screen (F)" : "Full screen (F)"} onclick={toggleFullscreen} data-testid="fullscreen"><Icon name={fs ? "exitfull" : "full"} size={phone ? 18 : 20} /></button>
       </div>
     </div>
   {/if}
@@ -222,6 +232,8 @@
   <!-- Screen readers hear reactions without the animation noise. -->
   <div class="sr-only" aria-live="polite">{room.reactions.at(-1) ? `${room.reactions.at(-1)!.name} reacted ${room.reactions.at(-1)!.emoji}` : ""}</div>
 
+  {#if overlay}{@render overlay()}{/if}
+
   <div class="banners"><Banner status={room.status} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} /></div>
 </div>
 
@@ -229,6 +241,8 @@
   .stage { position: relative; overflow: hidden; background: #000; border-radius: 14px; isolation: isolate; }
   .stage.phone { border-radius: 0; }
   .stage:fullscreen { border-radius: 0; }
+  .stage.cinema { border-radius: 0; }
+  .ctl.on { color: var(--accent); }
   .surface, .yt, .yt :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   video.surface { object-fit: contain; background: #000; }
   .hidden { display: none; }

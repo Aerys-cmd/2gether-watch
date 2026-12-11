@@ -4,10 +4,10 @@
   import { isLikelyVideo, splitLinks } from "../lib/chat/links";
   import type { VideoSource } from "../lib/player/source";
 
-  let { items, onSend, alone = false, colorOf, onPlayLink = null, onQueueLink = null }:
+  let { items, onSend, alone = false, colorOf, onPlayLink = null, onQueueLink = null, heading = true }:
     { items: ChatItem[]; onSend: (text: string) => void; alone?: boolean; colorOf: (from: string) => string;
       /** Offered next to video links in messages ("watch this" without copy-pasting). */
-      onPlayLink?: ((s: VideoSource) => void) | null; onQueueLink?: ((s: VideoSource) => void) | null } = $props();
+      onPlayLink?: ((s: VideoSource) => void) | null; onQueueLink?: ((s: VideoSource) => void) | null; heading?: boolean } = $props();
 
   let text = $state("");
   let list: HTMLElement | undefined = $state();
@@ -33,7 +33,7 @@
 </script>
 
 <div class="chat">
-  <h2 class="title">Chat</h2>
+  {#if heading}<h2 class="title">Chat</h2>{/if}
   <div class="list" bind:this={list} aria-live="polite" data-testid="chat-list">
     {#if items.length === 0}
       <p class="empty">{alone ? "Messages show up here once someone joins." : "Say hi. Only people in this room see messages."}</p>

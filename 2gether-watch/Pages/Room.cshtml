@@ -2,6 +2,8 @@
 @model RoomModel
 @using Microsoft.Extensions.Options
 @inject IOptions<SaySiftOptions> SaySiftOptions
+@inject IOptions<_2gether_watch.Errors.ErrorReportingOptions> ErrorOptions
+@inject IWebHostEnvironment Env
 @{
     Layout = null;
 }
@@ -22,7 +24,11 @@
 </head>
 <body>
     @* Svelte room app (ClientApp). *@
-    <div id="app" data-room-id="@Model.RoomId"></div>
+    @* Error reporting: only an on/off flag reaches the page; the DSN stays on the server (/api/errors tunnel). *@
+    <div id="app" data-room-id="@Model.RoomId"
+         data-errors="@(ErrorOptions.Value.Enabled ? "on" : "off")"
+         data-release="@_2gether_watch.Errors.AppVersion.Value"
+         data-environment="@Env.EnvironmentName"></div>
     <script type="module" src="~/app/room.js" asp-append-version="true"></script>
     @if (SaySiftOptions.Value.Enabled)
     {
