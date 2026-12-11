@@ -186,6 +186,9 @@ test.describe("room (/room)", () => {
     await b.page.waitForFunction(() => window.room2.sync.playing && window.room2.engine.player.isPlaying(), null, { timeout: 10_000 });
 
     await a.context.close();
+    await b.context.close();
+  });
+
   test("coming back to an emptied room picks up the video where it was", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");
