@@ -6,8 +6,8 @@
   import { hosts } from "../lib/player/hosts";
   import type { Room } from "../lib/room/room.svelte";
 
-  let { room, empty, onToggleChat = null, chatHidden = false, phone = false }:
-    { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean } = $props();
+  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, onNext = null }:
+    { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean; onNext?: (() => void) | null } = $props();
 
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
@@ -99,6 +99,7 @@
       case " ": case "k": togglePlay(); return true;
       case "m": muted = !muted; poke(); return true;
       case "f": void toggleFullscreen(); return true;
+      case "n": if (!onNext) return false; onNext(); poke(); return true;
       case "ArrowRight": room.engine.seek(Math.min(duration, time + 10)); poke(); return true;
       case "ArrowLeft": room.engine.seek(Math.max(0, time - 10)); poke(); return true;
     }
@@ -170,6 +171,9 @@
           <button class="ctl" aria-label={muted ? "Unmute (M)" : "Mute (M)"} title={muted ? "Unmute (M)" : "Mute (M)"} onclick={() => (muted = !muted)}>
             <Icon name={muted ? "mute" : "vol"} />
           </button>
+        {/if}
+        {#if onNext}
+          <button class="ctl" aria-label="Next in queue (N)" title="Next in queue (N)" onclick={() => { onNext?.(); poke(); }} data-testid="next"><Icon name="next" size={phone ? 18 : 20} /></button>
         {/if}
         <span class="time">{fmt(shown)} <span class="dim">/ {fmt(duration)}</span></span>
         <span class="grow"></span>

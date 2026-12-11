@@ -17,6 +17,7 @@
   import LeaveDialog from "../components/LeaveDialog.svelte";
   import Sheet from "../components/Sheet.svelte";
   import NameEditor from "../components/NameEditor.svelte";
+  import Queue from "../components/Queue.svelte";
   import type { VideoSource } from "../lib/player/source";
 
   let { roomId }: { roomId: string } = $props();
@@ -76,6 +77,16 @@
     room.loadVideo(s);
     videoOpen = false;
   }
+
+  function enqueue(s: VideoSource) {
+    void room.addToQueue(s);
+  }
+  const queueProps = $derived({
+    items: room.queue,
+    onPlay: (id: string) => room.playNext(id),
+    onRemove: (id: string) => room.removeFromQueue(id),
+    onMove: (id: string, to: number) => room.moveInQueue(id, to),
+  });
 
   function leave() {
     room.leave();
@@ -144,7 +155,7 @@
     {/if}
 
     <div class="stage-wrap" class:gone={phoneInviteMode}>
-      <Stage bind:this={stage} {room} {phone} chatHidden={chatHidden} onToggleChat={() => (chatHidden = !chatHidden)}>
+      <Stage bind:this={stage} {room} {phone} onNext={room.queue.length ? () => room.playNext() : null} chatHidden={chatHidden} onToggleChat={() => (chatHidden = !chatHidden)}>
         {#snippet empty()}
           {#if alone && !phone}
             <div class="desk-empty">
@@ -218,6 +229,12 @@
           <button class="invite-tile" onclick={openInvite}><Icon name="plus" />Invite</button>
         </div>
       </section>
+      {#if room.sync.source || room.queue.length}
+        <section class="upnext" data-testid="upnext">
+          <h2>Up next{room.queue.length ? ` · ${room.queue.length}` : ""}</h2>
+          <Queue {...queueProps} />
+        </section>
+      {/if}
       <section class="chatbox">
         <Chat items={room.chat} onSend={t => room.sendChat(t)} {alone} {colorOf} />
       </section>
@@ -256,8 +273,11 @@
 </Sheet>
 
 <Sheet bind:open={videoOpen} title={room.sync.source ? "Change video" : "Pick a video"}>
-  <VideoPicker onLoad={load} autofocus={!phone} />
-  <p class="hint">Plays for everyone in sync. Anyone in the room can pause or skip.</p>
+  <VideoPicker onLoad={load} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
+  <p class="hint">{room.sync.source ? "Queue adds it after the current video; Play now switches for everyone." : "Plays for everyone in sync. Anyone in the room can pause or skip."}</p>
+  {#if room.sync.source && (phone || room.queue.length)}
+    <div class="sheet-queue"><div class="what-label">Up next</div><Queue {...queueProps} /></div>
+  {/if}
 </Sheet>
 
 <Sheet bind:open={moreOpen} title="More">
@@ -294,6 +314,9 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500;
   }
   .invite-tile:hover { color: var(--text); border-color: var(--text-2); }
+  .upnext { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; max-height: 34%; overflow-y: auto; flex-shrink: 0; }
+  .upnext h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .sheet-queue { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 40vh; overflow-y: auto; }
   .chatbox { flex-grow: 1; min-height: 0; padding: 16px 20px; }
   .desk-empty { width: min(560px, 100%); display: flex; flex-direction: column; gap: 22px; }
   .nothing { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }

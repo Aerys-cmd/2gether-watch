@@ -189,6 +189,55 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("a queue is shared, editable by anyone, and plays the next video when one ends", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    const second = `${CLIP_URL}?part=2`, third = `${CLIP_URL}?part=3`;
+    for (const p of [a, b]) {
+      await p.page.route(second, serveClip);
+      await p.page.route(third, serveClip);
+    }
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await b.page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    // A queues two more (Enter = add to queue while something is playing).
+    await a.page.getByRole("button", { name: "Change video" }).click();
+    const input = a.page.getByRole("dialog").getByTestId("video-url");
+    await input.fill(second);
+    await input.press("Enter");
+    await input.fill(third);
+    await a.page.getByRole("dialog").getByTestId("queue-add").click();
+    await a.page.keyboard.press("Escape");
+
+    await expect(b.page.getByTestId("upnext").getByTestId("queue-item")).toHaveCount(2);
+    await expect(b.page.getByTestId("upnext")).toContainText("added by Deniz");
+
+    // B moves the third one to the top; A sees it.
+    await b.page.getByTestId("upnext").getByTestId("queue-item").nth(1).getByRole("button", { name: "Move up" }).click();
+    await expect(a.page.getByTestId("upnext").getByTestId("queue-item").first()).toContainText("clip.webm");
+    await a.page.waitForFunction(u => window.room2.queue[0]?.url === u, third);
+
+    // When the current video ends, everyone moves on to the next one, already playing.
+    await a.page.getByTestId("play-toggle").click();
+    await b.page.waitForFunction(() => window.room2.engine.player.isPlaying());
+    await a.page.evaluate(() => window.room2.engine.seek(window.room2.engine.player.duration() - 1));
+    for (const p of [a, b]) {
+      await p.page.waitForFunction(u => window.room2.sync.source?.url === u && window.room2.engine.player.isPlaying(), third, { timeout: 15_000 });
+    }
+    expect(await b.page.evaluate(() => window.room2.queue.map(i => i.url))).toEqual([second]);
+
+    // Next skips to the last one; B removes nothing left.
+    await b.page.getByTestId("next").click();
+    await a.page.waitForFunction(u => window.room2.sync.source?.url === u, second);
+    await expect(a.page.getByTestId("upnext").getByTestId("queue-item")).toHaveCount(0);
+
+    await a.context.close();
+    await b.context.close();
+  });
+
   test("three people form a full mesh", async ({ browser }) => {
     const url = roomUrl();
     const people = [];
