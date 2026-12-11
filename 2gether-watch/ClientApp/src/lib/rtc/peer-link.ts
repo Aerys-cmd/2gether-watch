@@ -1,5 +1,6 @@
 import { backoffDelay, type BackoffOptions } from "../signaling/backoff";
 import { LANE_KIND, LANES, SCREEN_MAX_BITRATE_BPS, laneAt, type Lane } from "./lanes";
+import { reportError } from "../errors";
 
 export type LinkState = "connecting" | "connected" | "reconnecting" | "closed";
 
@@ -155,6 +156,7 @@ export class PeerLink {
       this.sendDescription();
     } catch (err) {
       console.warn("negotiation failed", err);
+      reportError(err, "peer-link.negotiate");
     } finally {
       this.makingOffer = false;
     }

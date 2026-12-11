@@ -147,6 +147,13 @@ for nginx/Caddy configuration examples.
 
 ---
 
+## Error reporting with GlitchTip or Sentry (optional)
+
+Set `SENTRY_DSN` (compose) or `Sentry__Dsn` to a GlitchTip/Sentry project DSN. Server
+errors are sent by the .NET SDK. Browser errors from the room are posted to
+`/api/errors` on your own server, which forwards them with the real DSN, so the DSN
+never appears in the page. Leave it unset to send nothing.
+
 ## Adding a TURN server (optional)
 
 By default the app uses only public Google STUN servers. Users behind strict NAT
