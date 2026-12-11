@@ -79,8 +79,8 @@
 
   function togglePlay() {
     if (sync.blocked) room.engine.unblock();
-    else if (sync.playing) room.engine.pause();
-    else room.engine.play();
+    else if (sync.playing) room.pause();
+    else room.play();
     poke();
   }
 
@@ -110,8 +110,8 @@
       case "f": void toggleFullscreen(); return true;
       case "n": if (!onNext) return false; onNext(); poke(); return true;
       case "t": if (!onToggleCinema) return false; onToggleCinema(); poke(); return true;
-      case "ArrowRight": room.engine.seek(Math.min(duration, time + 10)); poke(); return true;
-      case "ArrowLeft": room.engine.seek(Math.max(0, time - 10)); poke(); return true;
+      case "ArrowRight": room.seek(Math.min(duration, time + 10)); poke(); return true;
+      case "ArrowLeft": room.seek(Math.max(0, time - 10)); poke(); return true;
     }
     return false;
   }
@@ -175,8 +175,8 @@
       <input class="seek" type="range" min="0" max={duration || 0} step="0.1" value={shown}
         style:--pct="{pct}%" aria-label="Seek" aria-valuetext={fmt(shown)}
         oninput={e => (scrubbing = +(e.currentTarget as HTMLInputElement).value)}
-        onchange={e => { room.engine.seek(+(e.currentTarget as HTMLInputElement).value); scrubbing = null; poke(); }}
-        disabled={!duration} data-testid="seek" />
+        onchange={e => { room.seek(+(e.currentTarget as HTMLInputElement).value); scrubbing = null; poke(); }}
+        disabled={!duration || !room.canControl} data-testid="seek" />
       <div class="row">
         {#if !phone}
           <button class="ctl" aria-label={sync.playing ? "Pause (Space)" : "Play (Space)"} title={sync.playing ? "Pause (Space)" : "Play (Space)"} onclick={togglePlay} data-testid="play-toggle">
@@ -203,6 +203,11 @@
           <span class="time live"><span class="dot"></span>LIVE</span>
         {:else}
           <span class="time">{fmt(shown)} <span class="dim">/ {fmt(duration)}</span></span>
+        {/if}
+        {#if room.control.locked}
+          <span class="lockbadge" data-testid="lock-badge" title={room.canControl ? "Only people with control can play, pause or change the video" : `${room.hostName} controls the player`}>
+            <Icon name="lock" size={13} />{room.isOwner ? "Locked" : room.canControl ? "You have control" : "Host controls"}
+          </span>
         {/if}
         <span class="grow"></span>
         {#if phone}
@@ -334,4 +339,8 @@
   @media (prefers-reduced-motion: reduce) { .floater { animation: fade 2.6s forwards; } @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
   .screen { position: absolute; inset: 0; z-index: 4; background: #000; }
   .banners { position: absolute; top: 12px; left: 0; right: 0; z-index: 5; display: flex; justify-content: center; pointer-events: none; }
+  .lockbadge {
+    display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 3px 9px; border-radius: 999px;
+    font-size: 12px; color: var(--text-2); background: rgba(14, 13, 11, 0.6); white-space: nowrap;
+  }
 </style>

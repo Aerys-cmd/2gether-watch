@@ -21,5 +21,14 @@ describe("parseServerMessage", () => {
 
   it("builds the join handshake", () => {
     expect(joinMessage("room-1")).toBe("join:room-1");
+    expect(joinMessage("room-1", "k".repeat(32))).toBe(`join:room-1|${"k".repeat(32)}`);
+  });
+
+  it("parses who controls the room, and the kick notice", () => {
+    expect(parseServerMessage('room-state:{"owners":["a"],"granted":["b",3],"locked":true}'))
+      .toEqual({ kind: "room-state", state: { owners: ["a"], granted: ["b"], locked: true } });
+    expect(parseServerMessage("room-state:{}")).toEqual({ kind: "room-state", state: { owners: [], granted: [], locked: false } });
+    expect(parseServerMessage("room-state:nope")).toBeNull();
+    expect(parseServerMessage("error:kicked")).toEqual({ kind: "kicked" });
   });
 });

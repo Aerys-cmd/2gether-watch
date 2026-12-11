@@ -16,6 +16,25 @@ export function clientId(): string {
   }
 }
 
+const KEY_KEY = "2gw_key";
+
+/**
+ * Secret per-browser key sent only to our server when joining (never to other peers), so the
+ * room owner keeps the crown, and granted control, across reloads and reconnects.
+ */
+export function browserKey(): string | undefined {
+  try {
+    let key = localStorage.getItem(KEY_KEY);
+    if (!key || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
+      key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+      localStorage.setItem(KEY_KEY, key);
+    }
+    return key;
+  } catch {
+    return undefined; // private mode: the server makes up a key for this connection
+  }
+}
+
 export function loadName(): string {
   try {
     const saved = localStorage.getItem(NAME_KEY)?.trim();

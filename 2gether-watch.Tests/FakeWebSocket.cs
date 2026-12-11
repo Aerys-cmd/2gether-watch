@@ -55,8 +55,38 @@ public sealed class FakeWebSocket : WebSocket
         _partner?._recvQueue.Writer.TryWrite(new ArraySegment<byte>(bytes));
     }
 
-    /// <summary>Read a single text message sent by the server to this client (waits).</summary>
+    /// <summary>
+    /// Read the next text message sent by the server to this client (waits). "room-state:" messages
+    /// are set aside in <see cref="RoomStates"/> so tests about relaying need not expect them;
+    /// read those with <see cref="ReadRoomStateAsync"/>.
+    /// </summary>
     public async Task<string> ReadFromServerAsync(CancellationToken ct = default)
+    {
+        while (true)
+        {
+            var msg = await ReadRawAsync(ct);
+            if (!msg.StartsWith("room-state:")) return msg;
+            RoomStates.Add(msg["room-state:".Length..]);
+        }
+    }
+
+    /// <summary>Every "room-state:" JSON received so far (in order).</summary>
+    public List<string> RoomStates { get; } = [];
+
+    /// <summary>Reads until the next "room-state:" message and returns its JSON; other messages go to <see cref="Skipped"/>.</summary>
+    public async Task<string> ReadRoomStateAsync(CancellationToken ct = default)
+    {
+        while (true)
+        {
+            var msg = await ReadRawAsync(ct);
+            if (msg.StartsWith("room-state:")) { RoomStates.Add(msg["room-state:".Length..]); return RoomStates[^1]; }
+            Skipped.Add(msg);
+        }
+    }
+
+    public List<string> Skipped { get; } = [];
+
+    private async Task<string> ReadRawAsync(CancellationToken ct)
     {
         var seg = await _recvQueue.Reader.ReadAsync(ct);
         return Encoding.UTF8.GetString(seg.Array!, seg.Offset, seg.Count);

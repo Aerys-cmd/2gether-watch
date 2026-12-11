@@ -38,6 +38,12 @@ export interface SyncEngineOptions {
   /** Seconds of drift we tolerate before catching up. */
   tolerance?: number;
   tickMs?: number;
+  /**
+   * True when `from` controls a locked room and we don't. Its heartbeat then overrides a change of
+   * our own that the server refused to pass on (we pressed pause just as the host locked the player),
+   * instead of each side waiting for the other to catch up forever.
+   */
+  defersTo?: (from: string) => boolean;
   /** Random tag that breaks revision ties; injectable for tests. */
   tag?: string;
   setInterval?: typeof setInterval;
@@ -176,6 +182,11 @@ export class SyncEngine {
     if (msg.action === "tick") {
       // A heartbeat from someone further along the history than us: we missed something.
       if (rev && newer(rev, this.rev) && typeof msg.url === "string") {
+        this.rev = rev;
+        this.adopt(from, msg.url, time, !!msg.playing, false);
+        return;
+      }
+      if (rev && newer(this.rev, rev) && this.rev.by === this.tag && typeof msg.url === "string" && this.opts.defersTo?.(from)) {
         this.rev = rev;
         this.adopt(from, msg.url, time, !!msg.playing, false);
         return;
