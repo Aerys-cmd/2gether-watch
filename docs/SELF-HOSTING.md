@@ -153,23 +153,13 @@ By default the app uses only public Google STUN servers. Users behind strict NAT
 or corporate firewalls may fail to establish peer-to-peer connections without a
 TURN relay.
 
-To add your own TURN server, edit `wwwroot/js/webrtc.js` (or override it in your
-own build) and extend the `ICE_SERVERS` constant:
-
-```js
-const ICE_SERVERS = [
-    { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" },
-    {
-        urls:       "turn:your-turn-server.example.com:3478",
-        username:   "user",
-        credential: "password",
-    },
-];
-```
-
-> **Note**: TURN credentials are visible in the browser's source. Use
-> time-limited credentials generated server-side for production deployments.
+The room fetches its ICE servers from `/api/ice-servers`, which mints short-lived
+Cloudflare TURN credentials server-side (`Turn/IceServerProvider.cs`) when
+`CloudflareTurn__KeyId` and `CloudflareTurn__ApiToken` (or
+`CLOUDFLARE_TURN_KEY_ID` / `CLOUDFLARE_TURN_API_TOKEN`) are set, and falls back
+to STUN only otherwise. To use another TURN server, change `IceServerProvider`
+so it returns your server with time-limited credentials; never ship static
+TURN credentials to the browser.
 
 ---
 

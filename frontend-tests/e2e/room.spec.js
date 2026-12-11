@@ -1,8 +1,7 @@
 /**
  * E2E tests for the Svelte room at /room/{id}.
  *
- * Runtime state is read through window.room2 (the Room instance), the same way the
- * legacy tests use window.rtcActions. A small WebM fixture is served through
+ * Runtime state is read through window.room2 (the Room instance). A small WebM fixture is served through
  * page.route so video sync can be tested without the network or YouTube.
  */
 const { test, expect, devices } = require("@playwright/test");
@@ -254,9 +253,12 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
-  test("old preview links redirect to the room", async ({ page }) => {
+  test("old preview and classic-room links redirect to the room", async ({ page }) => {
     await page.goto("/next/room/abc123");
     await expect(page).toHaveURL(/\/room\/abc123$/);
+    await page.goto("/classic/room/def456");
+    await expect(page).toHaveURL(/\/room\/def456$/);
+    await expect(page.getByTestId("stage")).toBeVisible();
   });
 
   test("funnel events: creator role, first peer and a visit summary", async ({ browser }) => {

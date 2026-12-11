@@ -73,8 +73,8 @@ Browser A ◀──────────── WebRTC P2P ──────�
 ```
 
 - **Backend**: ASP.NET Core 10 (`Rooms/RoomManager.cs`) — accepts WebSocket connections, assigns peer IDs, relays JSON signaling messages, enforces room capacity
-- **Frontend**: Vanilla JS + [Alpine.js](https://alpinejs.dev/) + [Tailwind CSS](https://tailwindcss.com/) (CDN) — handles WebRTC negotiation, video sync, chat, and media controls
-- **ICE**: Public Google STUN servers (`stun.l.google.com`) — no TURN server by default
+- **Frontend**: the room is a [Svelte 5](https://svelte.dev/) + TypeScript app (`2gether-watch/ClientApp`, built with Vite) — handles WebRTC negotiation, video sync, chat, and media controls
+- **ICE**: Public Google STUN servers by default; optional Cloudflare TURN with server-minted credentials (`/api/ice-servers`)
 - **Deployment**: Docker image served behind a Traefik reverse proxy with Let's Encrypt TLS
 
 ---
@@ -91,8 +91,7 @@ See **[docs/SECURITY.md](docs/SECURITY.md)** for a full write-up of the security
 |---|---|
 | Server | [ASP.NET Core 10](https://learn.microsoft.com/aspnet/core) |
 | Language | C# 14 / .NET 10 |
-| Frontend framework | [Alpine.js 3](https://alpinejs.dev/) |
-| Styling | [Tailwind CSS](https://tailwindcss.com/) (CDN) |
+| Room app | [Svelte 5](https://svelte.dev/) + TypeScript + [Vite](https://vite.dev/) |
 | Real-time comms | WebRTC (`RTCPeerConnection`, `getUserMedia`, `getDisplayMedia`) |
 | Signaling transport | WebSockets (built-in ASP.NET Core middleware) |
 | Container | Docker + [Traefik](https://traefik.io/) |

@@ -92,7 +92,8 @@ as ICE candidates via the signaling server. This is how peer-to-peer connections
 work, but it means participants can learn each other's IP addresses.
 
 **Mitigation**: if IP privacy is critical, deploy a TURN server and configure
-`iceTransportPolicy: "relay"` in `webrtc.js` to force all traffic through the
+`iceTransportPolicy: "relay"` in the room's `RTCPeerConnection` config
+(`ClientApp/src/lib/room/room.svelte.ts`) to force all traffic through the
 relay. Be aware this removes the P2P benefit.
 
 ### No Content-Security-Policy header
