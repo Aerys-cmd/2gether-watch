@@ -1,5 +1,5 @@
 import { SignalingClient, signalingUrl, type ConnectionState } from "../signaling/client";
-import type { RelayPayload, ServerMessage } from "../signaling/protocol";
+import type { ControlAction, RelayPayload, RoomControlState, ServerMessage } from "../signaling/protocol";
 import { Mesh, isRtcSignal } from "../rtc/mesh";
 import { emptyLanes, type LaneTracks, type LinkState } from "../rtc/peer-link";
 import { fetchIceServers, hasTurn } from "../rtc/ice";
@@ -9,7 +9,7 @@ import { QueueEngine, fetchTitle, isQueueMessage, type QueueItem } from "../play
 import { sourceFromUrl } from "../player/source";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
-import { clientId, loadName, sanitizeName, saveName } from "./identity";
+import { browserKey, clientId, loadName, sanitizeName, saveName } from "./identity";
 import { track } from "./analytics";
 
 export interface Peer {
@@ -50,7 +50,8 @@ export type RoomStatus =
   | { kind: "reconnecting" }
   | { kind: "offline"; attempt: number }
   | { kind: "blocked" }
-  | { kind: "full" };
+  | { kind: "full" }
+  | { kind: "kicked" };
 
 interface Hello {
   type: "hello";
@@ -81,7 +82,9 @@ export class Room {
   readonly clientId = clientId();
 
   name = $state(loadName());
-  connection = $state<ConnectionState | "full">("connecting");
+  connection = $state<ConnectionState | "full" | "kicked">("connecting");
+  /** Who owns the room and who may steer the player (from the server). */
+  control = $state<RoomControlState>({ owners: [], granted: [], locked: false });
   selfId = $state<string | null>(null);
   peers = $state<Peer[]>([]);
   chat = $state<ChatItem[]>([]);
@@ -124,6 +127,7 @@ export class Room {
       createAdapter: deps.createAdapter,
       onChange: () => this.refreshSync(),
       onFinished: () => this.playNext(),
+      defersTo: from => !this.canControl && this.hasControl(from),
     });
     this.queueEngine = new QueueEngine({
       send: (msg, to) => this.relay(msg, to),
@@ -134,8 +138,25 @@ export class Room {
   // ── Derived view state ──────────────────────────────────────────────────────
   get present(): Peer[] { return this.peers.filter(p => !p.ghost); }
 
+  /** I own the room: I can lock the player, hand out control and remove people. */
+  get isOwner(): boolean { return !!this.selfId && this.control.owners.includes(this.selfId); }
+  /** I may play, pause, seek, change the video and edit the queue right now. */
+  get canControl(): boolean { return this.hasControl(this.selfId); }
+  isPeerOwner(id: string): boolean { return this.control.owners.includes(id); }
+  isPeerGranted(id: string): boolean { return this.control.granted.includes(id); }
+  hasControl(id: string | null): boolean {
+    if (!this.control.locked) return true;
+    return !!id && (this.control.owners.includes(id) || this.control.granted.includes(id));
+  }
+  /** The owner's name, for "Ayşe locked the player" hints. */
+  get hostName(): string {
+    const id = this.control.owners.find(o => o !== this.selfId);
+    return (id && this.peers.find(p => p.id === id)?.name) || "The host";
+  }
+
   get status(): RoomStatus {
     if (this.connection === "full") return { kind: "full" };
+    if (this.connection === "kicked") return { kind: "kicked" };
     if (this.connection === "connecting" && !this.selfId) return { kind: "connecting" };
     if (this.connection === "reconnecting") {
       const since = this.offlineSince ?? this.now;
@@ -157,6 +178,7 @@ export class Room {
     this.signaling = new SignalingClient({
       url: signalingUrl(window.location),
       roomId: this.roomId,
+      key: browserKey(),
       onStateChange: s => this.onConnection(s),
       onMessage: m => this.onServer(m),
     });
@@ -186,7 +208,26 @@ export class Room {
   async toggleCamera(): Promise<void> { await this.mediaAction(() => this.media.toggleCamera()); }
   async toggleScreen(): Promise<void> { await this.mediaAction(() => this.media.toggleScreen()); }
 
+  /** Owner only: lock/unlock the player, give or take control, make someone else host, remove someone. */
+  roomControl(action: ControlAction, peer?: string): void {
+    if (!this.isOwner) return;
+    this.relay(peer ? { type: "room-control", action, peer } : { type: "room-control", action });
+    if (action === "lock" || action === "unlock" || action === "kick") track(`room_${action}`);
+  }
+
+  play(): void { if (this.allowed()) this.engine.play(); }
+  pause(): void { if (this.allowed()) this.engine.pause(); }
+  seek(time: number): void { if (this.allowed()) this.engine.seek(time); }
+
+  /** Whether I may change the player; tells me why not when the room is locked. */
+  private allowed(): boolean {
+    if (this.canControl) return true;
+    this.mediaError = `${this.hostName} locked the player. Ask in chat, or paste a link there to suggest it.`;
+    return false;
+  }
+
   loadVideo(source: VideoSource): void {
+    if (!this.allowed()) return;
     this.hadVideo = true;
     this.engine.load(source);
     track("video_loaded", { kind: source.kind, peers: this.present.length });
@@ -194,6 +235,7 @@ export class Room {
 
   /** Add a video to the end of the shared queue (its YouTube title is looked up first). */
   async addToQueue(source: VideoSource): Promise<void> {
+    if (!this.allowed()) return;
     const title = await fetchTitle(source);
     if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length });
     else this.mediaError = "The queue is full (100 videos).";
@@ -201,6 +243,7 @@ export class Room {
 
   /** Play a queued video now (the next one when no id is given). */
   playNext(id?: string): void {
+    if (!this.canControl) { if (id) this.allowed(); return; }
     const item = this.queueEngine.take(id);
     const source = item ? sourceFromUrl(item.url) : null;
     if (!source) return;
@@ -208,8 +251,8 @@ export class Room {
     this.engine.load(source, true);
   }
 
-  removeFromQueue(id: string): void { this.queueEngine.remove(id); }
-  moveInQueue(id: string, to: number): void { this.queueEngine.move(id, to); }
+  removeFromQueue(id: string): void { if (this.allowed()) this.queueEngine.remove(id); }
+  moveInQueue(id: string, to: number): void { if (this.allowed()) this.queueEngine.move(id, to); }
 
   sendChat(text: string): void {
     const clean = text.trim().slice(0, 2000);
@@ -248,7 +291,7 @@ export class Room {
 
   // ── Signaling ───────────────────────────────────────────────────────────────
   private onConnection(s: ConnectionState): void {
-    if (this.connection === "full") return;
+    if (this.connection === "full" || this.connection === "kicked") return;
     this.connection = s;
     if (s === "reconnecting") {
       this.offlineSince ??= Date.now();
@@ -268,6 +311,17 @@ export class Room {
       case "room-full":
         this.connection = "full";
         track("room_full");
+        break;
+      case "kicked":
+        this.connection = "kicked";
+        track("room_kicked");
+        this.mesh?.close();
+        this.mesh = null;
+        this.engine.destroy();
+        this.media.stopAll();
+        break;
+      case "room-state":
+        this.onControl(msg.state);
         break;
       case "self":
         this.selfId = msg.peerId;
@@ -350,6 +404,18 @@ export class Room {
     // reconnected and the room had emptied): share ours.
     if (!h.reply && !peer.video && this.engine.source) this.engine.sendStateTo(from);
     if (!h.reply) this.sendHello(from, true);
+  }
+
+  private onControl(next: RoomControlState): void {
+    const was = { locked: this.control.locked, owner: this.isOwner, can: this.canControl, known: this.control.owners.length > 0 };
+    this.control = next;
+    if (!was.known) return; // first state after joining: nothing changed from my point of view
+    if (next.locked !== was.locked) {
+      this.system(next.locked ? "The player is locked: only the host and people they choose can control it" : "The player is unlocked: anyone can control it");
+    } else if (next.locked && this.canControl !== was.can && !this.isOwner) {
+      this.system(this.canControl ? "You can now control the player" : "You no longer control the player");
+    }
+    if (this.isOwner && !was.owner) this.system("You're the host now");
   }
 
   private onPeerLeft(id: string): void {
