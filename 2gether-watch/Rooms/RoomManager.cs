@@ -10,9 +10,14 @@ namespace _2gether_watch.Rooms;
 ///
 /// Protocol (client → server):
 ///   "join:{roomId}"            – first message after connect; assigns a peer ID.
+///   "join:{roomId}|{key}"      – same, with the browser's secret key (see <see cref="RoomControl"/>),
+///                                so ownership and granted control survive reconnects.
 ///
 /// Protocol (server → client):
 ///   "error:room-full"          – room is at capacity; connection will be closed.
+///   "error:kicked"             – the owner removed you (or you were removed recently); connection will be closed.
+///   "room-state:{json}"        – {"owners":[peerId…],"granted":[peerId…],"locked":bool}; sent on every
+///                                join, leave and control change.
 ///   "self:{peerId}"            – your assigned peer ID.
 ///   "peers:{id1},{id2},…"      – comma-separated list of peer IDs already in room
 ///                                (empty string after colon means you are the first).
@@ -27,6 +32,10 @@ namespace _2gether_watch.Rooms;
 /// Protocol (client → server, after join):
 ///   JSON { "to": "{peerId}", … } – targeted relay to one peer.
 ///   JSON { … }                   – broadcast relay to every other peer in the room.
+///   JSON { "type":"room-control", "action":"lock|unlock|grant|revoke|transfer|kick", "peer":"{peerId}" }
+///                                – owner only; handled by the server, never relayed.
+///   While the room is locked, "sync" and "queue" messages from peers without control are dropped
+///   unless they only repeat the current state (see <see cref="RoomControl.MayRelay"/>).
 /// </summary>
 public class RoomManager
 {
@@ -41,13 +50,29 @@ public class RoomManager
     private readonly Lock _lock = new();
     private readonly ILogger<RoomManager> _logger;
     private readonly RoomMemory _memory;
+    private readonly TimeProvider _time;
+    private readonly TimeSpan _ownerGrace;
+    private static readonly TimeSpan ControlTtl = TimeSpan.FromHours(24);
+
+    // roomId → who may control the player; outlives the room's sockets so the owner keeps the crown. Under _lock.
+    private readonly Dictionary<string, RoomControl> _controls = new();
 
     public RoomManager(ILogger<RoomManager> logger) : this(logger, new RoomMemory(TimeProvider.System)) { }
 
-    public RoomManager(ILogger<RoomManager> logger, RoomMemory memory)
+    /// <param name="ownerGrace">How long the owner may be gone (a reload, a dropped connection) before
+    /// ownership passes on. Default 20 s, matching how long the room app keeps a "ghost" peer.</param>
+    public RoomManager(ILogger<RoomManager> logger, RoomMemory memory, TimeProvider? time = null, TimeSpan? ownerGrace = null)
     {
         _logger = logger;
         _memory = memory;
+        _time = time ?? TimeProvider.System;
+        _ownerGrace = ownerGrace ?? TimeSpan.FromSeconds(20);
+    }
+
+    // Exposed for testing
+    public RoomControl? GetControl(string roomId)
+    {
+        lock (_lock) return _controls.GetValueOrDefault(roomId);
     }
 
     // Exposed for testing
@@ -83,6 +108,15 @@ public class RoomManager
             if (handshake is null || !handshake.StartsWith("join:")) return;
 
             roomId = handshake[5..];
+            string? key = null;
+            var bar = roomId.IndexOf('|');
+            if (bar >= 0)
+            {
+                key = roomId[(bar + 1)..];
+                roomId = roomId[..bar];
+                if (!RoomControl.KeyPattern().IsMatch(key)) key = null;
+            }
+            key ??= "c_" + Guid.NewGuid().ToString("N");
             if (string.IsNullOrWhiteSpace(roomId) || !RoomValidation.RoomIdPattern().IsMatch(roomId))
             {
                 await socket.CloseAsync(
@@ -93,22 +127,36 @@ public class RoomManager
             }
 
             // ── Step 2: admit or reject ────────────────────────────────────
-            string[] existingIds;
-            bool roomFull;
+            string[] existingIds = [];
+            bool roomFull = false, banned = false, ownerAbsent = false;
+            int ownerEpoch = 0;
             lock (_lock)
             {
+                var now = _time.GetUtcNow();
+                var control = ControlFor(roomId, now);
+                banned = control.IsBanned(key, now);
                 var room = _rooms.GetOrAdd(roomId, _ => new Dictionary<string, WebSocket>());
                 roomFull = room.Count >= MaxRoomSize;
-                if (!roomFull)
+                if (!roomFull && !banned)
                 {
                     peerId = GeneratePeerId();
                     existingIds = [.. room.Keys];
                     room[peerId] = socket;
+                    control.Join(peerId, key, now);
+                    ownerAbsent = !control.OwnerPresent;
+                    ownerEpoch = control.OwnerEpoch;
                 }
-                else
+                else if (room.Count == 0)
                 {
-                    existingIds = [];
+                    _rooms.TryRemove(roomId, out _);
                 }
+            }
+
+            if (banned)
+            {
+                await SendToAsync(socket, "error:kicked");
+                await socket.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Removed from room.", CancellationToken.None);
+                return;
             }
 
             if (roomFull)
@@ -127,13 +175,22 @@ public class RoomManager
             await SendToAsync(socket, $"peers:{string.Join(',', existingIds)}");
             if (existingIds.Length == 0)
             {
-                foreach (var recalled in _memory.Recall(roomId)) await SendToAsync(socket, recalled);
+                foreach (var recalled in _memory.Recall(roomId))
+                {
+                    using (var doc = JsonDocument.Parse(recalled))
+                    {
+                        lock (_lock) _controls.GetValueOrDefault(roomId)?.Seen(doc.RootElement);
+                    }
+                    await SendToAsync(socket, recalled);
+                }
             }
 
             if (_memory.History(roomId) is { } history) await SendToAsync(socket, history);
 
             // ── Step 4: notify existing peers ─────────────────────────────
             await BroadcastRawAsync(roomId, peerId!, $"peer-joined:{peerId}");
+            await BroadcastStateAsync(roomId);
+            if (ownerAbsent) _ = PromoteLaterAsync(roomId, ownerEpoch);
 
             // ── Step 5: relay loop ─────────────────────────────────────────
             while (socket.State == WebSocketState.Open)
@@ -155,11 +212,13 @@ public class RoomManager
         {
             if (roomId != null && peerId != null)
             {
-                RemovePeer(roomId, peerId);
+                var ownerLeft = RemovePeer(roomId, peerId, out var epoch);
                 var seconds = joinedAt == 0 ? 0 : System.Diagnostics.Stopwatch.GetElapsedTime(joinedAt).TotalSeconds;
                 _logger.LogInformation("Peer {PeerId} left room {RoomId} after {Seconds:F0}s ({Reason}, {Remaining} remaining)",
                     peerId, roomId, seconds, endReason, GetRoomSize(roomId));
                 await BroadcastRawAsync(roomId, peerId, $"peer-left:{peerId}");
+                await BroadcastStateAsync(roomId);
+                if (ownerLeft) _ = PromoteLaterAsync(roomId, epoch);
             }
         }
     }
@@ -181,6 +240,21 @@ public class RoomManager
         {
             using var doc = JsonDocument.Parse(message);
             var root = doc.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object) return;
+            if (root.TryGetProperty("type", out var typeProp) && typeProp.ValueKind == JsonValueKind.String &&
+                typeProp.GetString() == "room-control")
+            {
+                await HandleControlAsync(roomId, fromPeerId, root);
+                return;
+            }
+            bool allowed;
+            lock (_lock) allowed = _controls.GetValueOrDefault(roomId)?.MayRelay(fromPeerId, root) ?? true;
+            if (!allowed)
+            {
+                _logger.LogDebug("Dropped player change from {PeerId} in locked room {RoomId}", fromPeerId, roomId);
+                return;
+            }
 
             // Build augmented message with "from" field (prevents spoofing)
             var augmented = BuildAugmented(root, fromPeerId);
@@ -209,6 +283,73 @@ public class RoomManager
             // Malformed JSON – drop silently
             _logger.LogDebug("Dropped malformed JSON from {PeerId}", fromPeerId);
         }
+    }
+
+    private async Task HandleControlAsync(string roomId, string fromPeerId, JsonElement msg)
+    {
+        ControlResult? result;
+        List<WebSocket> kicked = [];
+        lock (_lock)
+        {
+            result = _controls.GetValueOrDefault(roomId)?.Apply(fromPeerId, msg, _time.GetUtcNow());
+            if (result is not null && _rooms.TryGetValue(roomId, out var room))
+            {
+                foreach (var id in result.Kick)
+                    if (room.TryGetValue(id, out var ws)) kicked.Add(ws);
+            }
+        }
+        if (result is null) return;
+        _logger.LogInformation("Owner {PeerId} in room {RoomId}: {Action}", fromPeerId, roomId,
+            msg.TryGetProperty("action", out var a) ? a.ToString() : "?");
+        await BroadcastStateAsync(roomId);
+        foreach (var ws in kicked)
+        {
+            await SendToAsync(ws, "error:kicked");
+            try
+            {
+                await ws.CloseAsync(WebSocketCloseStatus.PolicyViolation, "Removed from room.", CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is WebSocketException or InvalidOperationException)
+            {
+                // Already closing.
+            }
+        }
+    }
+
+    private async Task PromoteLaterAsync(string roomId, int epoch)
+    {
+        try
+        {
+            await Task.Delay(_ownerGrace, _time);
+            bool promoted;
+            lock (_lock) promoted = _controls.GetValueOrDefault(roomId)?.PromoteIfOwnerGone(epoch) ?? false;
+            if (!promoted) return;
+            _logger.LogInformation("Room {RoomId}: owner gone, ownership passed on", roomId);
+            await BroadcastStateAsync(roomId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Owner hand-over failed in room {RoomId}", roomId);
+        }
+    }
+
+    private Task BroadcastStateAsync(string roomId)
+    {
+        string? state;
+        lock (_lock) state = _controls.GetValueOrDefault(roomId)?.StateMessage();
+        return state is null ? Task.CompletedTask : BroadcastRawAsync(roomId, "", state);
+    }
+
+    /// <summary>The room's control state, created on first use; forgets rooms idle for a day. Call under _lock.</summary>
+    private RoomControl ControlFor(string roomId, DateTimeOffset now)
+    {
+        if (_controls.TryGetValue(roomId, out var c)) return c;
+        if (_controls.Count > 1000)
+        {
+            foreach (var id in _controls.Where(kv => kv.Value.IsEmpty && now - kv.Value.Touched > ControlTtl).Select(kv => kv.Key).ToList())
+                _controls.Remove(id);
+        }
+        return _controls[roomId] = new RoomControl();
     }
 
     /// <summary>Serialises the peer's JSON object with an injected "from" property.</summary>
@@ -243,10 +384,17 @@ public class RoomManager
             CancellationToken.None);
     }
 
-    private void RemovePeer(string roomId, string peerId)
+    private bool RemovePeer(string roomId, string peerId, out int ownerEpoch)
     {
         lock (_lock)
         {
+            var ownerLeft = false;
+            ownerEpoch = 0;
+            if (_controls.TryGetValue(roomId, out var control))
+            {
+                ownerLeft = control.Leave(peerId, _time.GetUtcNow());
+                ownerEpoch = control.OwnerEpoch;
+            }
             if (_rooms.TryGetValue(roomId, out var room))
             {
                 room.Remove(peerId);
@@ -257,6 +405,7 @@ public class RoomManager
                     _logger.LogInformation("Room {RoomId} closed (empty)", roomId);
                 }
             }
+            return ownerLeft;
         }
     }
 

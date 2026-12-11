@@ -2,8 +2,10 @@
   import Icon from "./Icon.svelte";
   import { ago, type HistoryItem } from "../lib/player/history";
 
-  let { items, current = null, onPlay, onQueue = null }:
+  let { items, current = null, onPlay, onQueue = null, readonly = false }:
     { items: HistoryItem[]; current?: string | null; onPlay: (url: string) => void;
+      /** The player is locked and I don't have control: just the list. */
+      readonly?: boolean;
       /** Null while nothing plays: then "play" is the only sensible action. */
       onQueue?: ((url: string) => void) | null } = $props();
 
@@ -33,12 +35,14 @@
           <span class="title" title={item.title}>{item.title}</span>
           <span class="when">{item.at ? ago(item.at, now) : "earlier"}</span>
         </div>
+        {#if !readonly}
         <div class="acts">
           <button aria-label="Watch “{item.title}” again" title="Watch again" onclick={() => onPlay(item.url)} data-testid="history-play"><Icon name="play" size={14} /></button>
           {#if onQueue}
             <button aria-label="Add “{item.title}” to the queue" title="Add to queue" onclick={() => onQueue?.(item.url)} data-testid="history-queue"><Icon name="plus" size={15} /></button>
           {/if}
         </div>
+        {/if}
       </li>
     {/each}
   </ul>

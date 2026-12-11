@@ -7,7 +7,18 @@ export type ServerMessage =
   | { kind: "peer-joined"; peerId: string }
   | { kind: "peer-left"; peerId: string }
   | { kind: "room-full" }
+  | { kind: "kicked" }
+  | { kind: "room-state"; state: RoomControlState }
   | { kind: "relay"; from: string; payload: RelayPayload };
+
+/** Who may steer the player; see RoomControl on the server. */
+export interface RoomControlState {
+  owners: string[];
+  granted: string[];
+  locked: boolean;
+}
+
+export type ControlAction = "lock" | "unlock" | "grant" | "revoke" | "transfer" | "kick";
 
 /** A JSON message relayed from another peer. The server adds `from`. */
 export interface RelayPayload {
@@ -16,8 +27,8 @@ export interface RelayPayload {
   [key: string]: unknown;
 }
 
-export function joinMessage(roomId: string): string {
-  return `join:${roomId}`;
+export function joinMessage(roomId: string, key?: string): string {
+  return key ? `join:${roomId}|${key}` : `join:${roomId}`;
 }
 
 export function parseServerMessage(raw: string): ServerMessage | null {
@@ -29,6 +40,16 @@ export function parseServerMessage(raw: string): ServerMessage | null {
   if (raw.startsWith("peer-joined:")) return { kind: "peer-joined", peerId: raw.slice(12) };
   if (raw.startsWith("peer-left:")) return { kind: "peer-left", peerId: raw.slice(10) };
   if (raw.startsWith("error:room-full")) return { kind: "room-full" };
+  if (raw.startsWith("error:kicked")) return { kind: "kicked" };
+  if (raw.startsWith("room-state:")) {
+    try {
+      const v = JSON.parse(raw.slice(11)) as Partial<RoomControlState>;
+      const ids = (x: unknown) => (Array.isArray(x) ? x.filter((i): i is string => typeof i === "string") : []);
+      return { kind: "room-state", state: { owners: ids(v.owners), granted: ids(v.granted), locked: v.locked === true } };
+    } catch {
+      return null;
+    }
+  }
 
   let parsed: unknown;
   try {

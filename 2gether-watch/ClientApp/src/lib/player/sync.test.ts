@@ -209,6 +209,34 @@ describe("SyncEngine keeps everyone playing", () => {
     expect(engine.playing).toBe(false);
   });
 
+  it("in a locked room, gives up a pause the server refused once the host's heartbeat says otherwise", async () => {
+    const sent: SyncMessage[] = [];
+    const adapters: FakeAdapter[] = [];
+    let host = "p1";
+    const engine = new SyncEngine({
+      tag: "me",
+      send: msg => sent.push(msg),
+      createAdapter: (src, e) => { const ad = new FakeAdapter(src, e); adapters.push(ad); return ad; },
+      onChange: () => {},
+      defersTo: from => from === host,
+      setInterval: (() => 1) as unknown as typeof setInterval,
+      clearInterval: (() => {}) as unknown as typeof clearInterval,
+    });
+    engine.handleRemote("p1", { type: "sync", action: "load", url: YT, time: 0, playing: true, rev: 2, rid: "p1" });
+    await flush();
+    engine.pause(); // rev 3 by us: dropped by the server, the room keeps playing
+    expect(adapters[0]!.playing).toBe(false);
+    engine.handleRemote("p2", { type: "sync", action: "tick", url: YT, time: 5, playing: true, rev: 2, rid: "p1" });
+    expect(adapters[0]!.playing).toBe(false); // not the host: no say
+    engine.handleRemote("p1", { type: "sync", action: "tick", url: YT, time: 5, playing: true, rev: 2, rid: "p1" });
+    await flush();
+    expect(adapters[0]!.playing).toBe(true);
+    expect(engine.playing).toBe(true);
+    host = "nobody";
+    engine.handleRemote("p1", { type: "sync", action: "tick", url: YT, time: 6, playing: false, rev: 1, rid: "p1" });
+    expect(engine.playing).toBe(true); // an old heartbeat still can't rewind a state we didn't make
+  });
+
   it("ignores an action that crossed with a later one, so two presses converge", async () => {
     const { engine, adapters } = setup();
     engine.handleRemote("p1", { type: "sync", action: "load", url: YT, time: 0, playing: false, rev: 1, rid: "p1" });

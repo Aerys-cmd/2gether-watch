@@ -13,6 +13,7 @@
       case "offline": return { label: "Offline", tone: "bad" };
       case "blocked": return { label: "Out of sync", tone: "warn" };
       case "full": return { label: "Room full", tone: "bad" };
+      case "kicked": return { label: "Removed", tone: "bad" };
     }
   });
 </script>

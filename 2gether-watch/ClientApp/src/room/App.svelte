@@ -9,7 +9,7 @@
   import Icon from "../components/Icon.svelte";
   import StatusPill from "../components/StatusPill.svelte";
   import Stage from "../components/Stage.svelte";
-  import Tile from "../components/Tile.svelte";
+  import Tile, { type TileAction } from "../components/Tile.svelte";
   import Chat from "../components/Chat.svelte";
   import InviteCard from "../components/InviteCard.svelte";
   import VideoPicker from "../components/VideoPicker.svelte";
@@ -21,6 +21,7 @@
   import History from "../components/History.svelte";
   import { sourceFromUrl } from "../lib/player/source";
   import type { VideoSource } from "../lib/player/source";
+  import type { Peer } from "../lib/room/room.svelte";
   import Splitter from "../components/Splitter.svelte";
   import FloatingPanel from "../components/FloatingPanel.svelte";
   import { clampBox, clampSide, loadPrefs, peopleColumns, savePrefs, SIDE_DEFAULT, SIDE_MAX, SIDE_MIN, type Box } from "../lib/ui/layout";
@@ -81,6 +82,26 @@
 
   const alone = $derived(room.present.length === 0);
   const tiles = $derived(room.peers);
+
+  // Crown, "has control" badge and the host's menu on each person's tile.
+  function roleOf(p: Peer): { owner: boolean; granted: boolean; actions: TileAction[] } {
+    const owner = room.isPeerOwner(p.id);
+    const granted = room.control.locked && room.isPeerGranted(p.id);
+    if (!room.isOwner || p.ghost || owner) return { owner, granted, actions: [] };
+    const has = room.isPeerGranted(p.id);
+    return {
+      owner, granted,
+      actions: [
+        has
+          ? { label: "Take back control", icon: "x", onclick: () => room.roomControl("revoke", p.id), testid: "revoke" }
+          : { label: "Let them control the player", icon: "play", onclick: () => room.roomControl("grant", p.id), testid: "grant" },
+        { label: "Make host", icon: "crown", onclick: () => room.roomControl("transfer", p.id), testid: "transfer" },
+        { label: "Remove from room", icon: "leave", danger: true, onclick: () => room.roomControl("kick", p.id), testid: "kick" },
+      ],
+    };
+  }
+  const selfRole = $derived({ owner: room.isOwner, granted: room.control.locked && !room.isOwner && room.canControl });
+  function toggleLock() { room.roomControl(room.control.locked ? "unlock" : "lock"); }
   const remoteAudio = $derived(room.present.flatMap(p => [p.tracks.mic, p.tracks.screenAudio].filter((t): t is MediaStreamTrack => !!t)));
   const phoneInviteMode = $derived(phone && alone && !room.sync.source && !room.local.screen);
 
@@ -150,6 +171,7 @@
     onPlay: (id: string) => room.playNext(id),
     onRemove: (id: string) => room.removeFromQueue(id),
     onMove: (id: string, to: number) => room.moveInQueue(id, to),
+    readonly: !room.canControl,
   });
 
   const earlier = $derived(room.history.filter(h => h.url !== room.sync.source?.url));
@@ -158,6 +180,7 @@
     current: room.sync.source?.url ?? null,
     onPlay: (url: string) => { const s = sourceFromUrl(url); if (s) { room.loadVideo(s); videoOpen = false; } },
     onQueue: room.sync.source ? (url: string) => { const s = sourceFromUrl(url); if (s) void room.addToQueue(s); } : null,
+    readonly: !room.canControl,
   });
 
   function leave() {
@@ -194,6 +217,12 @@
       <a class="btn" href="/">Back to home</a>
     </div>
   </div>
+{:else if room.status.kind === "kicked"}
+  <div class="endcard" data-testid="kicked">
+    <h1>The host removed you from this room</h1>
+    <p>You can start your own room and invite people to it.</p>
+    <a class="btn primary" href="/">Start a new room</a>
+  </div>
 {:else if room.status.kind === "full"}
   <div class="endcard">
     <h1>This room is full</h1>
@@ -212,6 +241,12 @@
       <span class="roomname">{roomId}</span>
       <span class="grow"></span>
       <StatusPill status={room.status} />
+      {#if room.isOwner}
+        <button class="btn" aria-pressed={room.control.locked} onclick={toggleLock} data-testid="lock-toggle"
+          title={room.control.locked ? "Let everyone control the player again" : "Only you and people you choose can play, pause or change the video"}>
+          <span class="accent"><Icon name={room.control.locked ? "lock" : "unlock"} size={18} /></span>{room.control.locked ? "Player locked" : "Lock player"}
+        </button>
+      {/if}
       <button class="btn" onclick={openInvite}><span class="accent"><Icon name="userplus" size={18} /></span>Invite</button>
     {/if}
   </header>
@@ -230,7 +265,7 @@
     {/if}
 
     <div class="stage-wrap" class:gone={phoneInviteMode} bind:this={wrapEl}>
-      <Stage bind:this={stage} {room} {phone} onNext={room.queue.length ? () => room.playNext() : null} chatHidden={!chatVisible} onToggleChat={toggleChat}
+      <Stage bind:this={stage} {room} {phone} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} chatHidden={!chatVisible} onToggleChat={toggleChat}
         {cinema} onToggleCinema={phone ? null : toggleCinema} onToggleFullscreen={phone ? null : toggleFullscreen} {fullscreen}>
         {#snippet overlay()}
           {#if cinema}
@@ -244,9 +279,9 @@
                     aria-label={room.local.camera ? "Turn camera off" : "Turn camera on"}><Icon name={room.local.camera ? "cam" : "camoff"} size={15} /></button>
                 {/snippet}
                 <div class="float-grid" style:--cols={camsBox.w >= 420 ? 3 : camsBox.w >= 260 ? 2 : 1}>
-                  <Tile name={room.name} self camera={room.local.tracks.camera} mic={room.local.mic} />
+                  <Tile name={room.name} self {...selfRole} camera={room.local.tracks.camera} mic={room.local.mic} />
                   {#each tiles as p (p.id)}
-                    <Tile name={p.name} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
+                    <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
                   {/each}
                 </div>
               </FloatingPanel>
@@ -313,9 +348,9 @@
       {/if}
     {:else if !phoneInviteMode}
       <div class="strip" aria-label="People in the room">
-        <Tile name={room.name} self camera={room.local.tracks.camera} mic={room.local.mic} size="phone" />
+        <Tile name={room.name} self {...selfRole} camera={room.local.tracks.camera} mic={room.local.mic} size="phone" />
         {#each tiles as p (p.id)}
-          <Tile name={p.name} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} size="phone" />
+          <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} size="phone" />
         {/each}
         <div class="invite-tile-phone">
           <button aria-label="Invite" onclick={openInvite}><Icon name="plus" /></button>
@@ -343,9 +378,9 @@
         </h2>
         {#if prefs.peopleOpen}
         <div class="grid" style:--cols={peopleColumns(sideWidth)}>
-          <Tile name={room.name} self camera={room.local.tracks.camera} mic={room.local.mic} />
+          <Tile name={room.name} self {...selfRole} camera={room.local.tracks.camera} mic={room.local.mic} />
           {#each tiles as p (p.id)}
-            <Tile name={p.name} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
+            <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
           {/each}
           <button class="invite-tile" onclick={openInvite}><Icon name="plus" />Invite</button>
         </div>
@@ -405,8 +440,12 @@
 </Sheet>
 
 <Sheet bind:open={videoOpen} title={room.sync.source ? "Change video" : "Pick a video"}>
-  <VideoPicker onLoad={load} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
-  <p class="hint">{room.sync.source ? "Queue adds it after the current video; Play now switches for everyone." : "Plays for everyone in sync. Anyone in the room can pause or skip."}</p>
+  {#if room.canControl}
+    <VideoPicker onLoad={load} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
+    <p class="hint">{room.sync.source ? "Queue adds it after the current video; Play now switches for everyone." : room.control.locked ? "Plays for everyone in sync." : "Plays for everyone in sync. Anyone in the room can pause or skip."}</p>
+  {:else}
+    <p class="hint locked-hint" data-testid="locked-hint"><Icon name="lock" size={16} />{room.hostName} locked the player. Paste a link in chat to suggest a video.</p>
+  {/if}
   {#if room.sync.source && (phone || room.queue.length)}
     <div class="sheet-queue"><div class="what-label">Up next</div><Queue {...queueProps} /></div>
   {/if}
@@ -420,6 +459,11 @@
     <button class="btn raised wide" onclick={() => { moreOpen = false; void room.toggleScreen(); }}><Icon name="screen" size={18} />{room.local.screen ? "Stop sharing screen" : "Share screen"}</button>
   {:else}
     <p class="hint">Screen sharing works from a computer.</p>
+  {/if}
+  {#if room.isOwner}
+    <button class="btn raised wide" aria-pressed={room.control.locked} onclick={() => { moreOpen = false; toggleLock(); }}>
+      <Icon name={room.control.locked ? "unlock" : "lock"} size={18} />{room.control.locked ? "Unlock the player" : "Lock the player"}
+    </button>
   {/if}
   <NameEditor name={room.name} onSave={n => { room.rename(n); moreOpen = false; }} />
   <button class="btn danger-text wide" onclick={() => { moreOpen = false; leaveOpen = true; }}><Icon name="leave" size={16} />Leave room</button>
@@ -526,4 +570,5 @@
       margin: auto; width: 460px; border: 1px solid var(--line-2); border-radius: 14px;
     }
   }
+  .locked-hint { display: flex; align-items: center; gap: 8px; }
 </style>

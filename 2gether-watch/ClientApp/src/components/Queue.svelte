@@ -2,8 +2,10 @@
   import Icon from "./Icon.svelte";
   import type { QueueItem } from "../lib/player/queue";
 
-  let { items, onPlay, onRemove, onMove }:
-    { items: QueueItem[]; onPlay: (id: string) => void; onRemove: (id: string) => void; onMove: (id: string, to: number) => void } = $props();
+  let { items, onPlay, onRemove, onMove, readonly = false }:
+    { items: QueueItem[]; onPlay: (id: string) => void; onRemove: (id: string) => void; onMove: (id: string, to: number) => void;
+      /** The room is locked and I don't have control: show the list without its buttons. */
+      readonly?: boolean } = $props();
 
   const thumb = (url: string) => {
     const m = /[?&]v=([A-Za-z0-9_-]{11})/.exec(url);
@@ -25,7 +27,7 @@
   <ol class="queue" data-testid="queue">
     {#each items as item, i (item.id)}
       {@const t = thumb(item.url)}
-      <li class:dragging={dragging === item.id} class:over={over === i && dragging !== item.id} draggable="true"
+      <li class:dragging={dragging === item.id} class:over={over === i && dragging !== item.id} draggable={!readonly}
         ondragstart={e => { dragging = item.id; e.dataTransfer?.setData("text/plain", item.id); }}
         ondragover={e => { e.preventDefault(); over = i; }} ondragleave={() => { if (over === i) over = null; }}
         ondrop={e => { e.preventDefault(); drop(i); }} ondragend={() => { dragging = null; over = null; }}
@@ -36,12 +38,14 @@
           <span class="title" title={item.title}>{item.title}</span>
           <span class="by">added by {item.by}</span>
         </div>
+        {#if !readonly}
         <div class="acts">
           <button aria-label="Play “{item.title}” now" title="Play now" onclick={() => onPlay(item.id)} data-testid="queue-play"><Icon name="play" size={14} /></button>
           <button aria-label="Move up" title="Move up" disabled={i === 0} onclick={() => onMove(item.id, i - 1)}><Icon name="chevron" size={15} /></button>
           <button aria-label="Move down" title="Move down" disabled={i === items.length - 1} onclick={() => onMove(item.id, i + 1)}><Icon name="chevron" size={15} /></button>
           <button aria-label="Remove “{item.title}”" title="Remove" onclick={() => onRemove(item.id)} data-testid="queue-remove"><Icon name="x" size={15} /></button>
         </div>
+        {/if}
       </li>
     {/each}
   </ol>
