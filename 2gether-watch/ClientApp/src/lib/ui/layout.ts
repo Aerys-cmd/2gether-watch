@@ -33,6 +33,8 @@ export function clampBox(b: Box, bounds: { w: number; h: number }, min = FLOAT_M
 export interface LayoutPrefs {
   sideWidth: number;
   peopleOpen: boolean;
+  /** "Watched earlier" in the side panel; closed until opened. */
+  historyOpen: boolean;
   chatHidden: boolean;
   /** Floating boxes in cinema mode, as fractions of the stage so they survive a resize. */
   camsBox: Box | null;
@@ -40,7 +42,7 @@ export interface LayoutPrefs {
 }
 
 const KEY = "2gw_layout";
-export const DEFAULT_PREFS: LayoutPrefs = { sideWidth: SIDE_DEFAULT, peopleOpen: true, chatHidden: false, camsBox: null, chatBox: null };
+export const DEFAULT_PREFS: LayoutPrefs = { sideWidth: SIDE_DEFAULT, peopleOpen: true, historyOpen: false, chatHidden: false, camsBox: null, chatBox: null };
 
 const isBox = (b: unknown): b is Box =>
   !!b && typeof b === "object" && ["x", "y", "w", "h"].every(k => Number.isFinite((b as Record<string, unknown>)[k]));
@@ -52,6 +54,7 @@ export function parsePrefs(raw: string | null): LayoutPrefs {
     return {
       sideWidth: Number.isFinite(p.sideWidth) ? Number(p.sideWidth) : SIDE_DEFAULT,
       peopleOpen: typeof p.peopleOpen === "boolean" ? p.peopleOpen : true,
+      historyOpen: typeof p.historyOpen === "boolean" ? p.historyOpen : false,
       chatHidden: typeof p.chatHidden === "boolean" ? p.chatHidden : false,
       camsBox: isBox(p.camsBox) ? p.camsBox : null,
       chatBox: isBox(p.chatBox) ? p.chatBox : null,

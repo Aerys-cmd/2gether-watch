@@ -21,6 +21,8 @@ namespace _2gether_watch.Rooms;
 ///   JSON { "from":"{id}", … }  – message relayed from another peer (broadcast or targeted).
 ///   JSON { "from":"server", … } – to the first peer into an empty room: what the room was
 ///                                watching before it emptied (see <see cref="RoomMemory"/>).
+///   JSON { "from":"server", "type":"history", "items":[{ "url", "at" }] } – to every joiner:
+///                                what the room watched in the last day, most recent first.
 ///
 /// Protocol (client → server, after join):
 ///   JSON { "to": "{peerId}", … } – targeted relay to one peer.
@@ -127,6 +129,8 @@ public class RoomManager
             {
                 foreach (var recalled in _memory.Recall(roomId)) await SendToAsync(socket, recalled);
             }
+
+            if (_memory.History(roomId) is { } history) await SendToAsync(socket, history);
 
             // ── Step 4: notify existing peers ─────────────────────────────
             await BroadcastRawAsync(roomId, peerId!, $"peer-joined:{peerId}");

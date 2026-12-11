@@ -118,6 +118,32 @@ public class RoomMemoryTests
     }
 
     [Fact]
+    public void KeepsWhatTheRoomWatched_MostRecentFirst_EachOnce()
+    {
+        var (m, t) = Create();
+        Assert.Null(m.History("r1"));
+        const string vimeo = "https://vimeo.com/76979871";
+        Observe(m, $$"""{"type":"sync","action":"load","url":"{{Yt}}","time":0,"playing":false,"rev":1,"rid":"a"}""");
+        Observe(m, $$"""{"type":"sync","action":"tick","url":"{{Yt}}","time":9,"playing":true,"rev":1,"rid":"a"}""");
+        t.Now += TimeSpan.FromMinutes(5);
+        Observe(m, $$"""{"type":"sync","action":"load","url":"{{vimeo}}","time":0,"playing":true,"rev":2,"rid":"a"}""");
+        Observe(m, $$"""{"type":"sync","action":"load","url":"{{Yt}}","time":0,"playing":true,"rev":3,"rid":"b"}""");
+
+        var h = JsonDocument.Parse(m.History("r1")!).RootElement;
+        Assert.Equal("server", h.GetProperty("from").GetString());
+        var items = h.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("url").GetString()).ToArray();
+        Assert.Equal([Yt, vimeo], items);
+        Assert.Equal(t.Now.ToUnixTimeMilliseconds(), h.GetProperty("items")[0].GetProperty("at").GetInt64());
+
+        for (var i = 0; i < RoomMemory.MaxHistory + 5; i++)
+            Observe(m, $$"""{"type":"sync","action":"load","url":"https://example.com/{{i}}.mp4","time":0,"playing":true,"rev":{{10 + i}},"rid":"a"}""");
+        Assert.Equal(RoomMemory.MaxHistory, JsonDocument.Parse(m.History("r1")!).RootElement.GetProperty("items").GetArrayLength());
+
+        t.Now += TimeSpan.FromDays(2);
+        Assert.Null(m.History("r1"));
+    }
+
+    [Fact]
     public async Task FirstPersonBackInAnEmptyRoom_GetsWhatItWasWatching()
     {
         var mgr = new RoomManager(NullLogger<RoomManager>.Instance, Create().Item1);
@@ -148,6 +174,10 @@ public class RoomMemoryTests
         d.SendToServer("join:mem");
         Assert.StartsWith("self:", await d.ReadFromServerAsync(cts.Token));
         Assert.StartsWith("peers:", await d.ReadFromServerAsync(cts.Token));
+        // ...except the list of what the room watched, which everyone gets.
+        var history = JsonDocument.Parse(await d.ReadFromServerAsync(cts.Token)).RootElement;
+        Assert.Equal("history", history.GetProperty("type").GetString());
+        Assert.Equal(Yt, history.GetProperty("items")[0].GetProperty("url").GetString());
         c.SendToServer("""{"type":"chat","text":"after"}""");
         Assert.Contains("after", await d.ReadFromServerAsync(cts.Token));
 

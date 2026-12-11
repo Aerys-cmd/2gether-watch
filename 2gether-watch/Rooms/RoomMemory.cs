@@ -17,6 +17,7 @@ public sealed class RoomMemory(TimeProvider time)
     public static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
     public const int MaxRooms = 5000;
     private const int MaxUrlLength = 2048;
+    public const int MaxHistory = 50;
 
     private sealed class Entry
     {
@@ -30,6 +31,16 @@ public sealed class RoomMemory(TimeProvider time)
         public long QueueRev;
         public string QueueRid = "";
         public DateTimeOffset Touched;
+        /// <summary>Videos the room has watched, most recent first, each once.</summary>
+        public readonly List<(string Url, DateTimeOffset At)> History = [];
+
+        public void Watched(string url, DateTimeOffset at)
+        {
+            if (History.Count > 0 && History[0].Url == url) return;
+            History.RemoveAll(h => h.Url == url);
+            History.Insert(0, (url, at));
+            if (History.Count > MaxHistory) History.RemoveRange(MaxHistory, History.Count - MaxHistory);
+        }
     }
 
     private readonly Dictionary<string, Entry> _rooms = new();
@@ -75,6 +86,7 @@ public sealed class RoomMemory(TimeProvider time)
                     case "load":
                     case "tick":
                         if (url is null) return;
+                        e.Watched(url, now);
                         e.Url = url;
                         e.Time = t ?? 0;
                         e.Playing = Bool(msg, "playing");
@@ -164,6 +176,33 @@ public sealed class RoomMemory(TimeProvider time)
                 }));
             }
             return result;
+        }
+    }
+
+    /// <summary>
+    /// For everyone who joins: what the room has watched in the last day, as a relay from "server"
+    /// ({"type":"history","items":[{"url","at"}]}, most recent first). Null when nothing yet.
+    /// </summary>
+    public string? History(string roomId)
+    {
+        var now = time.GetUtcNow();
+        lock (_lock)
+        {
+            if (!_rooms.TryGetValue(roomId, out var e) || e.History.Count == 0 || now - e.Touched > Ttl) return null;
+            return Write(w =>
+            {
+                w.WriteString("from", "server");
+                w.WriteString("type", "history");
+                w.WriteStartArray("items");
+                foreach (var (url, at) in e.History)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("url", url);
+                    w.WriteNumber("at", at.ToUnixTimeMilliseconds());
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            });
         }
     }
 
