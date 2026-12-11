@@ -30,6 +30,13 @@ const roomUrl = () => `/room/e2e-room-${Date.now()}-${Math.random().toString(36)
 async function join(browser, url, name, contextOptions = {}) {
   const context = await browser.newContext({ permissions: ["camera", "microphone"], ...contextOptions });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__rtcLog = [];
+    for (const level of ["warn", "error"]) {
+      const orig = console[level];
+      console[level] = (...args) => { window.__rtcLog.push(`${level}: ${args.map(String).join(" ")}`.slice(0, 300)); orig.apply(console, args); };
+    }
+  });
   await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
   await page.route(CLIP_URL, serveClip);
   await page.goto(url);
@@ -37,11 +44,27 @@ async function join(browser, url, name, contextOptions = {}) {
 }
 
 const status = page => page.getByTestId("status");
-const allConnected = (page, n) =>
-  page.waitForFunction(count => {
-    const peers = window.room2.peers;
-    return peers.length === count && peers.every(p => p.link === "connected");
-  }, n, { timeout: 20_000 });
+// On a timeout, say which link got stuck and where (signaling, ICE, or never created),
+// so a CI failure can be diagnosed from the log alone.
+const allConnected = async (page, n) => {
+  try {
+    await page.waitForFunction(count => {
+      const peers = window.room2.peers;
+      return peers.length === count && peers.every(p => p.link === "connected");
+    }, n, { timeout: 20_000 });
+  } catch (err) {
+    const state = await page.evaluate(() => {
+      const r = window.room2;
+      const links = [...(r.mesh?.links ?? new Map()).values()].map(l => ({
+        peer: l.peerId, state: l.state, restarts: l.restarts, conn: l.pc.connectionState, ice: l.pc.iceConnectionState,
+        gathering: l.pc.iceGatheringState, signaling: l.pc.signalingState,
+        local: l.pc.localDescription?.type ?? null, remote: l.pc.remoteDescription?.type ?? null,
+      }));
+      return { self: r.selfId, connection: r.connection, peers: r.peers.map(p => ({ id: p.id, link: p.link, ghost: p.ghost })), links, log: window.__rtcLog ?? [] };
+    }).catch(e => ({ unavailable: String(e) }));
+    throw new Error(`${err.message}\nroom state: ${JSON.stringify(state, null, 1)}`);
+  }
+};
 
 test.describe("room (/room)", () => {
   test("a lone visitor gets the invite, and a friend joining is announced", async ({ browser }) => {

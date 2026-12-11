@@ -165,6 +165,10 @@ jobs:
         working-directory: frontend-tests
         run: npx playwright install --with-deps chromium
 
+      - name: "TEMP: stress the WebRTC tests"
+        working-directory: frontend-tests
+        run: npx playwright test e2e/room.spec.js -g "full mesh|camera turns on|dropped signaling" --repeat-each 15 --retries 0 --max-failures 3
+
       - name: Run Playwright tests
         working-directory: frontend-tests
         run: npm run test:e2e
