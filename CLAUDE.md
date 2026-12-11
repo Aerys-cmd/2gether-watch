@@ -21,7 +21,7 @@ npx playwright install --with-deps chromium
 npm run test:e2e
 
 # Single E2E test file
-npx playwright test e2e/video-sync.spec.js
+npx playwright test e2e/room.spec.js
 
 # Svelte room app (rewrite in progress) — dotnet build also runs `npm run build` here
 cd 2gether-watch/ClientApp
@@ -33,13 +33,11 @@ npm run dev     # rebuild into wwwroot/app on change
 
 ## Architecture
 
-**Stack:** ASP.NET Core 10 Razor Pages. The room (`/room/{id}`, `Pages/Room.cshtml`) is the Svelte 5 + Vite + TypeScript app in `2gether-watch/ClientApp`, built into `wwwroot/app/` (gitignored) by the `BuildClientApp` MSBuild target, or by the Dockerfile's Node stage with `-p:SkipClientAppBuild=true`. The previous vanilla JS + Alpine.js/Tailwind room stays at `/classic/room/{id}` (`Pages/ClassicRoom.cshtml`, `wwwroot/js/webrtc.js`) as a temporary fallback; `/next/room/{id}` redirects to `/room/{id}`.
+**Stack:** ASP.NET Core 10 Razor Pages. The room (`/room/{id}`, `Pages/Room.cshtml`) is the Svelte 5 + Vite + TypeScript app in `2gether-watch/ClientApp`, built into `wwwroot/app/` (gitignored) by the `BuildClientApp` MSBuild target, or by the Dockerfile's Node stage with `-p:SkipClientAppBuild=true`. The old vanilla JS room was removed; `/classic/room/{id}` and `/next/room/{id}` redirect to `/room/{id}`. Blog/Privacy/Error still use `Pages/Shared/_Layout.cshtml` (Tailwind CDN).
 
 **WebSocket signaling (`/ws`)** — `RoomManager` (singleton) is the entire backend. It maintains a `ConcurrentDictionary<roomId, Dictionary<peerId, WebSocket>>` protected by a single `Lock`. The server is a pure signaling relay; it never touches media. The text protocol is documented in the `RoomManager` class summary.
 
 **WebRTC topology** — full mesh; each peer opens an `RTCPeerConnection` to every other peer. Max 10 peers per room (`RoomManager.MaxRoomSize`).
-
-**Classic room entry point** — `2gether-watch/wwwroot/js/webrtc.js` is a single non-module `<script>`. Alpine.js state lives on `window.alpineApp`; Playwright tests access runtime state via `window.rtcActions` (exposed at the bottom of the file).
 
 **Room ID validation** — `RoomValidation.RoomIdPattern()` (`[A-Za-z0-9_-]{1,64}`) is shared between `Room.cshtml.cs` (HTTP) and `RoomManager` (WebSocket). Update both sides together if the pattern changes.
 
@@ -49,4 +47,4 @@ npm run dev     # rebuild into wwwroot/app on change
 
 **Homepage** — `Pages/Index.cshtml` is standalone (`Layout = null`, own SEO meta + JSON-LD, styles in `wwwroot/css/home.css`, design A tokens). "Start a room" can carry a pasted link as `/room/{id}?v=<url>`; the room loads it only for its creator (`sessionStorage` `2gw_created`) and strips the param. Hero/OG images in `wwwroot/img/home/` are real room screenshots with Big Buck Bunny (© Blender Foundation, CC BY 3.0: keep the credit). `frontend-tests/e2e/home.spec.js` covers it.
 
-**E2E test strategy** — two-peer tests open two browser contexts and go through the real WS relay. Single-peer tests use `page.on("websocket")` to capture outbound frames. `applyRemoteSync` is called directly as a global function to test the receiving side in isolation.
+**E2E test strategy** — two-peer tests open two browser contexts and go through the real WS relay; state is read via `window.room2`. Playwright's Chromium allows autoplay by default, so tests that care about the real autoplay policy patch `HTMLMediaElement.prototype.play` in an init script.

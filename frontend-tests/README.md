@@ -1,15 +1,11 @@
 # Frontend tests (WebRTC/UI behavior)
 
-This folder adds frontend-side tests for `2gether-watch/wwwroot/js/webrtc.js`.
+Browser E2E tests (Playwright) for the room app (`2gether-watch/ClientApp`, served at `/room/{id}`)
+and the homepage. Multi-peer tests open several browser contexts that talk through the real
+WebSocket relay; runtime state is read through `window.room2`.
 
-It includes:
-- browser E2E tests (`playwright`) with 2 real tabs/peers.
-
-These cover scenarios backend-only tests cannot validate:
-- a joiner receives remote camera without enabling local camera,
-- remote camera tile does not stay gray/blank when live video is available,
-- stream-kind and track routing behavior during negotiation,
-- autoplay recovery after browser gesture-gating.
+- `e2e/room.spec.js`: joining, camera, video sync, autoplay policy, reconnects, phone layout, funnel events.
+- `e2e/home.spec.js`: the homepage and "start a room with a video".
 
 ## Install
 
