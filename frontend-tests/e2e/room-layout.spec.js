@@ -24,6 +24,54 @@ async function join(browser, url, name, options = {}) {
 const sideWidth = page => page.locator("aside.side").evaluate(el => el.getBoundingClientRect().width);
 
 test.describe("room layout", () => {
+  test("a long queue on a short screen doesn't cut off the cameras, and every side section folds", async ({ browser }) => {
+    const url = roomUrl();
+    const small = { viewport: { width: 1366, height: 640 } };
+    const a = await join(browser, url, "Recep", small);
+    const b = await join(browser, url, "Ayşe", small);
+    const c = await join(browser, url, "Mert", small);
+    await a.page.waitForFunction(() => window.room2.present.length === 2);
+    await a.page.route(/fixtures\.2gether\.test\/q\d\.webm/, r => r.fulfill({ status: 200, contentType: "video/webm", body: clip }));
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    for (let i = 1; i <= 6; i++) {
+      await a.page.getByRole("button", { name: "Change video" }).click();
+      await a.page.getByRole("dialog").getByTestId("video-url").fill(`https://fixtures.2gether.test/q${i}.webm`);
+      await a.page.getByRole("dialog").getByTestId("video-url").press("Enter");
+      await a.page.keyboard.press("Escape");
+    }
+    await expect(a.page.getByTestId("queue-item")).toHaveCount(6);
+
+    // Every tile in "In the room" is fully inside its section: nothing hidden behind the queue.
+    const clipped = await a.page.evaluate(() => {
+      const sect = document.querySelector('[data-testid="people"]').getBoundingClientRect();
+      return [...document.querySelectorAll('[data-testid="people"] [data-testid="tile"]')]
+        .map(t => t.getBoundingClientRect()).filter(r => r.bottom > sect.bottom + 1 || r.top < sect.top - 1).length;
+    });
+    expect(clipped).toBe(0);
+    const people = a.page.locator('[data-testid="people"] .grid');
+    expect(await people.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    // The chat still has room to read and type.
+    const chat = await a.page.locator(".chatbox").boundingBox();
+    expect(chat.height).toBeGreaterThanOrEqual(199);
+
+    // Up next folds to one line that names the next video, and stays folded after a reload.
+    await a.page.getByTestId("queue-toggle").click();
+    await expect(a.page.getByTestId("queue-item")).toHaveCount(0);
+    await expect(a.page.getByTestId("upnext")).toContainText("q1.webm");
+    await a.page.reload();
+    await a.page.waitForFunction(() => window.room2.queue.length === 6);
+    await expect(a.page.getByTestId("queue-toggle")).toHaveAttribute("aria-expanded", "false");
+    await a.page.getByTestId("queue-toggle").click();
+    await expect(a.page.getByTestId("queue-item")).toHaveCount(6);
+
+    // Invite moved into the section header, so it doesn't take a whole row of tiles.
+    await a.page.getByTestId("people-invite").click();
+    await expect(a.page.getByRole("dialog")).toContainText("Invite people");
+
+    for (const p of [a, b, c]) await p.context.close();
+  });
+
   test("the side panel resizes by drag and keyboard, and remembers its width", async ({ browser }) => {
     const a = await join(browser, roomUrl(), "Deniz");
     const before = await sideWidth(a.page);
