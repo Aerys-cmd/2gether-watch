@@ -11,7 +11,7 @@ import { parseHistory, recordWatched, type HistoryItem } from "../player/history
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
-import { browserKey, clientId, loadName, sanitizeName, saveName } from "./identity";
+import { browserKey, clientId, hasSavedName, loadName, sanitizeName, saveName } from "./identity";
 import { track } from "./analytics";
 
 export interface Peer {
@@ -84,6 +84,8 @@ export class Room {
   readonly clientId = clientId();
 
   name = $state(loadName());
+  /** First visit: still "Guest 123", so the room asks what to call them (once). */
+  askName = $state(!hasSavedName());
   connection = $state<ConnectionState | "full" | "kicked">("connecting");
   /** Who owns the room and who may steer the player (from the server). */
   control = $state<RoomControlState>({ owners: [], granted: [], locked: false });
@@ -290,6 +292,8 @@ export class Room {
   rename(name: string): void {
     const clean = saveName(name);
     if (!clean) return;
+    this.askName = false;
+    if (clean === this.name) return;
     this.name = clean;
     this.broadcastHello();
   }

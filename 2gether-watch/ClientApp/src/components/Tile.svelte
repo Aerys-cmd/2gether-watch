@@ -7,14 +7,16 @@
   import TrackVideo from "./TrackVideo.svelte";
   import { colorsFor } from "../lib/room/colors";
 
-  let { name, self = false, camera = null, mic = true, reconnecting = false, size = "desktop", owner = false, granted = false, actions = [] }:
+  let { name, self = false, camera = null, mic = true, reconnecting = false, size = "desktop", owner = false, granted = false, actions = [], onRename = null }:
     { name: string; self?: boolean; camera?: MediaStreamTrack | null; mic?: boolean; reconnecting?: boolean; size?: "desktop" | "phone";
       /** Owns the room (crown). */
       owner?: boolean;
       /** May control a locked player. */
       granted?: boolean;
       /** The owner's menu for this person. */
-      actions?: TileAction[] } = $props();
+      actions?: TileAction[];
+      /** On your own tile: change your name. */
+      onRename?: (() => void) | null } = $props();
 
   let menuEl: HTMLElement | undefined = $state();
   let moreEl: HTMLButtonElement | undefined = $state();
@@ -60,7 +62,13 @@
         <Icon name="more" size={16} />
       </button>
     {/if}
-    {#if size === "desktop"}<div class="name">{label}</div>{/if}
+    {#if size === "desktop"}
+      {#if onRename}
+        <button class="name editable" onclick={onRename} title="Change your name ({name})" aria-label="Change your name, now {name}" data-testid="rename-self">{label}<Icon name="pencil" size={11} /></button>
+      {:else}
+        <div class="name">{label}</div>
+      {/if}
+    {/if}
   </div>
   {#if actions.length}
     <div class="menu" popover="auto" role="menu" bind:this={menuEl} style:top="{menuPos.top}px" style:left="{menuPos.left}px">
@@ -69,7 +77,13 @@
       {/each}
     </div>
   {/if}
-  {#if size === "phone"}<div class="pname" class:warn={reconnecting}>{reconnecting ? "Reconnecting" : label}</div>{/if}
+  {#if size === "phone"}
+    {#if onRename}
+      <button class="pname editable" onclick={onRename} aria-label="Change your name, now {name}" data-testid="rename-self">{label}<Icon name="pencil" size={10} /></button>
+    {:else}
+      <div class="pname" class:warn={reconnecting}>{reconnecting ? "Reconnecting" : label}</div>
+    {/if}
+  {/if}
 </div>
 
 <style>
@@ -121,4 +135,8 @@
   }
   .menu button:hover, .menu button:focus-visible { background: rgba(255, 255, 255, 0.06); }
   .menu button.danger { color: var(--bad, #ef6b5b); }
+  .editable { display: inline-flex; align-items: center; gap: 5px; border: 0; font: inherit; cursor: pointer; }
+  .name.editable { color: var(--text); font-size: 12px; }
+  .pname.editable { background: none; padding: 0; color: var(--text-2); font-size: 12px; }
+  .editable:hover, .editable:focus-visible { color: var(--accent); }
 </style>

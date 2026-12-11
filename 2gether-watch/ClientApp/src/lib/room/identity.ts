@@ -35,6 +35,16 @@ export function browserKey(): string | undefined {
   }
 }
 
+/** Whether this browser has picked a name before (otherwise we made up "Guest 123"). */
+export function hasSavedName(): boolean {
+  try {
+    const saved = localStorage.getItem(NAME_KEY)?.trim();
+    return !!saved && saved !== "Viewer";
+  } catch {
+    return true; // private mode: don't nag about something we can't remember anyway
+  }
+}
+
 export function loadName(): string {
   try {
     const saved = localStorage.getItem(NAME_KEY)?.trim();
