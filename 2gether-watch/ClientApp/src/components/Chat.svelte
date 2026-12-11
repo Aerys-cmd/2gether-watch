@@ -2,8 +2,8 @@
   import Icon from "./Icon.svelte";
   import type { ChatItem } from "../lib/room/room.svelte";
 
-  let { items, onSend, alone = false, colorOf }:
-    { items: ChatItem[]; onSend: (text: string) => void; alone?: boolean; colorOf: (from: string) => string } = $props();
+  let { items, onSend, alone = false, colorOf, heading = true }:
+    { items: ChatItem[]; onSend: (text: string) => void; alone?: boolean; colorOf: (from: string) => string; heading?: boolean } = $props();
 
   let text = $state("");
   let list: HTMLElement | undefined = $state();
@@ -29,7 +29,7 @@
 </script>
 
 <div class="chat">
-  <h2 class="title">Chat</h2>
+  {#if heading}<h2 class="title">Chat</h2>{/if}
   <div class="list" bind:this={list} aria-live="polite" data-testid="chat-list">
     {#if items.length === 0}
       <p class="empty">{alone ? "Messages show up here once someone joins." : "Say hi. Only people in this room see messages."}</p>

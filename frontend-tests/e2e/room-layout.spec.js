@@ -1,0 +1,154 @@
+/**
+ * The room's adjustable layout: resizable side panel, collapsible people list,
+ * hidden chat with unread count, cinema mode with floating chat/cameras, and full screen.
+ */
+const { test, expect, devices } = require("@playwright/test");
+const fs = require("fs");
+const path = require("path");
+
+const CLIP_URL = "https://fixtures.2gether.test/clip.webm";
+const clip = fs.readFileSync(path.join(__dirname, "..", "fixtures", "clip.webm"));
+
+const roomUrl = () => `/room/e2e-layout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+async function join(browser, url, name, options = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ["camera", "microphone"], ...options });
+  const page = await context.newPage();
+  await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
+  await page.route(CLIP_URL, r => r.fulfill({ status: 200, contentType: "video/webm", headers: { "Accept-Ranges": "bytes" }, body: clip }));
+  await page.goto(url);
+  await page.waitForFunction(() => !!window.room2?.selfId);
+  return { context, page };
+}
+
+const sideWidth = page => page.locator("aside.side").evaluate(el => el.getBoundingClientRect().width);
+
+test.describe("room layout", () => {
+  test("the side panel resizes by drag and keyboard, and remembers its width", async ({ browser }) => {
+    const a = await join(browser, roomUrl(), "Deniz");
+    const before = await sideWidth(a.page);
+    const sp = await a.page.getByTestId("splitter").boundingBox();
+    await a.page.mouse.move(sp.x + sp.width / 2, sp.y + 200);
+    await a.page.mouse.down();
+    await a.page.mouse.move(sp.x - 150, sp.y + 200, { steps: 6 });
+    await a.page.mouse.up();
+    const dragged = await sideWidth(a.page);
+    expect(dragged).toBeGreaterThan(before + 120);
+
+    await a.page.getByTestId("splitter").focus();
+    await a.page.keyboard.press("ArrowRight");
+    expect(await sideWidth(a.page)).toBeCloseTo(dragged - 16, 0);
+
+    // Never wider than the limit, never so wide that the video gets squeezed.
+    await a.page.keyboard.press("Home");
+    expect(await sideWidth(a.page)).toBeLessThanOrEqual(560);
+
+    await a.page.reload();
+    await a.page.waitForFunction(() => !!window.room2?.selfId);
+    expect(await sideWidth(a.page)).toBeLessThanOrEqual(560);
+    expect(await sideWidth(a.page)).toBeGreaterThan(before + 120);
+
+    await a.page.getByTestId("splitter").dblclick();
+    expect(await sideWidth(a.page)).toBeCloseTo(320, 0);
+    await a.context.close();
+  });
+
+  test("the people list collapses, and a hidden chat counts new messages", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await a.page.waitForFunction(() => window.room2.present.length === 1);
+
+    await a.page.getByTestId("people-toggle").click();
+    await expect(a.page.locator("aside [data-testid=tile]")).toHaveCount(0);
+    await expect(a.page.getByTestId("people-toggle")).toHaveAttribute("aria-expanded", "false");
+    await a.page.getByTestId("people-toggle").click();
+    await expect(a.page.locator("aside [data-testid=tile]")).toHaveCount(2);
+
+    await a.page.keyboard.press("c");
+    await expect(a.page.locator("aside.side")).toHaveCount(0);
+    await b.page.evaluate(() => window.room2.sendChat("hazır mısın?"));
+    await expect(a.page.getByTestId("unread")).toHaveText(/1 new message/);
+    await a.page.getByTestId("unread").click();
+    await expect(a.page.locator("aside.side")).toContainText("hazır mısın?");
+    await expect(a.page.getByTestId("unread")).toHaveCount(0);
+
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test("cinema mode floats chat and cameras over the video, and they stay movable", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await a.page.waitForFunction(() => window.room2.present.length === 1);
+
+    await a.page.keyboard.press("t");
+    await expect(a.page.getByTestId("room")).toHaveClass(/cinema/);
+    await expect(a.page.locator("header.top")).toBeHidden();
+    await expect(a.page.locator("aside.side")).toHaveCount(0);
+    const stage = await a.page.getByTestId("stage").boundingBox();
+    expect(stage.width).toBeGreaterThan(1400);
+    expect(stage.height).toBeGreaterThan(850);
+
+    await expect(a.page.getByTestId("float-cams")).toBeVisible();
+    await b.page.evaluate(() => window.room2.sendChat("başlıyor"));
+    await expect(a.page.getByTestId("open-float-chat")).toContainText("1");
+    await a.page.getByTestId("open-float-chat").click();
+    await expect(a.page.getByTestId("float-chat")).toContainText("başlıyor");
+
+    // Drag the chat to the far top-left: it stops at the edge instead of leaving the screen.
+    const h = await a.page.getByTestId("float-chat-handle").boundingBox();
+    await a.page.mouse.move(h.x + 40, h.y + 10);
+    await a.page.mouse.down();
+    await a.page.mouse.move(-500, -500, { steps: 6 });
+    await a.page.mouse.up();
+    const moved = await a.page.getByTestId("float-chat").boundingBox();
+    expect(moved.x).toBeCloseTo(stage.x, 0);
+    expect(moved.y).toBeCloseTo(stage.y, 0);
+
+    // Resize from the corner.
+    const r = await a.page.getByTestId("float-chat-resize").boundingBox();
+    await a.page.mouse.move(r.x + 9, r.y + 9);
+    await a.page.mouse.down();
+    await a.page.mouse.move(r.x + 109, r.y + 59, { steps: 4 });
+    await a.page.mouse.up();
+    const resized = await a.page.getByTestId("float-chat").boundingBox();
+    expect(resized.width).toBeCloseTo(moved.width + 100, 0);
+    expect(resized.height).toBeCloseTo(moved.height + 50, 0);
+
+    // Chat typed in the floating panel goes to the room.
+    await a.page.getByTestId("float-chat").locator("input, textarea").first().fill("tamam");
+    await a.page.getByTestId("float-chat").locator("input, textarea").first().press("Enter");
+    await expect(b.page.locator("aside.side")).toContainText("tamam");
+
+    await a.page.getByTestId("float-chat").locator("input, textarea").first().blur();
+    await a.page.keyboard.press("Escape");
+    await expect(a.page.getByTestId("room")).not.toHaveClass(/cinema/);
+    await expect(a.page.locator("header.top")).toBeVisible();
+
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test("full screen takes the whole room into cinema mode, and leaving it restores the layout", async ({ browser }) => {
+    const a = await join(browser, roomUrl(), "Deniz");
+    await a.page.locator("[data-testid=video-url]").first().fill(CLIP_URL);
+    await a.page.locator("[data-testid=video-url]").first().press("Enter");
+    await a.page.getByTestId("fullscreen").click();
+    await a.page.waitForFunction(() => document.fullscreenElement?.dataset.testid === "room");
+    await expect(a.page.getByTestId("room")).toHaveClass(/cinema/);
+    await a.page.evaluate(() => document.exitFullscreen());
+    await a.page.waitForFunction(() => !document.fullscreenElement);
+    await expect(a.page.getByTestId("room")).not.toHaveClass(/cinema/);
+    await a.context.close();
+  });
+
+  test("phones keep their own layout: no splitter, no cinema button", async ({ browser }) => {
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["Pixel 7"];
+    const a = await join(browser, roomUrl(), "Deniz", { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+    await expect(a.page.getByTestId("splitter")).toHaveCount(0);
+    await expect(a.page.getByTestId("cinema")).toHaveCount(0);
+    await a.context.close();
+  });
+});
