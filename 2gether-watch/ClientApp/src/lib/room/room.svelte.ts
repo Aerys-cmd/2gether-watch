@@ -516,7 +516,9 @@ export class Room {
     this.mesh?.close();
     this.mesh = new Mesh({
       selfId,
-      config: { iceServers: this.iceServers, bundlePolicy: "max-bundle", iceCandidatePoolSize: 2 },
+      // No iceCandidatePoolSize: with a pool, Chrome sometimes never surfaces a single candidate on the
+      // answering side (seen in CI: gathering stuck, ICE "new" forever), so the pair never connects.
+      config: { iceServers: this.iceServers, bundlePolicy: "max-bundle" },
       send: (to, signal) => this.relay(signal, to),
       onChange: () => this.refreshLinks(),
     });
