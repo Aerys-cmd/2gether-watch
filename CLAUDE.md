@@ -35,7 +35,7 @@ npm run dev     # rebuild into wwwroot/app on change
 
 **Stack:** ASP.NET Core 10 Razor Pages. The room (`/room/{id}`, `Pages/Room.cshtml`) is the Svelte 5 + Vite + TypeScript app in `2gether-watch/ClientApp`, built into `wwwroot/app/` (gitignored) by the `BuildClientApp` MSBuild target, or by the Dockerfile's Node stage with `-p:SkipClientAppBuild=true`. The old vanilla JS room was removed; `/classic/room/{id}` and `/next/room/{id}` redirect to `/room/{id}`. Blog/Privacy/Error still use `Pages/Shared/_Layout.cshtml` (Tailwind CDN).
 
-**WebSocket signaling (`/ws`)** — `RoomManager` (singleton) is the entire backend. It maintains a `ConcurrentDictionary<roomId, Dictionary<peerId, WebSocket>>` protected by a single `Lock`. The server is a pure signaling relay; it never touches media. The text protocol is documented in the `RoomManager` class summary.
+**WebSocket signaling (`/ws`)** — `RoomManager` (singleton) is the entire backend. It maintains a `ConcurrentDictionary<roomId, Dictionary<peerId, WebSocket>>` protected by a single `Lock`. The server is a pure signaling relay; it never touches media. The text protocol is documented in the `RoomManager` class summary. `RoomMemory` (singleton, in memory, 24 h TTL) watches relayed `sync`/`queue` messages and replays the room's last video (paused) and queue as `from:"server"` relays to the first peer into an empty room.
 
 **WebRTC topology** — full mesh; each peer opens an `RTCPeerConnection` to every other peer. Max 10 peers per room (`RoomManager.MaxRoomSize`).
 

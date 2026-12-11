@@ -109,6 +109,7 @@
     const a = sync.lastAction;
     if (!a || a.by === "self") return null;
     if (a.action === "pause" && !sync.playing) return { icon: "pause", text: `${a.name} paused at ${fmt(a.time)}` };
+    if (a.action === "load" && a.by === "server") return { icon: "refresh", text: `Back where you left off, at ${fmt(a.time)}` };
     if (a.action === "load") return { icon: "film", text: `${a.name} picked this video` };
     if (a.action === "seek") return { icon: "refresh", text: `${a.name} jumped to ${fmt(a.time)}` };
     if (a.action === "play") return { icon: "play", text: `${a.name} pressed play` };

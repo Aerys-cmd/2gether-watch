@@ -189,6 +189,25 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("coming back to an emptied room picks up the video where it was", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+    await a.page.evaluate(() => window.room2.engine.seek(3));
+    await a.page.waitForTimeout(300);
+    await a.context.close();
+
+    const b = await join(browser, url, "Deniz");
+    await b.page.waitForFunction(u => window.room2.sync.source?.url === u, CLIP_URL);
+    await b.page.waitForFunction(() => window.room2.sync.status === "ready");
+    expect(await b.page.evaluate(() => window.room2.sync.playing)).toBe(false);
+    await expect.poll(() => b.page.evaluate(() => window.room2.engine.player.currentTime())).toBeGreaterThan(2.5);
+    await expect(b.page.getByTestId("stage")).toContainText("Back where you left off");
+    await b.context.close();
+  });
+
   test("three people form a full mesh", async ({ browser }) => {
     const url = roomUrl();
     const people = [];

@@ -51,7 +51,8 @@ builder.Services.AddRateLimiter(o =>
 // Add services to the container.
 builder.Services.AddRazorPages();
 
-builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton(sp => new RoomMemory(sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<ILogger<RoomManager>>(), sp.GetRequiredService<RoomMemory>()));
 
 builder.Services.AddSingleton(_ =>
     new BlogService(Path.Combine(builder.Environment.ContentRootPath, "Content", "blog")));
