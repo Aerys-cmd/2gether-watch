@@ -12,9 +12,20 @@ export function clampSide(width: number, viewport: number): number {
   return Math.round(Math.min(max, Math.max(SIDE_MIN, width)));
 }
 
-/** People tiles per row for a side panel this wide. */
-export function peopleColumns(sideWidth: number): number {
-  return sideWidth >= 460 ? 3 : sideWidth >= 300 ? 2 : 1;
+/**
+ * People tiles per row for a side panel this wide. Given how many tiles there are and the
+ * height they may take, adds columns (smaller tiles) until every tile fits, up to 4, so a
+ * short window shows everyone instead of hiding some below a scrollbar.
+ */
+export function peopleColumns(sideWidth: number, tiles = 0, maxHeight = Infinity): number {
+  let cols = sideWidth >= 460 ? 3 : sideWidth >= 300 ? 2 : 1;
+  const inner = sideWidth - 32, gap = 8;
+  const height = (c: number) => {
+    const rows = Math.ceil(tiles / c);
+    return rows * ((inner - (c - 1) * gap) / c) * 0.75 + (rows - 1) * gap;
+  };
+  while (cols < 4 && tiles > cols && height(cols) > maxHeight) cols++;
+  return cols;
 }
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -35,6 +46,8 @@ export interface LayoutPrefs {
   peopleOpen: boolean;
   /** "Watched earlier" in the side panel; closed until opened. */
   historyOpen: boolean;
+  /** "Up next" in the side panel. */
+  queueOpen: boolean;
   chatHidden: boolean;
   /** Floating boxes in cinema mode, as fractions of the stage so they survive a resize. */
   camsBox: Box | null;
@@ -42,7 +55,7 @@ export interface LayoutPrefs {
 }
 
 const KEY = "2gw_layout";
-export const DEFAULT_PREFS: LayoutPrefs = { sideWidth: SIDE_DEFAULT, peopleOpen: true, historyOpen: false, chatHidden: false, camsBox: null, chatBox: null };
+export const DEFAULT_PREFS: LayoutPrefs = { sideWidth: SIDE_DEFAULT, peopleOpen: true, historyOpen: false, queueOpen: true, chatHidden: false, camsBox: null, chatBox: null };
 
 const isBox = (b: unknown): b is Box =>
   !!b && typeof b === "object" && ["x", "y", "w", "h"].every(k => Number.isFinite((b as Record<string, unknown>)[k]));
@@ -55,6 +68,7 @@ export function parsePrefs(raw: string | null): LayoutPrefs {
       sideWidth: Number.isFinite(p.sideWidth) ? Number(p.sideWidth) : SIDE_DEFAULT,
       peopleOpen: typeof p.peopleOpen === "boolean" ? p.peopleOpen : true,
       historyOpen: typeof p.historyOpen === "boolean" ? p.historyOpen : false,
+      queueOpen: typeof p.queueOpen === "boolean" ? p.queueOpen : true,
       chatHidden: typeof p.chatHidden === "boolean" ? p.chatHidden : false,
       camsBox: isBox(p.camsBox) ? p.camsBox : null,
       chatBox: isBox(p.chatBox) ? p.chatBox : null,

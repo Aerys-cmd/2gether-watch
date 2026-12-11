@@ -12,7 +12,12 @@ describe("side panel width", () => {
   });
 
   it("fits more people per row as it widens", () => {
-    expect([260, 320, 480].map(peopleColumns)).toEqual([1, 2, 3]);
+    expect([260, 320, 480].map(w => peopleColumns(w))).toEqual([1, 2, 3]);
+    // A short side panel: three people in a 320 px panel need 2 rows of big tiles (~280 px);
+    // with only 200 px to spare they go 3 across instead.
+    expect(peopleColumns(320, 3, 400)).toBe(2);
+    expect(peopleColumns(320, 3, 200)).toBe(3);
+    expect(peopleColumns(320, 10, 10)).toBe(4); // never smaller than 4 across: then it scrolls
   });
 });
 

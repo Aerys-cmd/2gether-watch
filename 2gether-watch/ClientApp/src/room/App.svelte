@@ -39,6 +39,7 @@
   const prefs = $state(loadPrefs());
   $effect(() => savePrefs($state.snapshot(prefs)));
   let viewportW = $state(window.innerWidth);
+  let sideHeight = $state(Infinity);
   const sideWidth = $derived(clampSide(prefs.sideWidth, viewportW));
   const chatHidden = $derived(prefs.chatHidden);
   // Cinema: the video takes the whole window; chat and cameras float over it.
@@ -371,37 +372,42 @@
 
   {#if !phone && !chatHidden && !cinema}
     <Splitter width={sideWidth} min={SIDE_MIN} max={Math.max(SIDE_MIN, Math.min(SIDE_MAX, viewportW - 420))} onChange={setSide} onReset={() => setSide(SIDE_DEFAULT)} />
-    <aside class="side">
-      <section class="people" class:collapsed={!prefs.peopleOpen}>
+    <aside class="side" bind:clientHeight={sideHeight}>
+      <section class="sect people" class:collapsed={!prefs.peopleOpen} data-testid="people">
         <h2>
           <button class="collapse" aria-expanded={prefs.peopleOpen} onclick={() => (prefs.peopleOpen = !prefs.peopleOpen)} data-testid="people-toggle">
             <span class="chev" class:shut={!prefs.peopleOpen}><Icon name="chevron" size={16} /></span>In the room · {room.present.length + 1}
           </button>
+          <button class="head-act" onclick={openInvite} data-testid="people-invite"><Icon name="plus" size={14} />Invite</button>
         </h2>
         {#if prefs.peopleOpen}
-        <div class="grid" style:--cols={peopleColumns(sideWidth)}>
+        <div class="grid sect-body" style:--cols={peopleColumns(sideWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
           <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} />
           {#each tiles as p (p.id)}
             <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
           {/each}
-          <button class="invite-tile" onclick={openInvite}><Icon name="plus" />Invite</button>
         </div>
         {/if}
       </section>
       {#if room.sync.source || room.queue.length}
-        <section class="upnext" data-testid="upnext">
-          <h2>Up next{room.queue.length ? ` · ${room.queue.length}` : ""}</h2>
-          <Queue {...queueProps} />
+        <section class="sect upnext" class:collapsed={!prefs.queueOpen} data-testid="upnext">
+          <h2>
+            <button class="collapse" aria-expanded={prefs.queueOpen} onclick={() => (prefs.queueOpen = !prefs.queueOpen)} data-testid="queue-toggle">
+              <span class="chev" class:shut={!prefs.queueOpen}><Icon name="chevron" size={16} /></span>Up next{room.queue.length ? ` · ${room.queue.length}` : ""}
+            </button>
+            {#if !prefs.queueOpen && room.queue[0]}<span class="peek" title={room.queue[0].title}>{room.queue[0].title}</span>{/if}
+          </h2>
+          {#if prefs.queueOpen}<div class="sect-body"><Queue {...queueProps} /></div>{/if}
         </section>
       {/if}
       {#if earlier.length}
-        <section class="earlier" class:collapsed={!prefs.historyOpen} data-testid="earlier">
+        <section class="sect earlier" class:collapsed={!prefs.historyOpen} data-testid="earlier">
           <h2>
             <button class="collapse" aria-expanded={prefs.historyOpen} onclick={() => (prefs.historyOpen = !prefs.historyOpen)} data-testid="history-toggle">
               <span class="chev" class:shut={!prefs.historyOpen}><Icon name="chevron" size={16} /></span>Watched earlier · {earlier.length}
             </button>
           </h2>
-          {#if prefs.historyOpen}<History {...historyProps} />{/if}
+          {#if prefs.historyOpen}<div class="sect-body"><History {...historyProps} /></div>{/if}
         </section>
       {/if}
       <section class="chatbox">
@@ -502,10 +508,19 @@
   .gone { display: none; }
   .controlbar { height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; }
   .pillbtn { height: 52px; border-radius: 999px; padding: 0 18px; }
-  .side { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  .people { padding: 16px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--line); max-height: 50%; overflow-y: auto; }
-  .people.collapsed { padding-bottom: 10px; }
-  .people h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  /* Side panel: people never get squeezed by the queue; queue and history shrink (and scroll) first; chat keeps room to type. */
+  .side { border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .sect { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); min-height: 44px; flex: 0 1 auto; }
+  .sect h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .sect-body { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+  .people { flex-shrink: 0; max-height: 46%; padding-top: 14px; }
+  .upnext { flex-shrink: 1; max-height: 32%; }
+  .earlier { flex-shrink: 2; max-height: 26%; }
+  .sect.collapsed { padding-bottom: 10px; }
+  .head-act { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--field); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .head-act:hover { color: var(--text); border-color: var(--text-2); }
+  .peek { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--text-2); }
+  .chatbox { flex: 1 1 0; min-height: 200px; padding: 16px 20px; }
   .collapse { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: inherit; font: inherit; padding: 4px 6px 4px 0; border-radius: 6px; cursor: pointer; }
   .collapse:hover { color: var(--text); }
   .chev { display: flex; transition: transform .15s; }
@@ -524,17 +539,7 @@
   .dock-btn:hover { border-color: var(--field); }
   .unread-pill { position: absolute; top: 14px; right: 14px; z-index: 6; background: var(--accent); color: var(--accent-ink); border: 0; font-weight: 600; }
   .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
-  .invite-tile {
-    aspect-ratio: 4 / 3; border-radius: 10px; border: 1px dashed var(--field); background: transparent; color: var(--text-2);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500;
-  }
-  .invite-tile:hover { color: var(--text); border-color: var(--text-2); }
-  .upnext { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; max-height: 34%; overflow-y: auto; flex-shrink: 0; }
-  .upnext h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .earlier { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; max-height: 30%; overflow-y: auto; flex-shrink: 0; }
-  .earlier h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
   .sheet-queue { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 40vh; overflow-y: auto; }
-  .chatbox { flex-grow: 1; min-height: 0; padding: 16px 20px; }
   .desk-empty { width: min(560px, 100%); display: flex; flex-direction: column; gap: 22px; }
   .nothing { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
   .nothing strong { font-size: 16px; }
