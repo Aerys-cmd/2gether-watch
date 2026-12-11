@@ -189,6 +189,45 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("reactions float over everyone's video, and video links in chat play with one click", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+
+    // A pastes a video link into the chat; B plays it from there.
+    await a.page.getByTestId("chat-input").fill(`bunu izleyelim: ${CLIP_URL}`);
+    await a.page.getByTestId("chat-input").press("Enter");
+    const link = b.page.getByTestId("chat-list").getByRole("link", { name: CLIP_URL });
+    await expect(link).toHaveAttribute("rel", /noopener/);
+    await b.page.getByTestId("chat-list").getByTestId("chat-play").click();
+    await a.page.waitForFunction(u => window.room2.sync.source?.url === u, CLIP_URL);
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    // A non-video link is just a link.
+    await a.page.getByTestId("chat-input").fill("https://example.com/about");
+    await a.page.getByTestId("chat-input").press("Enter");
+    await expect(b.page.getByTestId("chat-list").getByRole("link", { name: "https://example.com/about" })).toBeVisible();
+    await expect(b.page.getByTestId("chat-list").getByTestId("chat-play")).toHaveCount(1);
+
+    // B reacts; A sees it with B's name.
+    await b.page.getByTestId("react").click();
+    await b.page.getByTestId("react-🔥").click();
+    await a.page.waitForFunction(() => window.room2.reactions.some(r => r.emoji === "🔥" && r.name === "Ayşe"));
+    await expect(a.page.locator(".floater")).toContainText("Ayşe");
+
+    // A flood is capped, and a forged emoji is ignored.
+    await b.page.evaluate(() => { for (let i = 0; i < 20; i++) window.room2.react("😂"); });
+    await b.page.evaluate(() => window.room2.signaling.send({ type: "react", emoji: "<img src=x>" }));
+    await a.page.waitForTimeout(400);
+    const seen = await a.page.evaluate(() => window.room2.reactions.map(r => r.emoji));
+    expect(seen.filter(e => e === "😂").length).toBeLessThanOrEqual(5);
+    expect(seen).not.toContain("<img src=x>");
+
+    await a.context.close();
+    await b.context.close();
+  });
+
   test("three people form a full mesh", async ({ browser }) => {
     const url = roomUrl();
     const people = [];

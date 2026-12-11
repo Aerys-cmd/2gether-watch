@@ -200,7 +200,7 @@
         {#if alone}
           <InviteCard url={inviteUrl} variant="inline" />
         {:else}
-          <Chat items={room.chat} onSend={t => room.sendChat(t)} {colorOf} />
+          <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} {colorOf} />
         {/if}
       </div>
     {/if}
@@ -219,7 +219,7 @@
         </div>
       </section>
       <section class="chatbox">
-        <Chat items={room.chat} onSend={t => room.sendChat(t)} {alone} {colorOf} />
+        <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} {alone} {colorOf} />
       </section>
     </aside>
   {/if}

@@ -5,6 +5,7 @@ import { emptyLanes, type LaneTracks, type LinkState } from "../rtc/peer-link";
 import { fetchIceServers, hasTurn } from "../rtc/ice";
 import { LocalMedia, MediaError } from "../media/local";
 import { SyncEngine, isSyncMessage, type LastAction } from "../player/sync";
+import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
 import { clientId, loadName, sanitizeName, saveName } from "./identity";
@@ -86,6 +87,8 @@ export class Room {
   local = $state({ mic: false, camera: false, screen: false, tracks: emptyLanes() });
   mediaError = $state<string | null>(null);
   sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, lastAction: null });
+  /** Emoji floating over the video right now. */
+  reactions = $state<{ id: number; emoji: Reaction; name: string; x: number }[]>([]);
   usingTurn = $state(false);
   offlineAttempt = $state(0);
   private offlineSince = $state<number | null>(null);
@@ -99,6 +102,8 @@ export class Room {
   private ghostTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private clock: ReturnType<typeof setInterval> | null = null;
   private chatSeq = 0;
+  private reactionSeq = 0;
+  private readonly reactionLimit = new RateLimit(5, 2000);
   private everHadPeer = false;
   // Funnel bookkeeping for the end-of-visit summary.
   private readonly openedAt = Date.now();
@@ -189,6 +194,21 @@ export class Room {
     track("chat_sent");
   }
 
+  /** Send an emoji reaction that floats over everyone's video. */
+  react(emoji: Reaction): void {
+    if (!this.reactionLimit.allow("self")) return;
+    this.relay({ type: "react", emoji });
+    this.showReaction(emoji, "You");
+    track("reaction", { emoji });
+  }
+
+  private showReaction(emoji: Reaction, name: string): void {
+    const id = ++this.reactionSeq;
+    if (this.reactions.length >= 24) this.reactions.shift();
+    this.reactions.push({ id, emoji, name, x: 8 + Math.random() * 30 });
+    setTimeout(() => { this.reactions = this.reactions.filter(r => r.id !== id); }, 2600);
+  }
+
   rename(name: string): void {
     const clean = saveName(name);
     if (!clean) return;
@@ -277,6 +297,11 @@ export class Room {
     }
     if (payload.type === "hello") {
       this.onHello(from, payload as unknown as Hello);
+      return;
+    }
+    if (payload.type === "react") {
+      if (!isReaction(payload.emoji) || !this.reactionLimit.allow(from)) return;
+      this.showReaction(payload.emoji, this.peers.find(p => p.id === from)?.name ?? "Someone");
       return;
     }
     if (payload.type === "chat") {
