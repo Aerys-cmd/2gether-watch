@@ -25,7 +25,9 @@ RUN dotnet build "./2gether-watch.csproj" -c $BUILD_CONFIGURATION -o /app/build 
 
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./2gether-watch.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false -p:SkipClientAppBuild=true
+# Release version (from the git tag in CD); shows up as the "release" on GlitchTip errors.
+ARG APP_VERSION=0.0.0
+RUN dotnet publish "./2gether-watch.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false -p:SkipClientAppBuild=true -p:Version=$APP_VERSION
 
 FROM base AS final
 WORKDIR /app
