@@ -4,6 +4,7 @@
   import Banner from "./Banner.svelte";
   import TrackVideo from "./TrackVideo.svelte";
   import { hosts } from "../lib/player/hosts";
+  import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
 
   let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null }:
@@ -24,6 +25,7 @@
   let controlsVisible = $state(true);
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
   let isFullscreen = $state(false);
+  let reactOpen = $state(false);
 
   $effect(() => {
     hosts.yt = ytEl ?? null;
@@ -127,7 +129,9 @@
 </script>
 
 <svelte:document onfullscreenchange={() => (isFullscreen = !!document.fullscreenElement)} />
-<svelte:window onpointerdowncapture={onGesture} onkeydowncapture={onGesture} />
+<svelte:window onpointerdowncapture={onGesture} onkeydowncapture={onGesture}
+  onpointerdown={e => { if (reactOpen && !(e.target as HTMLElement).closest?.(".reactwrap")) reactOpen = false; }}
+  onkeydown={e => { if (reactOpen && e.key === "Escape") reactOpen = false; }} />
 
 <div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label="Video" data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
@@ -185,6 +189,16 @@
         {#if onNext}
           <button class="ctl" aria-label="Next in queue (N)" title="Next in queue (N)" onclick={() => { onNext?.(); poke(); }} data-testid="next"><Icon name="next" size={phone ? 18 : 20} /></button>
         {/if}
+        <div class="reactwrap">
+          <button class="ctl" aria-label="React" title="React" aria-expanded={reactOpen} onclick={() => { reactOpen = !reactOpen; poke(); }} data-testid="react"><Icon name="smile" size={phone ? 18 : 20} /></button>
+          {#if reactOpen}
+            <div class="palette" role="group" aria-label="Reactions">
+              {#each REACTIONS as emoji (emoji)}
+                <button aria-label="React {emoji}" onclick={() => { room.react(emoji); poke(); }} data-testid="react-{emoji}">{emoji}</button>
+              {/each}
+            </div>
+          {/if}
+        </div>
         {#if room.engine.player?.live}
           <span class="time live"><span class="dot"></span>LIVE</span>
         {:else}
@@ -220,6 +234,14 @@
       {/if}
     </div>
   {/if}
+
+  <div class="floats" aria-hidden="true">
+    {#each room.reactions as r (r.id)}
+      <div class="floater" style:left="{r.x}%"><span class="e">{r.emoji}</span><span class="n">{r.name}</span></div>
+    {/each}
+  </div>
+  <!-- Screen readers hear reactions without the animation noise. -->
+  <div class="sr-only" aria-live="polite">{room.reactions.at(-1) ? `${room.reactions.at(-1)!.name} reacted ${room.reactions.at(-1)!.emoji}` : ""}</div>
 
   {#if overlay}{@render overlay()}{/if}
 
@@ -288,6 +310,28 @@
   .seek::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }
   .seek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%; background: var(--text); border: 0; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.4); }
   .seek::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
+  .reactwrap { position: relative; }
+  .palette {
+    position: absolute; bottom: 52px; left: -8px; z-index: 6; display: flex; gap: 2px; padding: 6px; border-radius: 999px;
+    background: rgba(14, 13, 11, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+  .palette button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; transition: transform .1s; }
+  .palette button:hover { background: rgba(255, 255, 255, 0.08); transform: scale(1.15); }
+  .palette button:active { transform: scale(0.95); }
+  .phone .palette { bottom: 46px; }
+  .phone .palette button { width: 36px; height: 36px; font-size: 20px; }
+  .floats { position: absolute; inset: 0; z-index: 6; pointer-events: none; overflow: hidden; }
+  .floater { position: absolute; bottom: 70px; display: flex; flex-direction: column; align-items: center; gap: 2px; animation: rise 2.6s ease-out forwards; }
+  .floater .e { font-size: 40px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .5)); }
+  .floater .n { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: rgba(14, 13, 11, 0.75); }
+  .phone .floater .e { font-size: 30px; }
+  @keyframes rise {
+    0% { transform: translateY(20px) scale(.6); opacity: 0; }
+    12% { transform: translateY(0) scale(1.1); opacity: 1; }
+    80% { opacity: 1; }
+    100% { transform: translateY(-260px) scale(1); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .floater { animation: fade 2.6s forwards; } @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
   .screen { position: absolute; inset: 0; z-index: 4; background: #000; }
   .banners { position: absolute; top: 12px; left: 0; right: 0; z-index: 5; display: flex; justify-content: center; pointer-events: none; }
 </style>
