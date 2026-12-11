@@ -1,14 +1,16 @@
 <script lang="ts">
-  let { name, onSave }: { name: string; onSave: (n: string) => void } = $props();
+  let { name, onSave, label = "Your name", autofocus = false, placeholder = "", saveLabel = "Save" }:
+    { name: string; onSave: (n: string) => void; label?: string; autofocus?: boolean; placeholder?: string; saveLabel?: string } = $props();
   // svelte-ignore state_referenced_locally
   let value = $state(name);
 </script>
 
 <form class="name" onsubmit={e => { e.preventDefault(); onSave(value); }}>
-  <label for="name-input">Your name</label>
+  <label for="name-input">{label}</label>
   <div class="row">
-    <input id="name-input" class="field" bind:value maxlength="32" autocomplete="nickname" data-testid="name-input" />
-    <button class="btn raised" type="submit">Save</button>
+    <!-- svelte-ignore a11y_autofocus -->
+    <input id="name-input" class="field" bind:value maxlength="32" autocomplete="nickname" {placeholder} {autofocus} data-testid="name-input" />
+    <button class="btn raised" type="submit" data-testid="name-save">{saveLabel}</button>
   </div>
 </form>
 
