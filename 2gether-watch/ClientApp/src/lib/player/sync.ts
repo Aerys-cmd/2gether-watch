@@ -33,6 +33,8 @@ export interface SyncEngineOptions {
   send: (msg: SyncMessage, to?: string) => void;
   createAdapter: (source: VideoSource, events: AdapterEvents) => PlayerAdapter;
   onChange: () => void;
+  /** The video finished while the room was playing it (used to start the next one in the queue). */
+  onFinished?: () => void;
   /** Seconds of drift we tolerate before catching up. */
   tolerance?: number;
   tickMs?: number;
@@ -98,12 +100,14 @@ export class SyncEngine {
   get playing(): boolean { return this.wantPlaying; }
 
   // ── Local intent (our controls) ─────────────────────────────────────────────
-  load(source: VideoSource): void {
+  /** Load a video for everyone; `autoplay` starts it right away (next in the queue). */
+  load(source: VideoSource, autoplay = false): void {
     this.open(source);
     this.wantPlaying = false;
     this.lastAction = { by: "self", action: "load", time: 0 };
     this.bump();
-    this.opts.send(this.stamp({ type: "sync", action: "load", url: source.url, time: 0, playing: false }));
+    this.opts.send(this.stamp({ type: "sync", action: "load", url: source.url, time: 0, playing: autoplay }));
+    if (autoplay) this.startPlayback();
     this.changed();
   }
 
@@ -241,8 +245,10 @@ export class SyncEngine {
   }
 
   onEnded(): void {
+    const wasPlaying = this.wantPlaying;
     this.wantPlaying = false;
     this.changed();
+    if (wasPlaying) this.opts.onFinished?.();
   }
 
   destroy(): void {
