@@ -23,7 +23,7 @@
     <partial name="_Analytics" />
 </head>
 <body>
-    @* Svelte room app (ClientApp). The previous room stays at /classic/room/{id} as a fallback. *@
+    @* Svelte room app (ClientApp). *@
     @* Error reporting: only an on/off flag reaches the page; the DSN stays on the server (/api/errors tunnel). *@
     <div id="app" data-room-id="@Model.RoomId"
          data-errors="@(ErrorOptions.Value.Enabled ? "on" : "off")"

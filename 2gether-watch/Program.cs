@@ -172,7 +172,8 @@ app.MapGet("/llms.txt", (HttpContext context, BlogService blog) =>
     return Results.Text(text, "text/plain");
 });
 
-// Preview links from before the switch-over.
+// Links to the old room (/classic/room, removed) and the preview (/next/room) still land in the room.
+app.MapGet("/classic/room/{id}", (string id) => Results.Redirect($"/room/{Uri.EscapeDataString(id)}"));
 app.MapGet("/next/room/{id}", (string id) => Results.Redirect($"/room/{Uri.EscapeDataString(id)}"));
 
 app.MapGet("/api/ice-servers", async (HttpContext context, IceServerProvider ice, CancellationToken ct) =>
