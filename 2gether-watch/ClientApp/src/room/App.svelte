@@ -56,6 +56,8 @@
   let inviteOpen = $state(false);
   let videoOpen = $state(false);
   let moreOpen = $state(false);
+  let nameOpen = $state(false);
+  function openRename() { nameOpen = true; }
   let left = $state(false);
   let stage: Stage | undefined = $state();
 
@@ -280,7 +282,7 @@
                     aria-label={room.local.camera ? "Turn camera off" : "Turn camera on"}><Icon name={room.local.camera ? "cam" : "camoff"} size={15} /></button>
                 {/snippet}
                 <div class="float-grid" style:--cols={camsBox.w >= 420 ? 3 : camsBox.w >= 260 ? 2 : 1}>
-                  <Tile name={room.name} self {...selfRole} camera={room.local.tracks.camera} mic={room.local.mic} />
+                  <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} />
                   {#each tiles as p (p.id)}
                     <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
                   {/each}
@@ -349,7 +351,7 @@
       {/if}
     {:else if !phoneInviteMode}
       <div class="strip" aria-label="People in the room">
-        <Tile name={room.name} self {...selfRole} camera={room.local.tracks.camera} mic={room.local.mic} size="phone" />
+        <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} size="phone" />
         {#each tiles as p (p.id)}
           <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} size="phone" />
         {/each}
@@ -380,7 +382,7 @@
         </h2>
         {#if prefs.peopleOpen}
         <div class="grid sect-body" style:--cols={peopleColumns(sideWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
-          <Tile name={room.name} self {...selfRole} camera={room.local.tracks.camera} mic={room.local.mic} />
+          <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} />
           {#each tiles as p (p.id)}
             <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
           {/each}
@@ -431,6 +433,19 @@
 {/if}
 
 <RemoteAudio tracks={remoteAudio} />
+
+{#if room.askName && room.selfId && !left && !phoneInviteMode}
+  <div class="name-card" role="dialog" aria-label="Your name" data-testid="name-card">
+    <NameEditor name="" label="What should people call you?" placeholder={room.name} saveLabel="Join as this" autofocus={!phone}
+      onSave={n => { if (n.trim()) room.rename(n); else room.askName = false; }} />
+    <button class="later" onclick={() => (room.askName = false)} data-testid="name-later">Stay “{room.name}”</button>
+  </div>
+{/if}
+
+<Sheet bind:open={nameOpen} title="Your name">
+  <NameEditor name={room.name} autofocus={!phone} onSave={n => { room.rename(n); nameOpen = false; }} />
+  <p class="hint">Everyone in the room sees this. It's saved on this device for next time.</p>
+</Sheet>
 
 {#if room.mediaError}
   <div class="toast" role="alert">
@@ -557,6 +572,14 @@
   }
   .footer button.off { background: var(--off-bg); color: var(--off-fg); }
 
+  .name-card {
+    position: fixed; left: 24px; bottom: 24px; z-index: 40; width: min(380px, calc(100vw - 32px)); padding: 16px;
+    display: flex; flex-direction: column; gap: 8px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--raise); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  }
+  .later { align-self: flex-start; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .later:hover { color: var(--text); }
+  @media (max-width: 899px) { .name-card { left: 16px; right: 16px; width: auto; bottom: 88px; } }
   .toast {
     position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 20; width: min(480px, calc(100vw - 24px));
     display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px;
