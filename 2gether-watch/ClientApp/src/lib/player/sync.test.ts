@@ -248,3 +248,28 @@ describe("SyncEngine keeps everyone playing", () => {
     expect(adapters[0]!.playing).toBe(false);
   });
 });
+
+describe("SyncEngine and the queue", () => {
+  it("tells the room when a playing video finishes, not when a paused one is at its end", () => {
+    let finished = 0;
+    const engine = new SyncEngine({
+      tag: "me", send: () => {}, onChange: () => {}, onFinished: () => finished++,
+      createAdapter: (s, e) => new FakeAdapter(s, e),
+      setInterval: (() => 1) as unknown as typeof setInterval, clearInterval: (() => {}) as unknown as typeof clearInterval,
+    });
+    engine.load({ kind: "youtube", id: "dQw4w9WgXcQ", url: YT });
+    engine.onEnded();
+    expect(finished).toBe(0);
+    engine.play();
+    engine.onEnded();
+    expect(finished).toBe(1);
+  });
+
+  it("can load the next video already playing, for everyone", async () => {
+    const { engine, sent, adapters } = setup();
+    engine.load({ kind: "youtube", id: "dQw4w9WgXcQ", url: YT }, true);
+    await flush();
+    expect(adapters[0]!.playing).toBe(true);
+    expect(sent.at(-1)!.msg).toMatchObject({ action: "load", playing: true, time: 0 });
+  });
+});

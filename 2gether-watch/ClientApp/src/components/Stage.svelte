@@ -7,11 +7,11 @@
   import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
 
-  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null }:
+  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null }:
     { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
       /** Desktop "cinema" layout: the room owns fullscreen and floats chat and cameras over the video. */
       cinema?: boolean; onToggleCinema?: (() => void) | null; onToggleFullscreen?: (() => void) | null; fullscreen?: boolean;
-      overlay?: Snippet | null } = $props();
+      overlay?: Snippet | null; onNext?: (() => void) | null } = $props();
 
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
@@ -106,6 +106,7 @@
       case " ": case "k": togglePlay(); return true;
       case "m": muted = !muted; poke(); return true;
       case "f": void toggleFullscreen(); return true;
+      case "n": if (!onNext) return false; onNext(); poke(); return true;
       case "t": if (!onToggleCinema) return false; onToggleCinema(); poke(); return true;
       case "ArrowRight": room.engine.seek(Math.min(duration, time + 10)); poke(); return true;
       case "ArrowLeft": room.engine.seek(Math.max(0, time - 10)); poke(); return true;
@@ -181,6 +182,9 @@
           <button class="ctl" aria-label={muted ? "Unmute (M)" : "Mute (M)"} title={muted ? "Unmute (M)" : "Mute (M)"} onclick={() => (muted = !muted)}>
             <Icon name={muted ? "mute" : "vol"} />
           </button>
+        {/if}
+        {#if onNext}
+          <button class="ctl" aria-label="Next in queue (N)" title="Next in queue (N)" onclick={() => { onNext?.(); poke(); }} data-testid="next"><Icon name="next" size={phone ? 18 : 20} /></button>
         {/if}
         <div class="reactwrap">
           <button class="ctl" aria-label="React" title="React" aria-expanded={reactOpen} onclick={() => { reactOpen = !reactOpen; poke(); }} data-testid="react"><Icon name="smile" size={phone ? 18 : 20} /></button>

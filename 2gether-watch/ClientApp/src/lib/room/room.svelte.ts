@@ -5,6 +5,8 @@ import { emptyLanes, type LaneTracks, type LinkState } from "../rtc/peer-link";
 import { fetchIceServers, hasTurn } from "../rtc/ice";
 import { LocalMedia, MediaError } from "../media/local";
 import { SyncEngine, isSyncMessage, type LastAction } from "../player/sync";
+import { QueueEngine, fetchTitle, isQueueMessage, type QueueItem } from "../player/queue";
+import { sourceFromUrl } from "../player/source";
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
@@ -87,6 +89,8 @@ export class Room {
   local = $state({ mic: false, camera: false, screen: false, tracks: emptyLanes() });
   mediaError = $state<string | null>(null);
   sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, lastAction: null });
+  /** The shared "up next" list. */
+  queue = $state<QueueItem[]>([]);
   /** Emoji floating over the video right now. */
   reactions = $state<{ id: number; emoji: Reaction; name: string; x: number }[]>([]);
   usingTurn = $state(false);
@@ -99,6 +103,7 @@ export class Room {
   private iceServers: RTCIceServer[] = [];
   private readonly media: LocalMedia;
   readonly engine: SyncEngine;
+  readonly queueEngine: QueueEngine;
   private ghostTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private clock: ReturnType<typeof setInterval> | null = null;
   private chatSeq = 0;
@@ -123,6 +128,11 @@ export class Room {
       send: (msg, to) => this.relay(msg, to),
       createAdapter: deps.createAdapter,
       onChange: () => this.refreshSync(),
+      onFinished: () => this.playNext(),
+    });
+    this.queueEngine = new QueueEngine({
+      send: (msg, to) => this.relay(msg, to),
+      onChange: () => (this.queue = [...this.queueEngine.items]),
     });
   }
 
@@ -166,6 +176,7 @@ export class Room {
     this.mesh?.close();
     this.signaling?.close();
     this.engine.destroy();
+    this.queueEngine.destroy();
     this.media.stopAll();
   }
 
@@ -185,6 +196,25 @@ export class Room {
     this.engine.load(source);
     track("video_loaded", { kind: source.kind, peers: this.present.length });
   }
+
+  /** Add a video to the end of the shared queue (its YouTube title is looked up first). */
+  async addToQueue(source: VideoSource): Promise<void> {
+    const title = await fetchTitle(source);
+    if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length });
+    else this.mediaError = "The queue is full (100 videos).";
+  }
+
+  /** Play a queued video now (the next one when no id is given). */
+  playNext(id?: string): void {
+    const item = this.queueEngine.take(id);
+    const source = item ? sourceFromUrl(item.url) : null;
+    if (!source) return;
+    this.hadVideo = true;
+    this.engine.load(source, true);
+  }
+
+  removeFromQueue(id: string): void { this.queueEngine.remove(id); }
+  moveInQueue(id: string, to: number): void { this.queueEngine.move(id, to); }
 
   sendChat(text: string): void {
     const clean = text.trim().slice(0, 2000);
@@ -276,6 +306,7 @@ export class Room {
         this.upsertPeer(msg.peerId);
         this.sendHello(msg.peerId, false);
         this.engine.sendStateTo(msg.peerId);
+        this.queueEngine.sendStateTo(msg.peerId);
         break;
       case "peer-left":
         this.onPeerLeft(msg.peerId);
@@ -293,6 +324,10 @@ export class Room {
     }
     if (isSyncMessage(payload)) {
       this.engine.handleRemote(from, payload);
+      return;
+    }
+    if (isQueueMessage(payload)) {
+      this.queueEngine.handleRemote(payload);
       return;
     }
     if (payload.type === "hello") {
