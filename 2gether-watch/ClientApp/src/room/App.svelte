@@ -243,7 +243,7 @@
             {/if}
             {#if floatChatOpen}
               <FloatingPanel title="Chat" box={chatBox} {bounds} onChange={b => (prefs.chatBox = b)} onClose={() => (floatChatOpen = false)} testid="float-chat">
-                <Chat items={room.chat} onSend={t => room.sendChat(t)} {alone} {colorOf} heading={false} />
+                <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} onQueueLink={room.sync.source ? s => void room.addToQueue(s) : null} {alone} {colorOf} heading={false} />
               </FloatingPanel>
             {/if}
             <div class="float-dock">
@@ -316,7 +316,7 @@
         {#if alone}
           <InviteCard url={inviteUrl} variant="inline" />
         {:else}
-          <Chat items={room.chat} onSend={t => room.sendChat(t)} {colorOf} />
+          <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} onQueueLink={room.sync.source ? s => void room.addToQueue(s) : null} {colorOf} />
         {/if}
       </div>
     {/if}
@@ -348,7 +348,7 @@
         </section>
       {/if}
       <section class="chatbox">
-        <Chat items={room.chat} onSend={t => room.sendChat(t)} {alone} {colorOf} />
+        <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} onQueueLink={room.sync.source ? s => void room.addToQueue(s) : null} {alone} {colorOf} />
       </section>
     </aside>
   {/if}

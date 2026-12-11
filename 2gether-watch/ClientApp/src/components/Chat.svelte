@@ -1,9 +1,13 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
   import type { ChatItem } from "../lib/room/room.svelte";
+  import { isLikelyVideo, splitLinks } from "../lib/chat/links";
+  import type { VideoSource } from "../lib/player/source";
 
-  let { items, onSend, alone = false, colorOf, heading = true }:
-    { items: ChatItem[]; onSend: (text: string) => void; alone?: boolean; colorOf: (from: string) => string; heading?: boolean } = $props();
+  let { items, onSend, alone = false, colorOf, onPlayLink = null, onQueueLink = null, heading = true }:
+    { items: ChatItem[]; onSend: (text: string) => void; alone?: boolean; colorOf: (from: string) => string;
+      /** Offered next to video links in messages ("watch this" without copy-pasting). */
+      onPlayLink?: ((s: VideoSource) => void) | null; onQueueLink?: ((s: VideoSource) => void) | null; heading?: boolean } = $props();
 
   let text = $state("");
   let list: HTMLElement | undefined = $state();
@@ -40,7 +44,7 @@
       {:else}
         <div class="msg">
           <div class="meta"><span class="who" style:color={colorOf(item.from)}>{item.from === "self" ? "You" : item.name}</span><span class="time">{fmt.format(item.ts)}</span></div>
-          <div class="text">{item.text}</div>
+          <div class="text">{#each splitLinks(item.text) as part, k (k)}{#if part.kind === "text"}{part.text}{:else}<a href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc">{part.text}</a>{#if part.video && isLikelyVideo(part.video) && (onPlayLink || onQueueLink)}{@const v = part.video}<span class="linkacts">{#if onPlayLink}<button type="button" onclick={() => onPlayLink?.(v)} data-testid="chat-play"><Icon name="play" size={11} />Play</button>{/if}{#if onQueueLink}<button type="button" onclick={() => onQueueLink?.(v)} data-testid="chat-queue"><Icon name="plus" size={12} />Queue</button>{/if}</span>{/if}{/if}{/each}</div>
         </div>
       {/if}
     {/each}
@@ -63,6 +67,13 @@
   .who { font-size: 12px; font-weight: 600; }
   .time { font-size: 11px; color: var(--muted); }
   .text { font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .text a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .linkacts { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+  .linkacts button {
+    display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-2, var(--line));
+    background: var(--raise); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .linkacts button:hover { border-color: var(--accent); }
   .compose { display: flex; gap: 8px; flex-shrink: 0; }
   .compose .field { flex-grow: 1; }
   .send {
