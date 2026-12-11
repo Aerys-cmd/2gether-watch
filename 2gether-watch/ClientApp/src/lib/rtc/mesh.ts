@@ -1,5 +1,6 @@
 import { LANES, type Lane } from "./lanes";
 import { PeerLink, emptyLanes, type LaneTracks, type RtcSignal } from "./peer-link";
+import { reportError } from "../errors";
 
 export interface MeshOptions {
   selfId: string;
@@ -50,6 +51,7 @@ export class Mesh {
       await link.handleSignal(signal);
     } catch (err) {
       console.warn(`signal from ${from} failed`, err);
+      reportError(err, "mesh.handleSignal");
     }
   }
 

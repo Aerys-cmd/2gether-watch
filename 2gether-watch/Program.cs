@@ -1,4 +1,6 @@
+using System.Threading.RateLimiting;
 using _2gether_watch.Blog;
+using _2gether_watch.Errors;
 using _2gether_watch.Rooms;
 using _2gether_watch.Turn;
 using Microsoft.AspNetCore.Hosting.StaticWebAssets;
@@ -20,10 +22,37 @@ builder.Logging.AddSimpleConsole(o =>
     o.SingleLine = true;
 });
 
+// Errors go to GlitchTip (Sentry-compatible) when Sentry__Dsn is set; nothing is sent otherwise.
+var errorReporting = builder.Configuration.GetSection(ErrorReportingOptions.SectionName).Get<ErrorReportingOptions>() ?? new();
+if (errorReporting.Enabled)
+{
+    builder.WebHost.UseSentry(o =>
+    {
+        o.Dsn = errorReporting.Dsn;
+        o.SendDefaultPii = false;
+        o.AutoSessionTracking = false; // GlitchTip does not implement sessions
+        o.TracesSampleRate = 0;
+        o.Release = AppVersion.Value;
+        o.Environment = builder.Environment.EnvironmentName;
+    });
+}
+builder.Services.AddOptions<ErrorReportingOptions>()
+    .Bind(builder.Configuration.GetSection(ErrorReportingOptions.SectionName));
+builder.Services.AddHttpClient<ErrorTunnel>(c => c.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // A broken page can loop on errors; one browser gets a few reports a minute, not a flood.
+    o.AddPolicy("errors", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
+
 // Add services to the container.
 builder.Services.AddRazorPages();
 
-builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton(sp => new RoomMemory(sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<ILogger<RoomManager>>(), sp.GetRequiredService<RoomMemory>()));
 
 builder.Services.AddSingleton(_ =>
     new BlogService(Path.Combine(builder.Environment.ContentRootPath, "Content", "blog")));
@@ -95,6 +124,8 @@ app.UseWebSockets();
 
 app.UseRouting();
 
+app.UseRateLimiter();
+
 app.UseAuthorization();
 
 app.MapStaticAssets();
@@ -151,6 +182,19 @@ app.MapGet("/api/ice-servers", async (HttpContext context, IceServerProvider ice
     context.Response.Headers.CacheControl = "no-store";
     return Results.Json(new { iceServers = await ice.GetAsync(ct) });
 });
+
+// Browser error reports (Sentry envelopes) are relayed here so the DSN never reaches the page.
+app.MapPost("/api/errors", async (HttpContext context, ErrorTunnel tunnel, CancellationToken ct) =>
+{
+    if (context.Request.ContentLength > ErrorTunnel.MaxEnvelopeBytes) return Results.StatusCode(413);
+    return await tunnel.ForwardAsync(context.Request.Body, ct) switch
+    {
+        ErrorTunnel.Result.Forwarded => Results.Ok(),
+        ErrorTunnel.Result.Disabled => Results.NotFound(),
+        ErrorTunnel.Result.Rejected => Results.BadRequest(),
+        _ => Results.StatusCode(502),
+    };
+}).RequireRateLimiting("errors").DisableAntiforgery();
 
 app.Map("/ws", async context =>
 {

@@ -9,6 +9,8 @@ services:
       - GoogleAnalytics__MeasurementId=${GA_MEASUREMENT_ID:-}
       - CloudflareTurn__KeyId=${CLOUDFLARE_TURN_KEY_ID:-}
       - CloudflareTurn__ApiToken=${CLOUDFLARE_TURN_API_TOKEN:-}
+      # GlitchTip (Sentry-compatible) DSN. Secret: stays on the server, browsers report via /api/errors.
+      - Sentry__Dsn=${SENTRY_DSN:-}
     networks:
       - web
     labels:
