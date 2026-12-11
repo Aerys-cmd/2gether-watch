@@ -14,6 +14,7 @@
 
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
+  let embedEl: HTMLElement | undefined = $state();
   let hitEl: HTMLButtonElement | undefined = $state();
   let videoEl: HTMLVideoElement | undefined = $state();
   let time = $state(0);
@@ -27,7 +28,8 @@
   $effect(() => {
     hosts.yt = ytEl ?? null;
     hosts.video = videoEl ?? null;
-    return () => { hosts.yt = null; hosts.video = null; };
+    hosts.embed = embedEl ?? null;
+    return () => { hosts.yt = null; hosts.video = null; hosts.embed = null; };
   });
 
   $effect(() => {
@@ -129,6 +131,7 @@
 <div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label="Video" data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
   <div class="surface" class:hidden={!sync.source || sync.source.kind !== "youtube"}><div class="yt" bind:this={ytEl}></div></div>
+  <div class="surface" class:hidden={!sync.source || sync.source.kind === "youtube" || sync.source.kind === "html5"}><div class="embed" bind:this={embedEl}></div></div>
   <video class="surface" class:hidden={!sync.source || sync.source.kind !== "html5"} bind:this={videoEl} playsinline preload="metadata"></video>
 
   {#if !sync.source}
@@ -178,7 +181,11 @@
             <Icon name={muted ? "mute" : "vol"} />
           </button>
         {/if}
-        <span class="time">{fmt(shown)} <span class="dim">/ {fmt(duration)}</span></span>
+        {#if room.engine.player?.live}
+          <span class="time live"><span class="dot"></span>LIVE</span>
+        {:else}
+          <span class="time">{fmt(shown)} <span class="dim">/ {fmt(duration)}</span></span>
+        {/if}
         <span class="grow"></span>
         {#if phone}
           <button class="ctl" aria-label={muted ? "Unmute" : "Mute"} onclick={() => (muted = !muted)}><Icon name={muted ? "mute" : "vol"} size={18} /></button>
@@ -221,6 +228,7 @@
   .stage:fullscreen { border-radius: 0; }
   .stage.cinema { border-radius: 0; }
   .ctl.on { color: var(--accent); }
+  .embed, .embed :global(.embed-mount), .embed :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   .surface, .yt, .yt :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
   video.surface { object-fit: contain; background: #000; }
   .hidden { display: none; }
@@ -269,6 +277,8 @@
   .time { font-size: 13px; font-variant-numeric: tabular-nums; padding: 0 4px; }
   .phone .time { font-size: 12px; }
   .dim { color: var(--text-2); }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; letter-spacing: .04em; }
+  .live .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a5a; }
   .seek { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; margin: 0; cursor: pointer; }
   .seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }
   .seek::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }

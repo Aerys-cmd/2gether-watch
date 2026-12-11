@@ -26,4 +26,30 @@ describe("parseVideoInput", () => {
     expect(parseVideoInput("javascript:alert(1)").ok).toBe(false);
     expect(parseVideoInput("  ").ok).toBe(false);
   });
+
+  it.each([
+    ["https://vimeo.com/76979871", { kind: "vimeo", id: "76979871", hash: null, url: "https://vimeo.com/76979871" }],
+    ["vimeo.com/channels/staffpicks/76979871", { kind: "vimeo", id: "76979871", hash: null, url: "https://vimeo.com/76979871" }],
+    ["https://vimeo.com/76979871/abc123def0", { kind: "vimeo", id: "76979871", hash: "abc123def0", url: "https://vimeo.com/76979871/abc123def0" }],
+    ["https://player.vimeo.com/video/76979871?h=ABC123DEF0&autoplay=1", { kind: "vimeo", id: "76979871", hash: "abc123def0", url: "https://vimeo.com/76979871/abc123def0" }],
+    ["https://www.twitch.tv/videos/2345678901", { kind: "twitch", video: "2345678901", channel: null, url: "https://www.twitch.tv/videos/2345678901" }],
+    ["twitch.tv/SomeStreamer", { kind: "twitch", video: null, channel: "somestreamer", url: "https://www.twitch.tv/somestreamer" }],
+    ["https://soundcloud.com/Artist-Name/a-track?si=x", { kind: "soundcloud", url: "https://soundcloud.com/artist-name/a-track" }],
+  ])("understands %s", (input, source) => {
+    const r = parseVideoInput(input);
+    expect(r.ok && r.source).toEqual(source);
+  });
+
+  it.each([
+    ["https://vimeo.com/channels/staffpicks", "Vimeo"],
+    ["https://clips.twitch.tv/FunnyClipSlug", "clips"],
+    ["https://www.twitch.tv/directory", "Twitch"],
+    ["https://soundcloud.com/artist/sets/an-album", "Playlists"],
+    ["https://soundcloud.com/artist", "SoundCloud"],
+    ["https://www.dailymotion.com/video/x8abc", "Dailymotion"],
+  ])("explains what it can't play: %s", (input, word) => {
+    const r = parseVideoInput(input);
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toContain(word);
+  });
 });

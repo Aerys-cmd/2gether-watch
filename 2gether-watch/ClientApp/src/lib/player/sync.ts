@@ -178,7 +178,7 @@ export class SyncEngine {
       }
       if (rev && newer(this.rev, rev)) return; // they are the ones behind; our own tick will fix them
       const a = this.adapter;
-      if (a && time !== null && this.wantPlaying && msg.playing !== false && time - a.currentTime() > this.tolerance
+      if (a && !a.live && time !== null && this.wantPlaying && msg.playing !== false && time - a.currentTime() > this.tolerance
         && (msg.url === undefined || msg.url === this.source?.url)) {
         a.seek(time);
         this.caughtUpAt = Date.now();
