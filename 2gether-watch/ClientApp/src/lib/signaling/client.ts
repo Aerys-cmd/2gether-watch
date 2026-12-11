@@ -6,6 +6,8 @@ export type ConnectionState = "connecting" | "open" | "reconnecting" | "closed";
 export interface SignalingClientOptions {
   url: string;
   roomId: string;
+  /** Secret per-browser key for the join handshake (see browserKey). */
+  key?: string;
   onMessage: (msg: ServerMessage) => void;
   onStateChange?: (state: ConnectionState) => void;
   backoff?: BackoffOptions;
@@ -60,14 +62,14 @@ export class SignalingClient {
 
     socket.onopen = () => {
       this.attempt = 0;
-      socket.send(joinMessage(this.opts.roomId));
+      socket.send(joinMessage(this.opts.roomId, this.opts.key));
       this.setState("open");
     };
     socket.onmessage = (event: MessageEvent) => {
       if (typeof event.data !== "string") return;
       const msg = parseServerMessage(event.data);
       if (!msg) return;
-      if (msg.kind === "room-full") this.stopped = true; // retrying would just bounce again
+      if (msg.kind === "room-full" || msg.kind === "kicked") this.stopped = true; // retrying would just bounce again
       this.opts.onMessage(msg);
     };
     socket.onclose = () => {
