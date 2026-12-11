@@ -5,8 +5,9 @@ import { emptyLanes, type LaneTracks, type LinkState } from "../rtc/peer-link";
 import { fetchIceServers, hasTurn } from "../rtc/ice";
 import { LocalMedia, MediaError } from "../media/local";
 import { SyncEngine, isSyncMessage, type LastAction } from "../player/sync";
-import { QueueEngine, fetchTitle, isQueueMessage, type QueueItem } from "../player/queue";
+import { QueueEngine, fallbackTitle, fetchTitle, isQueueMessage, type QueueItem } from "../player/queue";
 import { sourceFromUrl } from "../player/source";
+import { parseHistory, recordWatched, type HistoryItem } from "../player/history";
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
@@ -94,6 +95,8 @@ export class Room {
   sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, lastAction: null });
   /** The shared "up next" list. */
   queue = $state<QueueItem[]>([]);
+  /** What this room watched in the last day, most recent first (kept by the server, topped up live). */
+  history = $state<HistoryItem[]>([]);
   /** Emoji floating over the video right now. */
   reactions = $state<{ id: number; emoji: Reaction; name: string; x: number }[]>([]);
   usingTurn = $state(false);
@@ -110,6 +113,8 @@ export class Room {
   private ghostTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private clock: ReturnType<typeof setInterval> | null = null;
   private chatSeq = 0;
+  private lastSourceUrl: string | null = null;
+  private titles = new Map<string, string>();
   private reactionSeq = 0;
   private readonly reactionLimit = new RateLimit(5, 2000);
   private everHadPeer = false;
@@ -380,6 +385,17 @@ export class Room {
       this.engine.handleRemote(from, payload);
       return;
     }
+    if (payload.type === "history" && from === "server") {
+      const items = parseHistory(payload.items);
+      if (items) {
+        // Anything we saw start while the list was on its way stays on top.
+        let merged = items;
+        for (const h of [...this.history].reverse()) merged = recordWatched(merged, h.url, h.title, h.at);
+        this.history = merged;
+        for (const h of this.history) void this.resolveTitle(h.url);
+      }
+      return;
+    }
     if (isQueueMessage(payload)) {
       this.queueEngine.handleRemote(payload);
       return;
@@ -546,6 +562,12 @@ export class Room {
   private refreshSync(): void {
     const e = this.engine;
     if (e.source) this.hadVideo = true;
+    if (e.source && e.source.url !== this.lastSourceUrl) {
+      const url = e.source.url;
+      this.history = recordWatched(this.history, url, this.titles.get(url) ?? fallbackTitle(e.source), Date.now());
+      void this.resolveTitle(url);
+    }
+    this.lastSourceUrl = e.source?.url ?? null;
     const la = e.lastAction;
     this.sync = {
       source: e.source,
@@ -556,6 +578,22 @@ export class Room {
       playing: e.playing,
       lastAction: la ? { ...la, name: la.by === "self" ? "You" : this.peers.find(p => p.id === la.by)?.name ?? "Someone" } : null,
     };
+  }
+
+  /** Looks up a history entry's real title once (YouTube/Vimeo/SoundCloud oEmbed). */
+  private async resolveTitle(url: string): Promise<void> {
+    if (this.titles.has(url)) return this.applyTitle(url);
+    const source = sourceFromUrl(url);
+    if (!source) return;
+    this.titles.set(url, fallbackTitle(source));
+    this.titles.set(url, await fetchTitle(source));
+    this.applyTitle(url);
+  }
+
+  private applyTitle(url: string): void {
+    const title = this.titles.get(url);
+    const h = this.history.find(i => i.url === url);
+    if (title && h && h.title !== title) h.title = title;
   }
 
   private system(text: string): void {

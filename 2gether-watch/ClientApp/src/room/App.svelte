@@ -18,6 +18,8 @@
   import Sheet from "../components/Sheet.svelte";
   import NameEditor from "../components/NameEditor.svelte";
   import Queue from "../components/Queue.svelte";
+  import History from "../components/History.svelte";
+  import { sourceFromUrl } from "../lib/player/source";
   import type { VideoSource } from "../lib/player/source";
   import type { Peer } from "../lib/room/room.svelte";
   import Splitter from "../components/Splitter.svelte";
@@ -169,6 +171,15 @@
     onPlay: (id: string) => room.playNext(id),
     onRemove: (id: string) => room.removeFromQueue(id),
     onMove: (id: string, to: number) => room.moveInQueue(id, to),
+    readonly: !room.canControl,
+  });
+
+  const earlier = $derived(room.history.filter(h => h.url !== room.sync.source?.url));
+  const historyProps = $derived({
+    items: room.history,
+    current: room.sync.source?.url ?? null,
+    onPlay: (url: string) => { const s = sourceFromUrl(url); if (s) { room.loadVideo(s); videoOpen = false; } },
+    onQueue: room.sync.source ? (url: string) => { const s = sourceFromUrl(url); if (s) void room.addToQueue(s); } : null,
     readonly: !room.canControl,
   });
 
@@ -381,6 +392,16 @@
           <Queue {...queueProps} />
         </section>
       {/if}
+      {#if earlier.length}
+        <section class="earlier" class:collapsed={!prefs.historyOpen} data-testid="earlier">
+          <h2>
+            <button class="collapse" aria-expanded={prefs.historyOpen} onclick={() => (prefs.historyOpen = !prefs.historyOpen)} data-testid="history-toggle">
+              <span class="chev" class:shut={!prefs.historyOpen}><Icon name="chevron" size={16} /></span>Watched earlier · {earlier.length}
+            </button>
+          </h2>
+          {#if prefs.historyOpen}<History {...historyProps} />{/if}
+        </section>
+      {/if}
       <section class="chatbox">
         <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} onQueueLink={room.sync.source ? s => void room.addToQueue(s) : null} {alone} {colorOf} />
       </section>
@@ -427,6 +448,9 @@
   {/if}
   {#if room.sync.source && (phone || room.queue.length)}
     <div class="sheet-queue"><div class="what-label">Up next</div><Queue {...queueProps} /></div>
+  {/if}
+  {#if earlier.length}
+    <div class="sheet-queue" data-testid="sheet-history"><div class="what-label">Watched earlier</div><History {...historyProps} /></div>
   {/if}
 </Sheet>
 
@@ -492,6 +516,8 @@
   .invite-tile:hover { color: var(--text); border-color: var(--text-2); }
   .upnext { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; max-height: 34%; overflow-y: auto; flex-shrink: 0; }
   .upnext h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .earlier { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; max-height: 30%; overflow-y: auto; flex-shrink: 0; }
+  .earlier h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
   .sheet-queue { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 40vh; overflow-y: auto; }
   .chatbox { flex-grow: 1; min-height: 0; padding: 16px 20px; }
   .desk-empty { width: min(560px, 100%); display: flex; flex-direction: column; gap: 22px; }
