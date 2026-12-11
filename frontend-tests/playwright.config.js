@@ -10,6 +10,8 @@ module.exports = defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
   retries: 1,
+  // A test that only passes on its retry still fails the run (it used to show green in CI).
+  failOnFlakyTests: true,
   reporter: "list",
   use: {
     baseURL: "http://127.0.0.1:5188",

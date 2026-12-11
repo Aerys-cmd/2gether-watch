@@ -24,11 +24,18 @@ export interface PeerLinkOptions {
   onChange: () => void;
   /** How long "disconnected" may last before we force an ICE restart. */
   disconnectGraceMs?: number;
+  /**
+   * How long a new link may take to connect before the initiator restarts ICE. A pair can get
+   * stuck before it ever connects (no candidates gathered, a lost candidate), and nothing else
+   * would ever retry it: "disconnected"/"failed" only fire after a first connection.
+   */
+  connectTimeoutMs?: number;
   restartBackoff?: BackoffOptions;
   createPeerConnection?: (config: RTCConfiguration) => RTCPeerConnection;
 }
 
 const RESTART_BACKOFF: BackoffOptions = { baseMs: 1000, maxMs: 10_000, jitter: 0.2 };
+const CONNECT_TIMEOUT_MS = 8000;
 
 /**
  * One RTCPeerConnection to one remote peer, using the perfect negotiation pattern
@@ -49,6 +56,7 @@ export class PeerLink {
   private ignoreOffer = false;
   private prepared = false;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly opts: PeerLinkOptions) {
     this.peerId = opts.peerId;
@@ -76,7 +84,22 @@ export class PeerLink {
         if (lane === "screen") void capScreenBitrate(t.sender);
       }
       this.prepared = true;
+      this.armConnectTimeout();
     }
+  }
+
+  /** Initiator only, so the two sides don't both restart at once: retry ICE until the first connection. */
+  private armConnectTimeout(): void {
+    this.connectTimer = setTimeout(() => {
+      this.connectTimer = null;
+      const s = this.pc.connectionState;
+      if (this.state === "closed" || s === "connected" || s === "closed") return;
+      this.restarts++;
+      reportError(new Error(`peer link stuck before connecting (connection ${s}, ice ${this.pc.iceConnectionState}, gathering ${this.pc.iceGatheringState})`), "peer-link.connectTimeout");
+      this.pc.restartIce(); // new offer with fresh ICE credentials: both sides gather again
+      this.opts.onChange();
+      this.armConnectTimeout();
+    }, this.connectTimeout());
   }
 
   async handleSignal(signal: RtcSignal): Promise<void> {
@@ -130,6 +153,7 @@ export class PeerLink {
 
   close(): void {
     this.clearRestartTimer();
+    this.clearConnectTimer();
     const pc = this.pc;
     pc.onnegotiationneeded = pc.onicecandidate = pc.ontrack = pc.onconnectionstatechange = null;
     pc.close();
@@ -172,6 +196,7 @@ export class PeerLink {
       case "connected":
         this.restarts = 0;
         this.clearRestartTimer();
+        this.clearConnectTimer();
         this.setState("connected");
         break;
       case "disconnected":
@@ -201,6 +226,17 @@ export class PeerLink {
       // If the restart itself goes nowhere, try again.
       this.scheduleRestart(backoffDelay(this.restarts, this.opts.restartBackoff ?? RESTART_BACKOFF) + 5000);
     }, delayMs);
+  }
+
+  /** The first wait, then a growing one after each restart that didn't help. */
+  private connectTimeout(): number {
+    const base = this.opts.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
+    return this.restarts === 0 ? base : base + backoffDelay(this.restarts, this.opts.restartBackoff ?? RESTART_BACKOFF);
+  }
+
+  private clearConnectTimer(): void {
+    if (this.connectTimer) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
   }
 
   private clearRestartTimer(): void {

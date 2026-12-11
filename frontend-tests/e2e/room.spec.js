@@ -30,18 +30,64 @@ const roomUrl = () => `/room/e2e-room-${Date.now()}-${Math.random().toString(36)
 async function join(browser, url, name, contextOptions = {}) {
   const context = await browser.newContext({ permissions: ["camera", "microphone"], ...contextOptions });
   const page = await context.newPage();
+  openPages.add(page);
+  page.on("close", () => openPages.delete(page));
+  await page.addInitScript(() => {
+    // Count what each RTCPeerConnection sees, for the diagnostics in allConnected.
+    window.__pcs = [];
+    const Orig = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends Orig {
+      constructor(...a) {
+        super(...a);
+        const st = { t0: Date.now(), localCands: 0, addCands: 0, addFail: 0, srd: [], sld: [], events: [] };
+        this.__st = st;
+        window.__pcs.push(st);
+        this.addEventListener("icecandidate", e => { if (e.candidate) st.localCands++; else st.events.push(`gather-done@${Date.now() - st.t0}`); });
+        this.addEventListener("iceconnectionstatechange", () => st.events.push(`ice:${this.iceConnectionState}@${Date.now() - st.t0}`));
+        this.addEventListener("signalingstatechange", () => st.events.push(`sig:${this.signalingState}@${Date.now() - st.t0}`));
+      }
+      async addIceCandidate(c) { this.__st.addCands++; try { return await super.addIceCandidate(c); } catch (e) { this.__st.addFail++; throw e; } }
+      async setRemoteDescription(d) { this.__st.srd.push(`${d?.type}@${Date.now() - this.__st.t0}`); return super.setRemoteDescription(d); }
+      async setLocalDescription(d) { const r = await super.setLocalDescription(d); this.__st.sld.push(`${this.localDescription?.type}@${Date.now() - this.__st.t0}`); return r; }
+    };
+  });
+  await page.addInitScript(() => {
+    window.__rtcLog = [];
+    for (const level of ["warn", "error"]) {
+      const orig = console[level];
+      console[level] = (...args) => { window.__rtcLog.push(`${level}: ${args.map(String).join(" ")}`.slice(0, 300)); orig.apply(console, args); };
+    }
+  });
   await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
   await page.route(CLIP_URL, serveClip);
   await page.goto(url);
   return { context, page };
 }
 
+const openPages = new Set();
 const status = page => page.getByTestId("status");
-const allConnected = (page, n) =>
-  page.waitForFunction(count => {
-    const peers = window.room2.peers;
-    return peers.length === count && peers.every(p => p.link === "connected");
-  }, n, { timeout: 20_000 });
+// On a timeout, say which link got stuck and where (signaling, ICE, or never created),
+// so a CI failure can be diagnosed from the log alone.
+const allConnected = async (page, n) => {
+  try {
+    await page.waitForFunction(count => {
+      const peers = window.room2.peers;
+      return peers.length === count && peers.every(p => p.link === "connected");
+    }, n, { timeout: 20_000 });
+  } catch (err) {
+    const dump = pg => pg.evaluate(() => {
+      const r = window.room2;
+      const links = [...(r.mesh?.links ?? new Map()).values()].map(l => ({
+        peer: l.peerId, state: l.state, restarts: l.restarts, conn: l.pc.connectionState, ice: l.pc.iceConnectionState,
+        gathering: l.pc.iceGatheringState, signaling: l.pc.signalingState,
+        local: l.pc.localDescription?.type ?? null, remote: l.pc.remoteDescription?.type ?? null,
+      }));
+      return { self: r.selfId, name: r.name, connection: r.connection, peers: r.peers.map(p => ({ id: p.id, link: p.link, ghost: p.ghost })), links, pcs: window.__pcs, log: window.__rtcLog ?? [] };
+    }).catch(e => ({ unavailable: String(e) }));
+    const states = await Promise.all([...openPages].map(dump));
+    throw new Error(`${err.message}\nroom state of every open page: ${JSON.stringify(states)}`);
+  }
+};
 
 test.describe("room (/room)", () => {
   test("a lone visitor gets the invite, and a friend joining is announced", async ({ browser }) => {
