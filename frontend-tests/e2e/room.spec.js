@@ -110,6 +110,86 @@ test.describe("room (/room)", () => {
     for (const p of [a, b, c]) await p.context.close();
   });
 
+  // Playwright starts Chromium with autoplay allowed, which hid this bug. This init script
+  // brings back the real rule: no sound before the person has clicked or pressed a key.
+  // (navigator.userActivation can't be trusted here: automation marks pages active.)
+  const realAutoplayPolicy = () => {
+    let active = false;
+    for (const type of ["pointerdown", "keydown"]) {
+      window.addEventListener(type, e => { if (e.isTrusted) active = true; }, { capture: true });
+    }
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.muted && !active) {
+        return Promise.reject(new DOMException("play() needs a user gesture", "NotAllowedError"));
+      }
+      return play.call(this);
+    };
+  };
+
+  test("someone who hasn't clicked yet still starts with the room, muted, and one click brings sound", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const bContext = await browser.newContext();
+    const bPage = await bContext.newPage();
+    await bPage.addInitScript(realAutoplayPolicy);
+    await bPage.addInitScript(() => localStorage.setItem("2gw_username", "Ayşe"));
+    await bPage.route(CLIP_URL, serveClip);
+    await bPage.goto(url);
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+    await bPage.waitForFunction(() => window.room2.sync.status === "ready");
+    await a.page.getByTestId("play-toggle").click();
+
+    // B never touched the page: the old code stopped here with "tap to play".
+    await bPage.waitForFunction(() => window.room2.engine.player.isPlaying());
+    expect(await bPage.evaluate(() => window.room2.sync.blocked)).toBe(false);
+    expect(await bPage.evaluate(() => document.querySelector("video").muted)).toBe(true);
+    await expect(bPage.getByTestId("unmute")).toBeVisible();
+
+    // B's first click lands on the video itself: sound comes on, nobody gets paused.
+    await bPage.getByTestId("stage").click({ position: { x: 40, y: 200 } });
+    await expect(bPage.getByTestId("unmute")).toBeHidden();
+    await bPage.waitForFunction(() => !document.querySelector("video").muted && window.room2.engine.player.isPlaying());
+    await a.page.waitForTimeout(500);
+    expect(await a.page.evaluate(() => window.room2.sync.playing && window.room2.engine.player.isPlaying())).toBe(true);
+
+    await a.context.close();
+    await bContext.close();
+  });
+
+  test("a play sent while someone's connection was down reaches them anyway", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await b.page.waitForFunction(() => window.room2.sync.status === "ready");
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    // B's outgoing and incoming sync both vanish for a moment (a lossy socket), then come back.
+    await b.page.evaluate(() => {
+      const engine = window.room2.engine;
+      const real = engine.handleRemote.bind(engine);
+      engine.handleRemote = () => {};
+      window.__restoreSync = () => { engine.handleRemote = real; };
+    });
+    await a.page.getByTestId("play-toggle").click();
+    await b.page.waitForTimeout(500);
+    expect(await b.page.evaluate(() => window.room2.sync.playing)).toBe(false);
+    await b.page.evaluate(() => window.__restoreSync());
+
+    // The next heartbeat carries the play.
+    await b.page.waitForFunction(() => window.room2.sync.playing && window.room2.engine.player.isPlaying(), null, { timeout: 10_000 });
+
+    await a.context.close();
+    await b.context.close();
+  });
+
   test("three people form a full mesh", async ({ browser }) => {
     const url = roomUrl();
     const people = [];

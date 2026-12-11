@@ -34,6 +34,8 @@ export interface SyncView {
   status: PlayerStatus | "idle";
   error: string | null;
   blocked: boolean;
+  /** Playing without sound until the first tap (browser autoplay policy). */
+  autoMuted: boolean;
   playing: boolean;
   lastAction: (LastAction & { name: string }) | null;
 }
@@ -83,7 +85,7 @@ export class Room {
   chat = $state<ChatItem[]>([]);
   local = $state({ mic: false, camera: false, screen: false, tracks: emptyLanes() });
   mediaError = $state<string | null>(null);
-  sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, playing: false, lastAction: null });
+  sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, lastAction: null });
   usingTurn = $state(false);
   offlineAttempt = $state(0);
   private offlineSince = $state<number | null>(null);
@@ -424,6 +426,7 @@ export class Room {
       status: e.status,
       error: e.error,
       blocked: e.blocked,
+      autoMuted: e.autoMuted,
       playing: e.playing,
       lastAction: la ? { ...la, name: la.by === "self" ? "You" : this.peers.find(p => p.id === la.by)?.name ?? "Someone" } : null,
     };
