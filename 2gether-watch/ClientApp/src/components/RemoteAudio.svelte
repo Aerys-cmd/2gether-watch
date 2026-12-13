@@ -1,17 +1,15 @@
-<script lang="ts">
-  // One hidden <audio> per remote audio track. Kept outside the tiles so audio keeps
-  // playing when tiles re-render or scroll away.
-  let { tracks, muted = false }: { tracks: MediaStreamTrack[]; muted?: boolean } = $props();
+<script lang="ts" module>
+  export interface AudioItem { track: MediaStreamTrack; volume: number; muted: boolean }
 </script>
 
-{#each tracks as track (track.id)}
-  <audio
-    autoplay
-    {muted}
-    {@attach (el: HTMLAudioElement) => {
-      el.srcObject = new MediaStream([track]);
-      void el.play().catch(() => {});
-      return () => { el.srcObject = null; };
-    }}
-  ></audio>
+<script lang="ts">
+  import AudioOut from "./AudioOut.svelte";
+
+  // One hidden <audio> per remote audio track. Kept outside the tiles so audio keeps
+  // playing when tiles re-render or scroll away. Each gets this listener's own level from the mixer.
+  let { items }: { items: AudioItem[] } = $props();
+</script>
+
+{#each items as item (item.track.id)}
+  <AudioOut track={item.track} volume={item.volume} muted={item.muted} />
 {/each}

@@ -2,8 +2,31 @@
   import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import { track } from "../lib/room/analytics";
+  import { qrPath, telegramUrl, whatsappUrl } from "../lib/room/invite";
 
-  let { url, variant = "full", waiting = true }: { url: string; variant?: "full" | "inline"; waiting?: boolean } = $props();
+  let { url, title = null, variant = "full", waiting = true }:
+    { url: string; title?: string | null; variant?: "full" | "inline"; waiting?: boolean } = $props();
+
+  // The message that goes with the link: names the video when there is one.
+  const text = $derived(title ? t("invite.shareTextVideo", { title }) : t("invite.shareText"));
+  let qrOpen = $state(false);
+  let qr = $state<{ d: string; size: number } | null>(null);
+  $effect(() => {
+    if (!qrOpen) return;
+    let live = true;
+    void qrPath(url).then(q => { if (live) qr = q; });
+    return () => { live = false; };
+  });
+
+  function sent(via: "whatsapp" | "telegram") {
+    sharedAt = Date.now();
+    track("invite_shared", { via });
+  }
+
+  function toggleQr() {
+    qrOpen = !qrOpen;
+    if (qrOpen) track("invite_qr_shown");
+  }
 
   let copied = $state(false);
   let sharedAt = $state<number | null>(null);
@@ -37,9 +60,9 @@
   async function share() {
     if (!canShare) return copy();
     try {
-      await navigator.share({ title: t("invite.shareTitle"), text: t("invite.shareText"), url });
+      await navigator.share({ title: t("invite.shareTitle"), text, url });
       sharedAt = Date.now();
-      track("invite_shared");
+      track("invite_shared", { via: "native" });
     } catch {
       /* cancelled */
     }
@@ -78,6 +101,29 @@
   {#if canShare}
     <button class="btn primary share" onclick={share}><Icon name="share" size={20} />{t("invite.share")}</button>
   {/if}
+
+  <div class="via" role="group" aria-label={t("invite.via")}>
+    <a class="btn small app wa" href={whatsappUrl(text, url)} target="_blank" rel="noopener noreferrer"
+      onclick={() => sent("whatsapp")} data-testid="invite-whatsapp"><Icon name="whatsapp" size={16} />WhatsApp</a>
+    <a class="btn small app tg" href={telegramUrl(text, url)} target="_blank" rel="noopener noreferrer"
+      onclick={() => sent("telegram")} data-testid="invite-telegram"><Icon name="telegram" size={16} />Telegram</a>
+    <button class="btn small app" class:on={qrOpen} aria-expanded={qrOpen} onclick={toggleQr} data-testid="invite-qr">
+      <Icon name="qr" size={16} />{t("invite.qr")}
+    </button>
+  </div>
+
+  {#if qrOpen}
+    <figure class="qr" data-testid="invite-qr-code">
+      {#if qr}
+        <svg viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label={t("invite.qr")} shape-rendering="crispEdges">
+          <rect width={qr.size} height={qr.size} fill="#fff" /><path d={qr.d} fill="#000" />
+        </svg>
+      {:else}
+        <span class="qr-wait"></span>
+      {/if}
+      <figcaption>{t("invite.qrHint")}</figcaption>
+    </figure>
+  {/if}
 </section>
 
 <style>
@@ -105,4 +151,12 @@
   @keyframes breathe { 50% { transform: scale(0.7); opacity: 0.6; } }
   .share { height: 56px; border-radius: 14px; font-size: 16px; }
   .inline .waiting { padding: 12px; }
+  .via { display: flex; flex-wrap: wrap; gap: 8px; }
+  .app { flex: 1 1 0; justify-content: center; gap: 6px; text-decoration: none; color: var(--text); min-width: 96px; }
+  .app.wa :global(svg) { color: #25d366; }
+  .app.tg :global(svg) { color: #2aabee; }
+  .app.on { border-color: var(--accent); }
+  .qr { margin: 0; display: flex; align-items: center; gap: 14px; }
+  .qr svg, .qr-wait { width: 132px; height: 132px; flex-shrink: 0; border-radius: 8px; background: #fff; }
+  .qr figcaption { font-size: 13px; line-height: 1.45; color: var(--text-2); }
 </style>

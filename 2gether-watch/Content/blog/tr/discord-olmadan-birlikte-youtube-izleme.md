@@ -20,7 +20,7 @@ Sadece konuştuğun kişiyle aynı YouTube videosunu aynı anda izlemek istiyors
 
 [2gether Watch](/) odası sadece bir link. Linki açan odadadır:
 
-1. **Start a room** düğmesine bas (elinde YouTube linki varsa önce kutuya yapıştır).
+1. **Oda aç** düğmesine bas (elinde YouTube linki varsa önce kutuya yapıştır).
 2. Davet linkini istediğin yerden gönder: Discord, WhatsApp, Telegram, e-posta.
 3. Linki açan herkes aynı videoyu senkron izler. Oynatma, durdurma ve ileri sarma herkese uygulanır.
 
@@ -57,7 +57,7 @@ Discord, hangi etkinliklerin ücretsiz olduğunu birkaç kez değiştirdi. Ödem
 
 ### YouTube oynatma listesi izleyebilir miyiz?
 
-Her videoyu **Add to queue** ile sıraya ekle; biri bitince sıradaki herkeste başlar. Sırayı istediğin zaman yeniden dizebilirsin.
+Her videoyu **Sıraya ekle** ile sıraya ekle; biri bitince sıradaki herkeste başlar. Sırayı istediğin zaman yeniden dizebilirsin.
 
 ### Oda gizli mi?
 
@@ -65,6 +65,6 @@ Odayı sadece linki olanlar bulabilir. Oda sahibi oynatıcıyı kilitleyebilir v
 
 ### Arayüz Türkçe mi?
 
-Oda şimdilik İngilizce; kullanacağın düğmeler **Start a room**, **Pick a video**, **Load**, **Add to queue** ve **Invite**.
+Evet, oda Türkçe dahil altı dilde. Kullanacağın düğmeler **Oda aç**, **Video seç**, **Aç**, **Sıraya ekle** ve **Davet et**.
 
 [Bir oda aç](/) ve linki sohbetine bırak.
