@@ -3,14 +3,19 @@ import { emptyLanes } from "../rtc/peer-link";
 
 export type MediaKind = "mic" | "camera" | "screen";
 
-export class MediaError extends Error {}
+/** Why a device didn't start, in words coarse enough for analytics. */
+export type MediaFailure = "denied" | "not_found" | "in_use" | "other";
+
+export class MediaError extends Error {
+  constructor(message: string, readonly reason: MediaFailure = "other") { super(message); }
+}
 
 function explain(err: unknown, what: string): MediaError {
   const name = (err as DOMException)?.name;
   if (name === "NotAllowedError" || name === "SecurityError")
-    return new MediaError(`${what} is blocked. Allow it from the icon in your browser's address bar.`);
-  if (name === "NotFoundError" || name === "OverconstrainedError") return new MediaError(`No ${what.toLowerCase()} found on this device.`);
-  if (name === "NotReadableError") return new MediaError(`${what} is in use by another app.`);
+    return new MediaError(`${what} is blocked. Allow it from the icon in your browser's address bar.`, "denied");
+  if (name === "NotFoundError" || name === "OverconstrainedError") return new MediaError(`No ${what.toLowerCase()} found on this device.`, "not_found");
+  if (name === "NotReadableError") return new MediaError(`${what} is in use by another app.`, "in_use");
   return new MediaError(`Couldn't start the ${what.toLowerCase()}.`);
 }
 

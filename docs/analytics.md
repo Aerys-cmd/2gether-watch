@@ -1,0 +1,81 @@
+# Analytics (GA4)
+
+What 2gether.watch measures, and what to set up in Google Analytics so the numbers show up in reports.
+Everything is off unless `GoogleAnalytics__MeasurementId` is set.
+
+**Privacy rule:** events carry counts and categories only. Never names, chat text, video links or room ids
+in parameters (the room id is already in the page path; nothing else needs it).
+
+## The funnel
+
+| Step | Event | Where |
+|---|---|---|
+| 1. Landing | `page_view` (content group `home`) | homepage |
+| 2. Room created | `room_created` | homepage "Start a room" |
+| 3. In the room | `room_open` (`role` = creator / guest) | room |
+| 4. Invite sent | `invite_opened`, `invite_copied`, `invite_shared` | room |
+| 5. Friend arrived | `first_peer_joined` | room |
+| 6. Connected | `peer_connected` (or `peer_connect_failed`) | room |
+| 7. Video picked | `video_loaded` | room |
+| 8. Watched together | `watch_together` with `minutes` = 1, 5, 15, 30, 60, 120 | room |
+| 9. Came back | user property `room_visits`, `room_open.returning` | room |
+
+`room_session` is sent once per visit when the page closes, with the totals.
+
+## Events
+
+| Event | Parameters |
+|---|---|
+| `room_created` | `with_video`, `secs_on_page` |
+| `home_video_pasted` | (none) — pasted a link into the homepage box |
+| `home_form_error` | `form`: start / join |
+| `room_join_by_id` | (none) — joined with a code from the homepage |
+| `room_open` | `role`, `visits` (bucket), `returning`, `days_since_first` |
+| `name_set` | `from_prompt` (first-visit name card or later rename) |
+| `name_skipped` | (none) — closed the name card without a name |
+| `invite_opened` | `where`: phone / desktop |
+| `invite_copied`, `invite_shared` | (none) |
+| `first_peer_joined` | `role`, `wait_s` (seconds alone before someone came) |
+| `peer_connected` | `route` (direct / relay / unknown), `turn_available`, `connect_s`, `late` (connected after being counted as failed) |
+| `peer_connect_failed` | `turn_available`, `peers` — a peer that hasn't connected 20 s after it said hello |
+| `peer_reconnecting` | (none) |
+| `signaling_reconnect` | (none) — lost the server connection |
+| `signaling_reconnected` | `offline_s` |
+| `room_full`, `room_kicked` | (none) |
+| `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5), `via` (picker / homepage / chat / history / queue / auto_next), `nth`, `peers` |
+| `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
+| `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
+| `player_error` | `kind` |
+| `autoplay_blocked` | `kind` — the browser asked for a tap before playing |
+| `media_on` | `kind` (mic / camera / screen), `peers` — first time per visit |
+| `media_error` | `kind`, `reason` (denied / not_found / in_use / other) |
+| `chat_sent` | `peers`, `has_link` |
+| `reaction` | `emoji` |
+| `ui_feature` | `feature` (cinema / fullscreen) |
+| `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |
+| `room_leave` | `peers` — pressed Leave |
+| `room_session` | `role`, `duration_s`, `max_peers`, `had_video`, `reconnects`, `turn_available`, `together_s`, `watch_s`, `videos`, `chats`, `reactions`, `returning` |
+
+**User properties:** `room_visits` (1 / 2-3 / 4-9 / 10+ room visits in this browser) and `watched_together`
+(yes / no). Kept in `localStorage` `2gw_stats`; GA only gets the bucket.
+
+**Page config:** every page view has `content_group` = home / room / blog / other, so all `/room/{id}` pages
+add up to one row. Add `?ga_debug=1` to any URL to see that tab's events live in GA **Admin → DebugView**.
+
+## One-time setup in GA (Admin)
+
+Event parameters don't appear in standard reports until they are registered.
+
+1. **Admin → Custom definitions → Create custom dimension** (scope *Event*):
+   `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`.
+   Scope *User*: `room_visits`, `watched_together`.
+2. **Custom metrics** (scope *Event*, unit *Standard*, or *Seconds* where it says `_s`):
+   `together_s`, `watch_s`, `duration_s`, `wait_s`, `connect_s`, `offline_s`, `max_peers`, `videos`, `chats`, `secs_on_page`.
+3. **Admin → Events → Mark as key event:** `room_created`, `first_peer_joined`, `watch_together`.
+4. **Explore → Funnel exploration**, open funnel, steps:
+   `room_created` → `invite_copied` *or* `invite_shared` → `first_peer_joined` → `video_loaded` → `watch_together` (minutes = 5).
+   Break down by `role` or by session source.
+5. **Explore → Cohort exploration** with inclusion `first_visit` and return criterion `room_open` for weekly
+   retention; compare with the `watched_together` user property.
+
+Custom definitions only apply to data from the day they are created; older events aren't backfilled.

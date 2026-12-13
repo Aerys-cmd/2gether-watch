@@ -7,6 +7,17 @@
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', '@AnalyticsOptions.Value.MeasurementId');
+    (function () {
+        // Every room has its own path; content_group lets reports add them up as "room".
+        var p = location.pathname.toLowerCase();
+        var group = p === '/' ? 'home' : p.indexOf('/room/') === 0 ? 'room' : p.indexOf('/blog') === 0 ? 'blog' : 'other';
+        var config = { content_group: group };
+        // ?ga_debug=1 shows this tab's events in GA DebugView (Admin → DebugView) for the rest of the visit.
+        try {
+            if (new URLSearchParams(location.search).get('ga_debug') === '1') sessionStorage.setItem('2gw_ga_debug', '1');
+            if (sessionStorage.getItem('2gw_ga_debug') === '1') config.debug_mode = true;
+        } catch (e) { }
+        gtag('config', '@AnalyticsOptions.Value.MeasurementId', config);
+    })();
     </script>
 }

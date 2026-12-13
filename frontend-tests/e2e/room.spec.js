@@ -441,4 +441,47 @@ test.describe("room (/room)", () => {
     await context.close();
     await b.context.close();
   });
+
+  test("detailed events: returning visitor, video source, watch time together, no names", async ({ browser }) => {
+    const url = roomUrl();
+    const context = await browser.newContext();
+    await context.addInitScript(() => {
+      window.__events = [];
+      window.__props = [];
+      window.gtag = (kind, name, params) => (kind === "set" ? window.__props.push(params) : window.__events.push({ name, ...params }));
+      localStorage.setItem("2gw_username", "Deniz");
+      if (!localStorage.getItem("2gw_stats")) localStorage.setItem("2gw_stats", JSON.stringify({ visits: 2, together: 0, first: Date.now() - 3 * 86_400_000 }));
+    });
+    const page = await context.newPage();
+    await page.route(CLIP_URL, serveClip);
+    await page.goto(url);
+    const b = await join(browser, url, "Ayşe");
+    await allConnected(page, 1);
+
+    await page.getByTestId("video-url").fill(CLIP_URL);
+    await page.getByTestId("video-url").press("Enter");
+    await page.waitForFunction(() => window.room2.sync.status === "ready");
+    await page.getByTestId("play-toggle").click();
+    await page.waitForFunction(() => window.room2.sync.playing);
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => window.room2.leave());
+
+    const events = await page.evaluate(() => window.__events);
+    const props = await page.evaluate(() => window.__props);
+    expect(events.find(e => e.name === "room_open")).toMatchObject({ role: "guest", returning: true, visits: "2-3", days_since_first: 3 });
+    expect(props.at(-1)).toMatchObject({ room_visits: "2-3", watched_together: "yes" });
+    expect(events.find(e => e.name === "peer_connected")).toHaveProperty("connect_s");
+    expect(events.find(e => e.name === "video_loaded")).toMatchObject({ kind: "html5", via: "picker", nth: 1, peers: 1 });
+    const session = events.find(e => e.name === "room_session");
+    expect(session).toMatchObject({ videos: 1, returning: true, had_video: true });
+    expect(session.together_s).toBeGreaterThanOrEqual(1);
+    expect(session.watch_s).toBeGreaterThanOrEqual(session.together_s);
+    // Privacy: no names or links in any event.
+    const sent = JSON.stringify([events, props]);
+    expect(sent).not.toContain("Ayşe");
+    expect(sent).not.toContain("Deniz");
+    expect(sent).not.toContain("clip.webm");
+    await context.close();
+    await b.context.close();
+  });
 });

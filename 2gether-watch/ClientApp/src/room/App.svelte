@@ -132,12 +132,14 @@
   }
   function toggleCinema() {
     cinema = !cinema;
+    if (cinema) track("ui_feature", { feature: "cinema" });
     if (!cinema && document.fullscreenElement) void document.exitFullscreen();
     cinemaFromFullscreen = false;
   }
   async function toggleFullscreen() {
     if (document.fullscreenElement) { await document.exitFullscreen().catch(() => {}); return; }
     if (!cinema) { cinema = true; cinemaFromFullscreen = true; }
+    track("ui_feature", { feature: "fullscreen" });
     await roomEl?.requestFullscreen?.().catch(() => {});
   }
 
@@ -157,7 +159,7 @@
     history.replaceState(history.state, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
     if (room.role !== "creator" || !raw.trim()) return;
     const parsed = parseVideoInput(raw);
-    if (parsed.ok) room.loadVideo(parsed.source);
+    if (parsed.ok) room.loadVideo(parsed.source, "homepage");
     else room.mediaError = parsed.error;
   }
 
@@ -181,8 +183,8 @@
   const historyProps = $derived({
     items: room.history,
     current: room.sync.source?.url ?? null,
-    onPlay: (url: string) => { const s = sourceFromUrl(url); if (s) { room.loadVideo(s); videoOpen = false; } },
-    onQueue: room.sync.source ? (url: string) => { const s = sourceFromUrl(url); if (s) void room.addToQueue(s); } : null,
+    onPlay: (url: string) => { const s = sourceFromUrl(url); if (s) { room.loadVideo(s, "history"); videoOpen = false; } },
+    onQueue: room.sync.source ? (url: string) => { const s = sourceFromUrl(url); if (s) void room.addToQueue(s, "history"); } : null,
     readonly: !room.canControl,
   });
 
@@ -291,7 +293,7 @@
             {/if}
             {#if floatChatOpen}
               <FloatingPanel title="Chat" box={chatBox} {bounds} onChange={b => (prefs.chatBox = b)} onClose={() => (floatChatOpen = false)} testid="float-chat">
-                <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} onQueueLink={room.sync.source ? s => void room.addToQueue(s) : null} {alone} {colorOf} heading={false} />
+                <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {alone} {colorOf} heading={false} />
               </FloatingPanel>
             {/if}
             <div class="float-dock">
@@ -364,7 +366,7 @@
         {#if alone}
           <InviteCard url={inviteUrl} variant="inline" />
         {:else}
-          <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} onQueueLink={room.sync.source ? s => void room.addToQueue(s) : null} {colorOf} />
+          <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {colorOf} />
         {/if}
       </div>
     {/if}
@@ -411,7 +413,7 @@
         </section>
       {/if}
       <section class="chatbox">
-        <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s)} onQueueLink={room.sync.source ? s => void room.addToQueue(s) : null} {alone} {colorOf} />
+        <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {alone} {colorOf} />
       </section>
     </aside>
   {/if}
@@ -437,7 +439,7 @@
 {#if room.askName && room.selfId && !left && !phoneInviteMode}
   <div class="name-card" role="dialog" aria-label="Your name" data-testid="name-card">
     <NameEditor name="" label="What should people call you?" placeholder={room.name} saveLabel="Join as this" autofocus={!phone}
-      onSave={n => { if (n.trim()) room.rename(n); else room.askName = false; }} />
+      onSave={n => { if (n.trim()) room.rename(n); else { track("name_skipped"); room.askName = false; } }} />
     <button class="later" onclick={() => (room.askName = false)} data-testid="name-later">Stay “{room.name}”</button>
   </div>
 {/if}
