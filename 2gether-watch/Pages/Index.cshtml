@@ -8,6 +8,8 @@
     var t = Model.T;
     var lang = Model.Lang;
     var url = Model.HomeUrl(lang);
+    var demo = $"/video/home/demo-{lang.Code}";
+    var shareIcon = "<svg class=\"ios-share\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8\"/><polyline points=\"16 6 12 2 8 6\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"15\"/></svg>";
     // Plain-text answers feed the FAQ JSON-LD; the page links the "open source" words to GitHub.
     string FaqHtml(string answer) => System.Net.WebUtility.HtmlEncode(answer).Replace(System.Net.WebUtility.HtmlEncode(t.OpenSource),
         $"<a href=\"https://github.com/Aerys-cmd/2gether-watch\">{System.Net.WebUtility.HtmlEncode(t.OpenSource)}</a>");
@@ -42,6 +44,7 @@
     <title>@t.Title</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta name="theme-color" content="#0e0d0b" />
+    <partial name="_Pwa" />
     <meta name="title" content="@t.Title" />
     <meta name="description" content="@t.Description" />
     <meta name="keywords" content="@t.Keywords" />
@@ -164,14 +167,26 @@
                 <h1>@Html.Raw(t.HeroHtml)</h1>
                 <p class="lede">@t.Lede</p>
                 <form id="start" class="start" novalidate>
-                    <label>
-                        <span>@t.StartLabel</span>
+                    <label for="videoInput" class="start-label">@t.StartLabel</label>
+                    <div class="paste">
+                        <svg class="paste-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                         <input id="videoInput" class="field" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-                               placeholder="youtube.com/watch?v=…" aria-describedby="videoErr" data-testid="home-video" />
-                    </label>
+                               placeholder="youtube.com/watch?v=…" aria-describedby="videoErr videoPreview" data-testid="home-video" />
+                        <button id="btnPaste" class="paste-btn" type="button" hidden data-testid="home-paste">@t.PasteButton</button>
+                    </div>
+                    <div id="videoPreview" class="preview" aria-live="polite" hidden data-testid="home-preview">
+                        <img id="previewImg" alt="" width="96" height="54" hidden />
+                        <span>@t.PreviewText</span>
+                    </div>
                     <p id="videoErr" class="err" role="alert"></p>
-                    <button id="btnCreate" class="btn-primary" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>@t.StartButton</button>
-                    <p class="fine">@t.StartFine</p>
+                    <button id="btnCreate" class="btn-primary" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><span id="createText">@t.StartButton</span></button>
+                    <ul class="promises" data-testid="home-promises">
+                        @foreach (var promise in t.Promises)
+                        {
+                            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>@promise</li>
+                        }
+                    </ul>
+                    <a class="demo-link" href="#demo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"/></svg>@t.DemoLink</a>
                 </form>
             </div>
             <figure class="shot">
@@ -187,6 +202,21 @@
                      sizes="180px" width="390" height="664" loading="lazy"
                      alt="@t.ShotPhoneAlt" />
                 <figcaption>@t.ShotCaption @t.Film: <a href="https://peach.blender.org/">Big Buck Bunny</a> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</figcaption>
+            </figure>
+        </section>
+
+        <section id="demo" class="sec demo">
+            <div class="demo-copy">
+                <h2>@t.DemoTitle</h2>
+                <p>@t.DemoText</p>
+            </div>
+            <figure class="demo-video">
+                <video id="demoVideo" muted loop playsinline preload="none" width="1280" height="720"
+                       poster="@(demo).webp" aria-label="@t.DemoAlt" data-testid="home-demo">
+                    <source src="@(demo).webm" type="video/webm" />
+                    <source src="@(demo).mp4" type="video/mp4" />
+                </video>
+                <figcaption>@t.Film: <a href="https://peach.blender.org/">Big Buck Bunny</a> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</figcaption>
             </figure>
         </section>
 
@@ -236,6 +266,15 @@
                 <p id="joinErr" class="err" role="alert"></p>
             </form>
         </section>
+        <section id="install" class="install" hidden data-testid="home-install">
+            <img src="/img/icons/icon-192.png" width="56" height="56" alt="" loading="lazy" />
+            <div class="install-copy">
+                <h2>@t.InstallTitle</h2>
+                <p>@t.InstallText</p>
+                <p id="installIos" class="ios" hidden>@Html.Raw(System.Net.WebUtility.HtmlEncode(t.InstallIos).Replace("{share}", shareIcon))</p>
+            </div>
+            <button id="btnInstall" class="btn-raise" type="button" hidden>@t.InstallButton</button>
+        </section>
     </main>
 
     <footer class="foot">
@@ -252,7 +291,7 @@
     </footer>
 
     <script>
-        const TEXT = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { badVideo = t.BadVideo, badRoom = t.BadRoom, emptyRoom = t.EmptyRoom }));
+        const TEXT = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { badVideo = t.BadVideo, badRoom = t.BadRoom, emptyRoom = t.EmptyRoom, start = t.StartButton, startWithVideo = t.StartWithVideo }));
 
         // Language choice: remembered on this device (the room uses it too), so "/" stops redirecting.
         function rememberLang(code, from) {
@@ -293,11 +332,62 @@
             return /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}\/\S*$/i.test(s) || /^[\w-]{11}$/.test(s);
         }
 
+        // YouTube video id from a watch, short, embed, live or youtu.be link (or a bare id).
+        function youTubeId(s) {
+            const m = s.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/i);
+            return m ? m[1] : (/^[\w-]{11}$/.test(s) ? s : null);
+        }
+
         const openedAt = Date.now();
         const videoInput = document.getElementById("videoInput");
         videoInput.addEventListener("paste", () => track("home_video_pasted"), { once: true });
         const videoErr = document.getElementById("videoErr");
-        videoInput.addEventListener("input", () => { videoErr.textContent = ""; videoInput.removeAttribute("aria-invalid"); });
+        const preview = document.getElementById("videoPreview");
+        const previewImg = document.getElementById("previewImg");
+        const createText = document.getElementById("createText");
+
+        // Instant feedback: a link in the field turns the button into "start with this video",
+        // with the YouTube thumbnail when there is one.
+        function showPreview() {
+            const v = videoInput.value.trim();
+            const ok = !!v && looksLikeVideoLink(v);
+            preview.hidden = !ok;
+            createText.textContent = ok ? TEXT.startWithVideo : TEXT.start;
+            const yt = ok ? youTubeId(v) : null;
+            if (yt) {
+                const src = "https://i.ytimg.com/vi/" + yt + "/mqdefault.jpg";
+                if (previewImg.getAttribute("src") !== src) previewImg.src = src;
+                previewImg.hidden = false;
+            } else {
+                previewImg.hidden = true;
+                previewImg.removeAttribute("src");
+            }
+        }
+        previewImg.addEventListener("error", () => (previewImg.hidden = true));
+        videoInput.addEventListener("input", () => { videoErr.textContent = ""; videoInput.removeAttribute("aria-invalid"); showPreview(); });
+        showPreview(); // a value the browser restored on back/forward
+
+        // One-tap paste where the browser allows reading the clipboard.
+        const btnPaste = document.getElementById("btnPaste");
+        if (navigator.clipboard?.readText) {
+            btnPaste.hidden = false;
+            btnPaste.addEventListener("click", async () => {
+                track("home_paste_clicked");
+                try {
+                    const text = (await navigator.clipboard.readText()).trim();
+                    if (text) {
+                        videoInput.value = text;
+                        videoInput.dispatchEvent(new Event("input"));
+                        document.getElementById("btnCreate").focus();
+                        return;
+                    }
+                } catch { }
+                videoInput.focus();
+            });
+        }
+
+        // On a computer the cursor waits in the field, so Ctrl+V works right away.
+        if (matchMedia("(pointer: fine)").matches && !location.hash) videoInput.focus({ preventScroll: true });
 
         document.getElementById("start").addEventListener("submit", e => {
             e.preventDefault();
@@ -315,6 +405,58 @@
             keepLang();
             location.href = "/room/" + id + (video ? "?v=" + encodeURIComponent(video) : "");
         });
+
+        // Demo: plays muted only while on screen; with reduced motion it waits for the play button.
+        const demoVideo = document.getElementById("demoVideo");
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+            demoVideo.controls = true;
+            demoVideo.addEventListener("play", () => track("home_demo_viewed", { auto: false }), { once: true });
+        } else {
+            let seen = false;
+            new IntersectionObserver(entries => {
+                for (const entry of entries) {
+                    if (entry.isIntersecting) {
+                        demoVideo.play().catch(() => (demoVideo.controls = true));
+                        if (!seen) { seen = true; track("home_demo_viewed", { auto: true }); }
+                    } else demoVideo.pause();
+                }
+            }, { threshold: 0.5 }).observe(demoVideo);
+        }
+
+        // Install (PWA). Chrome/Edge/Android: our own button over the browser's prompt.
+        // iPhone/iPad have no prompt, so we show the two taps instead. Hidden once installed.
+        const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+        const installBox = document.getElementById("install");
+        if (standalone) track("pwa_launch");
+        else {
+            if ("serviceWorker" in navigator) {
+                addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => { }));
+            }
+            const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+            if (ios) {
+                installBox.hidden = false;
+                document.getElementById("installIos").hidden = false;
+                track("pwa_install_offered", { platform: "ios" });
+            }
+            let deferred = null;
+            const btnInstall = document.getElementById("btnInstall");
+            addEventListener("beforeinstallprompt", e => {
+                e.preventDefault();
+                deferred = e;
+                installBox.hidden = false;
+                btnInstall.hidden = false;
+                track("pwa_install_offered", { platform: "prompt" });
+            });
+            btnInstall.addEventListener("click", async () => {
+                if (!deferred) return;
+                deferred.prompt();
+                const { outcome } = await deferred.userChoice;
+                track("pwa_install_choice", { outcome });
+                deferred = null;
+                if (outcome === "accepted") installBox.hidden = true;
+            });
+            addEventListener("appinstalled", () => { installBox.hidden = true; track("pwa_installed"); });
+        }
 
         // Accepts a full room link, a path like /room/abc, or a bare code.
         const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
