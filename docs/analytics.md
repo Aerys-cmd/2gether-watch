@@ -29,6 +29,12 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `room_created` | `with_video`, `secs_on_page` |
 | `home_video_pasted` | (none) — pasted a link into the homepage box |
 | `home_form_error` | `form`: start / join |
+| `home_paste_clicked` | (none) — used the Paste button next to the homepage box |
+| `home_demo_viewed` | `auto` (true: started playing when scrolled into view; false: pressed play, reduced motion) — once per visit |
+| `pwa_install_offered` | `platform`: prompt (Chrome/Edge/Android install prompt available) / ios (Add to Home Screen steps shown) |
+| `pwa_install_choice` | `outcome`: accepted / dismissed — answer to the browser's install dialog |
+| `pwa_installed` | (none) — the browser installed the app |
+| `pwa_launch` | (none) — the homepage was opened from the installed app (standalone); its page view also has `?source=pwa` |
 | `room_join_by_id` | (none) — joined with a code from the homepage |
 | `room_open` | `role`, `visits` (bucket), `returning`, `days_since_first` |
 | `name_set` | `from_prompt` (first-visit name card or later rename) |
@@ -45,7 +51,9 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `signaling_reconnect` | (none) — lost the server connection |
 | `signaling_reconnected` | `offline_s` |
 | `room_full`, `room_kicked` | (none) |
-| `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5), `via` (picker / homepage / chat / history / queue / auto_next), `nth`, `peers` |
+| `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5 / file), `via` (picker / homepage / chat / history / queue / auto_next / file), `nth`, `peers` |
+| `file_shared` | `peers`, `length_min`, `size_mb` — someone played a file from their device (streamed, never uploaded; no file name) |
+| `file_share_failed` | `reason` (unsupported — no `captureStream`, e.g. iOS Safari / cant_play — the browser can't decode it) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind` |
@@ -75,10 +83,11 @@ add up to one row. Localized paths (`/tr`, `/es/…`, `/tr/blog`) count in the s
 Event parameters don't appear in standard reports until they are registered.
 
 1. **Admin → Custom definitions → Create custom dimension** (scope *Event*):
-   `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`, `to`.
+   `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`, `to`, `platform`, `outcome`.
    Scope *User*: `room_visits`, `watched_together`, `ui_lang`.
 2. **Custom metrics** (scope *Event*, unit *Standard*, or *Seconds* where it says `_s`):
-   `together_s`, `watch_s`, `duration_s`, `wait_s`, `connect_s`, `offline_s`, `max_peers`, `videos`, `chats`, `secs_on_page`.
+   `together_s`, `watch_s`, `duration_s`, `wait_s`, `connect_s`, `offline_s`, `max_peers`, `videos`, `chats`, `secs_on_page`,
+   `length_min`, `size_mb`.
 3. **Admin → Events → Mark as key event:** `room_created`, `first_peer_joined`, `watch_together`.
 4. **Explore → Funnel exploration**, open funnel, steps:
    `room_created` → `invite_copied` *or* `invite_shared` → `first_peer_joined` → `video_loaded` → `watch_together` (minutes = 5).

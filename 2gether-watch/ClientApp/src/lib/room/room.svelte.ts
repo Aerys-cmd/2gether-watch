@@ -7,7 +7,8 @@ import { fetchIceServers, hasTurn } from "../rtc/ice";
 import { LocalMedia, MediaError, type MediaKind } from "../media/local";
 import { SyncEngine, isSyncMessage, type LastAction } from "../player/sync";
 import { QueueEngine, fallbackTitle, fetchTitle, isQueueMessage, type QueueItem } from "../player/queue";
-import { sourceFromUrl } from "../player/source";
+import { fileSource, isFileUrl, sourceFromUrl } from "../player/source";
+import { LocalFileAdapter, RemoteFileAdapter, canShareFile, probeFile, type RemoteFileState } from "../player/file";
 import { parseHistory, recordWatched, type HistoryItem } from "../player/history";
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
@@ -79,7 +80,12 @@ const CONNECT_FAIL_MS = 20_000;
 
 export interface RoomDeps {
   createAdapter: (source: VideoSource, events: AdapterEvents) => PlayerAdapter;
+  /** The <video> a shared file plays in (the Stage's own). */
+  videoElement?: () => HTMLVideoElement | null;
 }
+
+/** Why sharing a file didn't start, for the message and analytics. */
+export type FileShareFailure = "unsupported" | "cant_play";
 
 /**
  * Everything one participant knows about the room, as reactive state for the UI:
@@ -150,6 +156,9 @@ export class Room {
   private lastError: string | null = null;
   private wasBlocked = false;
   private mediaUsed = new Set<MediaKind>();
+  /** Files picked in this page, by token (the object URL dies with the page, so a reload loses them). */
+  private files = new Map<string, string>();
+  private fileAdapter: RemoteFileAdapter | null = null;
 
   constructor(roomId: string, deps: RoomDeps) {
     this.roomId = roomId;
@@ -159,7 +168,7 @@ export class Room {
     this.media = new LocalMedia(tracks => this.onLocalTracks(tracks));
     this.engine = new SyncEngine({
       send: (msg, to) => this.relay(msg, to),
-      createAdapter: deps.createAdapter,
+      createAdapter: (source, events) => this.createAdapter(deps, source, events),
       onChange: () => this.refreshSync(),
       onFinished: () => this.onVideoFinished(),
       defersTo: from => !this.canControl && this.hasControl(from),
@@ -251,6 +260,8 @@ export class Room {
     this.engine.destroy();
     this.queueEngine.destroy();
     this.media.stopAll();
+    for (const url of this.files.values()) URL.revokeObjectURL(url);
+    this.files.clear();
   }
 
   /** Try now instead of waiting for the next backoff step. */
@@ -269,6 +280,71 @@ export class Room {
     if (!this.isOwner) return;
     this.relay(peer ? { type: "room-control", action, peer } : { type: "room-control", action });
     track(`room_${action}`);
+  }
+
+  /**
+   * Play a file from this device for everyone: it streams from here over the peer connections
+   * (the screen-share lanes), nothing is uploaded. Returns why not, if it didn't start.
+   */
+  async shareFile(file: File): Promise<FileShareFailure | null> {
+    if (!this.allowed()) return null;
+    this.mediaError = null;
+    const fail = (reason: FileShareFailure): FileShareFailure => {
+      this.mediaError = t(reason === "unsupported" ? "file.unsupported" : "file.cantPlay");
+      track("file_share_failed", { reason });
+      return reason;
+    };
+    if (!canShareFile()) return fail("unsupported");
+    const url = URL.createObjectURL(file);
+    const probe = await probeFile(url);
+    if (!probe.ok) { URL.revokeObjectURL(url); return fail("cant_play"); }
+    // One file at a time: the previous pick (if any) stops when this one loads.
+    for (const old of this.files.values()) URL.revokeObjectURL(old);
+    this.files.clear();
+    const token = Math.random().toString(36).slice(2, 12).padEnd(8, "0");
+    this.files.set(token, url);
+    const source = fileSource(token, this.clientId, file.name, probe.duration);
+    this.hadVideo = true;
+    this.engine.load(source);
+    this.trackVideo(source, "file");
+    track("file_shared", { peers: this.present.length, length_min: Math.round(probe.duration / 60), size_mb: Math.round(file.size / 1_048_576) });
+    return null;
+  }
+
+  private createAdapter(deps: RoomDeps, source: VideoSource, events: AdapterEvents): PlayerAdapter {
+    this.fileAdapter = null;
+    if (source.kind !== "file") {
+      this.media.setFile(null, null);
+      return deps.createAdapter(source, events);
+    }
+    const video = deps.videoElement?.();
+    if (!video) throw new Error("Stage is not mounted");
+    const objectUrl = source.owner === this.clientId ? this.files.get(source.token) : undefined;
+    if (objectUrl) return new LocalFileAdapter(source, objectUrl, video, events, f => this.media.setFile(f.video, f.audio));
+    this.media.setFile(null, null);
+    const adapter = new RemoteFileAdapter(source, video, events);
+    this.fileAdapter = adapter;
+    queueMicrotask(() => this.feedFile());
+    return adapter;
+  }
+
+  /** Points the shared-file player at the sharer's stream, or says why there is none. */
+  private feedFile(): void {
+    const a = this.fileAdapter;
+    if (!a || this.engine.player !== a) return;
+    a.update(this.fileState(a.source.owner));
+  }
+
+  private fileState(owner: string): RemoteFileState {
+    if (owner === this.clientId) return { kind: "gone", self: true };
+    const sharer = this.peers.find(p => p.clientId === owner && !p.ghost);
+    if (!sharer) {
+      // Still learning who is who (hellos on their way), or they dropped and may come back.
+      const unsure = this.peers.some(p => p.clientId === null || (p.ghost && p.clientId === owner));
+      return unsure || this.connection !== "open" ? { kind: "waiting" } : { kind: "gone", self: false };
+    }
+    if (sharer.screen || sharer.link !== "connected") return { kind: "waiting" };
+    return { kind: "streaming", video: sharer.tracks.screen, audio: sharer.tracks.screenAudio };
   }
 
   play(): void { if (this.allowed()) this.engine.play(); }
@@ -493,6 +569,8 @@ export class Room {
       return;
     }
     if (isSyncMessage(payload)) {
+      // The server's memory of the room can't bring back a file: it lived in someone's (old) page.
+      if (from === "server" && typeof payload.url === "string" && isFileUrl(payload.url)) return;
       this.engine.handleRemote(from, payload);
       return;
     }
@@ -559,6 +637,7 @@ export class Room {
     // reconnected and the room had emptied): share ours.
     if (!h.reply && !peer.video && this.engine.source) this.engine.sendStateTo(from);
     if (!h.reply) this.sendHello(from, true);
+    this.feedFile();
   }
 
   private onControl(next: RoomControlState): void {
@@ -586,6 +665,7 @@ export class Room {
     peer.ghost = true;
     peer.link = "reconnecting";
     peer.tracks = emptyLanes();
+    this.feedFile();
     this.ghostTimers.set(id, setTimeout(() => {
       this.dropGhost(id);
       this.system(t("chat.left", { name: peer.name }));
@@ -598,6 +678,7 @@ export class Room {
     if (t) clearTimeout(t);
     this.ghostTimers.delete(id);
     this.peers = this.peers.filter(p => p.id !== id);
+    this.feedFile();
   }
 
   private upsertPeer(id: string): Peer {
@@ -658,6 +739,7 @@ export class Room {
       }
       peer.tracks = { ...link.remote };
     }
+    this.feedFile();
   }
 
   private async reportRoute(peerId: string, since: number | undefined): Promise<void> {
@@ -694,7 +776,7 @@ export class Room {
   private refreshSync(): void {
     const e = this.engine;
     if (e.source) this.hadVideo = true;
-    if (e.source && e.source.url !== this.lastSourceUrl) {
+    if (e.source && e.source.url !== this.lastSourceUrl && e.source.kind !== "file") {
       const url = e.source.url;
       this.history = recordWatched(this.history, url, this.titles.get(url) ?? fallbackTitle(e.source), Date.now());
       void this.resolveTitle(url);

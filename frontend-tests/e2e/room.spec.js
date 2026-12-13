@@ -115,6 +115,42 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("the film gets quieter while someone talks", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await allConnected(a.page, 1);
+    await b.page.route(CLIP_URL, serveClip);
+    await a.page.route(CLIP_URL, serveClip);
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await b.page.waitForFunction(() => window.room2.sync.status === "ready");
+    expect(await b.page.evaluate(() => document.querySelector("video").volume)).toBe(1);
+
+    // Chromium's fake mic only beeps; a steady tone stands in for someone talking.
+    await a.page.evaluate(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async c => {
+        if (!c?.audio || c.video) return real(c);
+        const ctx = new AudioContext();
+        const osc = ctx.createOscillator();
+        const out = ctx.createMediaStreamDestination();
+        osc.connect(out);
+        osc.start();
+        return out.stream;
+      };
+    });
+    await a.page.getByTestId("mic").click();
+    await expect(b.page.getByTestId("stage")).toHaveAttribute("data-ducked", "true", { timeout: 10_000 });
+    await b.page.waitForFunction(() => Math.abs(document.querySelector("video").volume - 0.35) < 0.01);
+
+    await a.page.getByTestId("mic").click();
+    await expect(b.page.getByTestId("stage")).toHaveAttribute("data-ducked", "false", { timeout: 10_000 });
+    await b.page.waitForFunction(() => document.querySelector("video").volume === 1);
+    await a.context.close();
+    await b.context.close();
+  });
+
   test("when cameras and voice can't connect, the room says so and sync still works", async ({ browser }) => {
     test.setTimeout(60_000);
     const url = roomUrl();

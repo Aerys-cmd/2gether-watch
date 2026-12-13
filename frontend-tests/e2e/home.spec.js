@@ -2,7 +2,7 @@
  * E2E tests for the homepage (/): start a room (optionally with a video link),
  * join by link or code, and the room-full banner.
  */
-const { test, expect } = require("@playwright/test");
+const { test, expect, devices } = require("@playwright/test");
 const fs = require("fs");
 const path = require("path");
 
@@ -23,7 +23,9 @@ test.describe("homepage", () => {
     await page.route(CLIP_URL, serveClip);
     await page.goto("/");
     await page.getByTestId("home-video").fill(CLIP_URL);
-    await page.getByRole("button", { name: "Start a room" }).click();
+    // The button says what will happen with the link that's in the field.
+    await expect(page.getByTestId("home-preview")).toBeVisible();
+    await page.getByRole("button", { name: "Start the room with this video" }).click();
     await page.waitForFunction(u => window.room2?.sync.source?.url === u, CLIP_URL);
     // The link is consumed, so a reload or a copied address doesn't carry it.
     await expect(page).toHaveURL(/\/room\/[0-9a-f]{12}$/);
@@ -89,5 +91,76 @@ test.describe("homepage", () => {
     const api = await page.request.get("/api/no-such-endpoint");
     expect(api.status()).toBe(404);
     expect(await api.text()).toBe("");
+  });
+
+  test("a YouTube link shows its thumbnail, and Paste fills the field from the clipboard", async ({ browser }) => {
+    const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+    const page = await context.newPage();
+    await page.route("https://i.ytimg.com/**", route => route.fulfill({ status: 404 }));
+    await page.goto("/");
+    await expect(page.getByTestId("home-video")).toBeFocused(); // a computer: ready for Ctrl+V
+    await expect(page.getByTestId("home-preview")).toBeHidden();
+    await page.evaluate(() => navigator.clipboard.writeText("https://youtu.be/aqz-KE-bpKQ?t=58"));
+    await page.getByTestId("home-paste").click();
+    await expect(page.getByTestId("home-video")).toHaveValue("https://youtu.be/aqz-KE-bpKQ?t=58");
+    await expect(page.locator("#previewImg")).toHaveAttribute("src", "https://i.ytimg.com/vi/aqz-KE-bpKQ/mqdefault.jpg");
+    await expect(page.getByRole("button", { name: "Start the room with this video" })).toBeFocused();
+    // Clearing the field puts everything back.
+    await page.getByTestId("home-video").fill("");
+    await expect(page.getByTestId("home-preview")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Start a room" })).toBeVisible();
+    await context.close();
+  });
+
+  test("the promises and the demo are in the page's language", async ({ page }) => {
+    await page.goto("/tr");
+    await expect(page.getByTestId("home-promises")).toContainText("Üyelik yok");
+    await expect(page.getByTestId("home-promises")).toContainText("Reklam yok");
+    const demo = page.getByTestId("home-demo");
+    await expect(demo).toHaveAttribute("poster", "/video/home/demo-tr.webp");
+    await page.getByRole("link", { name: "15 saniyelik demoyu izle" }).click();
+    await page.waitForFunction(() => !document.getElementById("demoVideo").paused); // plays muted once on screen
+    for (const src of await demo.locator("source").evaluateAll(s => s.map(e => e.getAttribute("src")))) {
+      expect((await page.request.get(src)).status()).toBe(200);
+    }
+  });
+
+  test("the site is installable: manifest, icons, service worker and an offline page", async ({ page, context }) => {
+    await page.goto("/");
+    const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+    const res = await page.request.get(href);
+    expect(res.headers()["content-type"]).toContain("application/manifest+json");
+    const manifest = await res.json();
+    expect(manifest).toMatchObject({ display: "standalone", start_url: "/?source=pwa", scope: "/" });
+    for (const icon of manifest.icons) expect((await page.request.get(icon.src)).status()).toBe(200);
+    expect(manifest.icons.some(i => i.purpose === "maskable" && i.sizes === "512x512")).toBe(true);
+    expect((await page.request.get(await page.locator('link[rel="apple-touch-icon"]').getAttribute("href"))).status()).toBe(200);
+
+    // The room page carries the manifest too, so "Add to Home Screen" from a room works.
+    const room = await page.request.get("/room/e2e-pwa");
+    expect(await room.text()).toContain('rel="manifest"');
+
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload(); // now controlled by the worker
+    await context.setOffline(true);
+    await page.goto("/de").catch(() => { });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("You're offline");
+    await context.setOffline(false);
+  });
+
+  test("iPhone visitors see how to add it to the home screen", async ({ browser }) => {
+    const context = await browser.newContext({ ...devices["iPhone 13"] });
+    const page = await context.newPage();
+    await page.goto("/tr");
+    const box = page.getByTestId("home-install");
+    await expect(box).toBeVisible();
+    await expect(box).toContainText("Ana Ekrana Ekle");
+    await context.close();
+
+    // A computer without an install prompt doesn't get the box at all.
+    const desk = await browser.newPage();
+    await desk.goto("/");
+    await expect(desk.getByTestId("home-install")).toBeHidden();
+    await desk.close();
   });
 });

@@ -4,11 +4,16 @@ export type VideoSource =
   | { kind: "vimeo"; id: string; hash: string | null; url: string }
   | { kind: "twitch"; video: string | null; channel: string | null; url: string }
   | { kind: "soundcloud"; url: string }
-  | { kind: "html5"; url: string };
+  | { kind: "html5"; url: string }
+  /**
+   * A file on one person's device, streamed to the others over WebRTC (never uploaded).
+   * `owner` is the sharer's client id, `token` tells one pick from another.
+   */
+  | { kind: "file"; url: string; token: string; owner: string; name: string; duration: number };
 
 /** Where a source plays: our own <video>, or a third-party iframe player. */
 export const sourceLabel: Record<VideoSource["kind"], string> = {
-  youtube: "YouTube", vimeo: "Vimeo", twitch: "Twitch", soundcloud: "SoundCloud", html5: "Video",
+  youtube: "YouTube", vimeo: "Vimeo", twitch: "Twitch", soundcloud: "SoundCloud", html5: "Video", file: "File",
 };
 
 export type ParseResult = { ok: true; source: VideoSource } | { ok: false; error: string };
@@ -43,7 +48,36 @@ export function parseVideoInput(raw: string): ParseResult {
   if (host === "soundcloud.com" || host === "www.soundcloud.com" || host === "m.soundcloud.com" || host === "on.soundcloud.com") return soundcloud(url);
   if (host === "dailymotion.com" || host === "www.dailymotion.com" || host === "dai.ly")
     return { ok: false, error: t("src.dailymotion") };
+  if (host === "drive.google.com" || host === "docs.google.com") return googleDrive(url);
+  if (host === "dropbox.com" || host === "www.dropbox.com") return dropbox(url);
   return { ok: true, source: { kind: "html5", url: url.href } };
+}
+
+const DRIVE_ID = /^[A-Za-z0-9_-]{20,100}$/;
+
+/**
+ * Google Drive share links (drive.google.com/file/d/ID/view, open?id=ID) become the file's own
+ * download address, played by our <video>. The file must be shared "Anyone with the link";
+ * `confirm=t` skips the "can't scan for viruses" page Drive puts in front of big files.
+ */
+function googleDrive(url: URL): ParseResult {
+  const parts = url.pathname.split("/").filter(Boolean);
+  const i = parts.indexOf("d");
+  const id = (i >= 0 ? parts[i + 1] : null) ?? url.searchParams.get("id");
+  if (parts.includes("folders") || !id || !DRIVE_ID.test(id)) return { ok: false, error: t("src.driveOne") };
+  return { ok: true, source: { kind: "html5", url: `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t` } };
+}
+
+/** Dropbox share links play straight from Dropbox once `raw=1` asks for the file, not its page. */
+function dropbox(url: URL): ParseResult {
+  const parts = url.pathname.split("/").filter(Boolean);
+  const file = parts[0] === "s" || (parts[0] === "scl" && parts[1] === "fi");
+  if (!file) return { ok: false, error: t("src.dropboxOne") };
+  const out = new URL(`https://www.dropbox.com${url.pathname}`);
+  const rlkey = url.searchParams.get("rlkey");
+  if (rlkey) out.searchParams.set("rlkey", rlkey);
+  out.searchParams.set("raw", "1");
+  return { ok: true, source: { kind: "html5", url: out.href } };
 }
 
 function vimeo(url: URL): ParseResult {
@@ -95,9 +129,34 @@ function youtubeId(url: URL): string | null {
   return id && YT_ID.test(id) ? id : null;
 }
 
+const FILE_TOKEN = /^[A-Za-z0-9_-]{6,32}$/;
+const FILE_OWNER = /^[A-Za-z0-9_-]{1,64}$/;
+export const MAX_FILE_NAME = 120;
+
+/** A shared local file as a sync URL: `local:<token>?by=<owner>&d=<seconds>&n=<name>`. Not a link anyone can paste. */
+export function fileSource(token: string, owner: string, name: string, duration: number): VideoSource {
+  const clean = name.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, MAX_FILE_NAME) || "video";
+  const d = Number.isFinite(duration) && duration > 0 ? Math.round(duration * 10) / 10 : 0;
+  const q = new URLSearchParams({ by: owner, d: String(d), n: clean });
+  return { kind: "file", url: `local:${token}?${q}`, token, owner, name: clean, duration: d };
+}
+
+function parseFile(url: string): VideoSource | null {
+  const m = /^local:([^?]+)\?(.*)$/.exec(url);
+  if (!m || !FILE_TOKEN.test(m[1]!)) return null;
+  const q = new URLSearchParams(m[2]);
+  const owner = q.get("by") ?? "";
+  const d = Number(q.get("d"));
+  if (!FILE_OWNER.test(owner) || !Number.isFinite(d) || d < 0) return null;
+  return fileSource(m[1]!, owner, q.get("n") ?? "", d);
+}
+
+export const isFileUrl = (url: string): boolean => url.startsWith("local:");
+
 /** Accept a source from a peer only if it is one we could have produced ourselves. */
 export function sourceFromUrl(url: unknown): VideoSource | null {
   if (typeof url !== "string") return null;
+  if (isFileUrl(url)) return parseFile(url);
   const r = parseVideoInput(url);
   return r.ok ? r.source : null;
 }
