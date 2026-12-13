@@ -2,6 +2,14 @@ import { t } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
 import type { VideoSource } from "./source";
 
+/** Drive and Dropbox fail for their own reasons (sharing settings, file type); say which. */
+function errorKey(url: string): "err.drive" | "err.dropbox" | "err.html5" {
+  const host = (() => { try { return new URL(url).hostname; } catch { return ""; } })();
+  if (host === "drive.usercontent.google.com") return "err.drive";
+  if (host === "www.dropbox.com") return "err.dropbox";
+  return "err.html5";
+}
+
 export class Html5Adapter implements PlayerAdapter {
   constructor(readonly source: VideoSource, private readonly video: HTMLVideoElement, events: AdapterEvents) {
     events.onStatus("loading");
@@ -9,7 +17,7 @@ export class Html5Adapter implements PlayerAdapter {
     video.onwaiting = () => events.onStatus("buffering");
     video.onplaying = () => events.onStatus("ready");
     video.onended = () => events.onEnded();
-    video.onerror = () => events.onStatus("error", t("err.html5"));
+    video.onerror = () => events.onStatus("error", t(errorKey(source.url)));
     video.src = source.url;
     video.load();
   }
