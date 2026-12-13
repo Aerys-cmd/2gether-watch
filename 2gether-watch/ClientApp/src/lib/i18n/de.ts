@@ -253,6 +253,20 @@ const de: Messages = {
   "media.failed.mic": "Das Mikrofon konnte nicht gestartet werden.",
   "media.failed.camera": "Die Kamera konnte nicht gestartet werden.",
   "media.failed.screen": "Die Bildschirmfreigabe konnte nicht gestartet werden.",
+  "mixer.title": "Tonmischer",
+  "mixer.open": "Tonmischer",
+  "mixer.short": "Ton",
+  "mixer.video": "Video",
+  "mixer.videoVolume": "Videolautstärke",
+  "mixer.volumeOf": "Lautstärke von {name}",
+  "mixer.mute": "{name} stummschalten",
+  "mixer.unmute": "Ton von {name} an",
+  "mixer.muted": "Stumm",
+  "mixer.micOff": "Mikro aus",
+  "mixer.iosVideo": "Auf iPhone und iPad stellst du die Videolautstärke mit den Seitentasten ein. Stimmen kannst du hier trotzdem leiser machen.",
+  "mixer.noVideo": "Noch kein Video. Deine Einstellung gilt, sobald eins startet.",
+  "mixer.empty": "Sobald jemand beitritt, kannst du hier die Stimme lauter oder leiser stellen.",
+  "mixer.private": "Nur du hörst diese Mischung. Alle stellen ihre eigene ein.",
 };
 
 export default de;

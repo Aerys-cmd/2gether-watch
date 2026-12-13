@@ -253,6 +253,20 @@ const tr: Messages = {
   "media.failed.mic": "Mikrofon başlatılamadı.",
   "media.failed.camera": "Kamera başlatılamadı.",
   "media.failed.screen": "Ekran paylaşımı başlatılamadı.",
+  "mixer.title": "Ses mikseri",
+  "mixer.open": "Ses mikseri",
+  "mixer.short": "Ses",
+  "mixer.video": "Video",
+  "mixer.videoVolume": "Video sesi",
+  "mixer.volumeOf": "{name} ses seviyesi",
+  "mixer.mute": "{name} sesini kapat",
+  "mixer.unmute": "{name} sesini aç",
+  "mixer.muted": "Kapalı",
+  "mixer.micOff": "Mikrofon kapalı",
+  "mixer.iosVideo": "iPhone ve iPad'de videonun sesini yan tuşlarla ayarla. Kişilerin sesini buradan yine kısabilirsin.",
+  "mixer.noVideo": "Henüz video yok. Ayarın, video başlayınca kullanılır.",
+  "mixer.empty": "Biri katılınca sesini buradan açıp kısabilirsin.",
+  "mixer.private": "Bu karışımı sadece sen duyarsın. Herkes kendi ayarını yapar.",
 };
 
 export default tr;

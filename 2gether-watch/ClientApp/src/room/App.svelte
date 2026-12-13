@@ -15,7 +15,9 @@
   import Chat from "../components/Chat.svelte";
   import InviteCard from "../components/InviteCard.svelte";
   import VideoPicker from "../components/VideoPicker.svelte";
-  import RemoteAudio from "../components/RemoteAudio.svelte";
+  import RemoteAudio, { type AudioItem } from "../components/RemoteAudio.svelte";
+  import Mixer from "../components/Mixer.svelte";
+  import { mixer } from "../lib/audio/mixer.svelte";
   import LeaveDialog from "../components/LeaveDialog.svelte";
   import Sheet from "../components/Sheet.svelte";
   import NameEditor from "../components/NameEditor.svelte";
@@ -75,6 +77,8 @@
   let videoOpen = $state(false);
   let moreOpen = $state(false);
   let nameOpen = $state(false);
+  let mixerOpen = $state(false);
+  function openMixer(where: "stage" | "people" | "more") { mixerOpen = true; track("mixer_open", { where }); }
   function openRename() { nameOpen = true; }
   let left = $state(false);
   let stage: Stage | undefined = $state();
@@ -125,7 +129,14 @@
   }
   const selfRole = $derived({ owner: room.isOwner, granted: room.control.locked && !room.isOwner && room.canControl });
   function toggleLock() { room.roomControl(room.control.locked ? "unlock" : "lock"); }
-  const remoteAudio = $derived(room.present.flatMap(p => [p.tracks.mic, p.tracks.screenAudio].filter((t): t is MediaStreamTrack => !!t)));
+  // Each voice plays at this listener's level for that person; a shared screen's sound follows the video's.
+  const remoteAudio = $derived(room.present.flatMap(p => {
+    const items: AudioItem[] = [];
+    const voice = mixer.person(p.name);
+    if (p.tracks.mic) items.push({ track: p.tracks.mic, volume: voice.volume, muted: voice.muted });
+    if (p.tracks.screenAudio) items.push({ track: p.tracks.screenAudio, volume: mixer.film.volume, muted: mixer.film.muted });
+    return items;
+  }));
   const phoneInviteMode = $derived(phone && alone && !room.sync.source && !room.local.screen);
 
   // Floating panels are sized against the video area.
@@ -295,7 +306,7 @@
     {/if}
 
     <div class="stage-wrap" class:gone={phoneInviteMode} bind:this={wrapEl}>
-      <Stage bind:this={stage} {room} {phone} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} chatHidden={!chatVisible} onToggleChat={toggleChat}
+      <Stage bind:this={stage} {room} {phone} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} onMixer={() => openMixer("stage")} chatHidden={!chatVisible} onToggleChat={toggleChat}
         {cinema} onToggleCinema={phone ? null : toggleCinema} onToggleFullscreen={phone ? null : toggleFullscreen} {fullscreen}>
         {#snippet overlay()}
           {#if cinema}
@@ -406,7 +417,10 @@
           <button class="collapse" aria-expanded={prefs.peopleOpen} onclick={() => (prefs.peopleOpen = !prefs.peopleOpen)} data-testid="people-toggle">
             <span class="chev" class:shut={!prefs.peopleOpen}><Icon name="chevron" size={16} /></span>{t("inTheRoom", { n: room.present.length + 1 })}
           </button>
-          <button class="head-act" onclick={openInvite} data-testid="people-invite"><Icon name="plus" size={14} />{t("invite")}</button>
+          <span class="head-acts">
+            <button class="head-act solid" onclick={() => openMixer("people")} aria-label={t("mixer.open")} title={t("mixer.open")} data-testid="people-mixer"><Icon name="mixer" size={14} />{t("mixer.short")}</button>
+            <button class="head-act" onclick={openInvite} data-testid="people-invite"><Icon name="plus" size={14} />{t("invite")}</button>
+          </span>
         </h2>
         {#if prefs.peopleOpen}
         <div class="grid sect-body" style:--cols={peopleColumns(panelWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
@@ -461,7 +475,7 @@
 </div>
 {/if}
 
-<RemoteAudio tracks={remoteAudio} />
+<RemoteAudio items={remoteAudio} />
 
 {#if room.askName && room.selfId && !left && !phoneInviteMode}
   <!-- Over the side panel on a computer (never over the mic/camera buttons or the video controls). -->
@@ -506,7 +520,12 @@
   {/if}
 </Sheet>
 
+<Sheet bind:open={mixerOpen} title={t("mixer.title")}>
+  <Mixer people={room.present} hasVideo={!!room.sync.source} />
+</Sheet>
+
 <Sheet bind:open={moreOpen} title={t("more")}>
+  <button class="btn raised wide" onclick={() => { moreOpen = false; openMixer("more"); }} data-testid="more-mixer"><Icon name="mixer" size={18} />{t("mixer.open")}</button>
   {#if screenShareSupported}
     <button class="btn raised wide" onclick={() => { moreOpen = false; void room.toggleScreen(); }}><Icon name="screen" size={18} />{room.local.screen ? t("screen.stop") : t("screen.start")}</button>
   {:else}
@@ -551,6 +570,8 @@
   .earlier { flex-shrink: 2; max-height: 26%; }
   .sect.collapsed { padding-bottom: 10px; }
   .head-act { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--field); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .head-acts { margin-left: auto; display: flex; gap: 6px; }
+  .head-act.solid { border-style: solid; border-color: var(--line-2); }
   .head-act:hover { color: var(--text); border-color: var(--text-2); }
   .peek { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--text-2); }
   .chatbox { flex: 1 1 0; min-height: 200px; padding: 16px 20px; }

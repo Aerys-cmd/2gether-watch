@@ -146,6 +146,46 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("the sound mixer sets the video and each voice for this listener only, and remembers them", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await allConnected(a.page, 1);
+    await b.page.evaluate(() => window.room2.toggleMic());
+    // Fixed lanes: every peer has a mic and a screen-sound element; the mic comes first.
+    await a.page.waitForFunction(() => document.querySelectorAll("[data-testid=remote-audio]").length === 2, null, { timeout: 10_000 });
+
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    await a.page.getByTestId("people-mixer").click();
+    const mixer = a.page.getByTestId("mixer");
+    await expect(mixer.getByTestId("mix-person")).toHaveAttribute("data-name", "Ayşe");
+    await mixer.getByTestId("mix-video").fill("40");
+    await mixer.getByTestId("mix-person-volume").fill("25");
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("video").volume)).toBeCloseTo(0.4, 2);
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("[data-testid=remote-audio]").volume)).toBeCloseTo(0.25, 2);
+
+    await mixer.getByTestId("mix-person-mute").click();
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("[data-testid=remote-audio]").muted)).toBe(true);
+    // The speaker button on the video and the mixer share one mute.
+    await mixer.getByTestId("mix-video-mute").click();
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("video").muted)).toBe(true);
+
+    // Only Deniz's ears changed.
+    expect(await b.page.evaluate(() => document.querySelector("[data-testid=remote-audio]")?.volume ?? 1)).toBe(1);
+
+    // A reload keeps the mix.
+    await a.page.reload();
+    await allConnected(a.page, 1);
+    await a.page.getByTestId("people-mixer").click();
+    await expect(a.page.getByTestId("mix-person-mute")).toHaveAttribute("aria-pressed", "true");
+    await expect(a.page.getByTestId("mix-person-volume")).toHaveValue("25");
+    await a.context.close();
+    await b.context.close();
+  });
+
   test("play, pause and a late joiner stay in sync", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");
