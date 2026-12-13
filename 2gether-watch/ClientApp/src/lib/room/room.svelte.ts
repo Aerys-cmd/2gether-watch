@@ -3,7 +3,7 @@ import type { ControlAction, RelayPayload, RoomControlState, ServerMessage } fro
 import { Mesh, isRtcSignal } from "../rtc/mesh";
 import { emptyLanes, type LaneTracks, type LinkState } from "../rtc/peer-link";
 import { fetchIceServers, hasTurn } from "../rtc/ice";
-import { LocalMedia, MediaError } from "../media/local";
+import { LocalMedia, MediaError, type MediaKind } from "../media/local";
 import { SyncEngine, isSyncMessage, type LastAction } from "../player/sync";
 import { QueueEngine, fallbackTitle, fetchTitle, isQueueMessage, type QueueItem } from "../player/queue";
 import { sourceFromUrl } from "../player/source";
@@ -12,7 +12,10 @@ import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
 import { browserKey, clientId, hasSavedName, loadName, sanitizeName, saveName } from "./identity";
-import { track } from "./analytics";
+import {
+  bucket, crossedMilestones, noteRoomVisit, noteTogetherVisit, setVisitorProperties, track,
+  type VideoVia, type VisitorStats,
+} from "./analytics";
 
 export interface Peer {
   id: string;
@@ -70,6 +73,8 @@ interface Hello {
 const GHOST_MS = 20_000;
 const OFFLINE_AFTER_MS = 4_000;
 const MAX_CHAT = 300;
+/** A peer whose link hasn't connected after this long is reported as a connection failure. */
+const CONNECT_FAIL_MS = 20_000;
 
 export interface RoomDeps {
   createAdapter: (source: VideoSource, events: AdapterEvents) => PlayerAdapter;
@@ -127,6 +132,21 @@ export class Room {
   private reconnects = 0;
   private hadVideo = false;
   private summarySent = false;
+  private visitor: VisitorStats | null = null;
+  /** Seconds a video played while someone else was here (the number that matters most). */
+  private togetherS = 0;
+  /** Seconds a video played at all, alone or not. */
+  private watchS = 0;
+  private videosLoaded = 0;
+  private chatsSent = 0;
+  private reactionsSent = 0;
+  private lastTick = Date.now();
+  /** When each not-yet-connected peer first showed up, for the connect timer and `connect_s`. */
+  private linkSince = new Map<string, number>();
+  private linkFailReported = new Set<string>();
+  private lastError: string | null = null;
+  private wasBlocked = false;
+  private mediaUsed = new Set<MediaKind>();
 
   constructor(roomId: string, deps: RoomDeps) {
     this.roomId = roomId;
@@ -138,7 +158,7 @@ export class Room {
       send: (msg, to) => this.relay(msg, to),
       createAdapter: deps.createAdapter,
       onChange: () => this.refreshSync(),
-      onFinished: () => this.playNext(),
+      onFinished: () => this.playNext(undefined, true),
       defersTo: from => !this.canControl && this.hasControl(from),
     });
     this.queueEngine = new QueueEngine({
@@ -183,8 +203,15 @@ export class Room {
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────
   async start(): Promise<void> {
-    track("room_open", { role: this.role });
-    this.clock = setInterval(() => (this.now = Date.now()), 1000);
+    this.visitor = noteRoomVisit();
+    setVisitorProperties(this.visitor);
+    track("room_open", {
+      role: this.role,
+      visits: bucket(this.visitor.visits),
+      returning: this.visitor.visits > 1,
+      days_since_first: this.visitor.days,
+    });
+    this.clock = setInterval(() => this.tick(), 1000);
     this.iceServers = await fetchIceServers();
     this.usingTurn = hasTurn(this.iceServers);
     this.signaling = new SignalingClient({
@@ -216,15 +243,15 @@ export class Room {
   }
 
   // ── User actions ────────────────────────────────────────────────────────────
-  async toggleMic(): Promise<void> { await this.mediaAction(() => this.media.toggleMic()); }
-  async toggleCamera(): Promise<void> { await this.mediaAction(() => this.media.toggleCamera()); }
-  async toggleScreen(): Promise<void> { await this.mediaAction(() => this.media.toggleScreen()); }
+  async toggleMic(): Promise<void> { await this.mediaAction("mic", () => this.media.toggleMic()); }
+  async toggleCamera(): Promise<void> { await this.mediaAction("camera", () => this.media.toggleCamera()); }
+  async toggleScreen(): Promise<void> { await this.mediaAction("screen", () => this.media.toggleScreen()); }
 
   /** Owner only: lock/unlock the player, give or take control, make someone else host, remove someone. */
   roomControl(action: ControlAction, peer?: string): void {
     if (!this.isOwner) return;
     this.relay(peer ? { type: "room-control", action, peer } : { type: "room-control", action });
-    if (action === "lock" || action === "unlock" || action === "kick") track(`room_${action}`);
+    track(`room_${action}`);
   }
 
   play(): void { if (this.allowed()) this.engine.play(); }
@@ -238,29 +265,36 @@ export class Room {
     return false;
   }
 
-  loadVideo(source: VideoSource): void {
+  /** `via` says where the pick came from (the video box, a chat link, history…), for analytics only. */
+  loadVideo(source: VideoSource, via: VideoVia = "picker"): void {
     if (!this.allowed()) return;
     this.hadVideo = true;
     this.engine.load(source);
-    track("video_loaded", { kind: source.kind, peers: this.present.length });
+    this.trackVideo(source, via);
   }
 
   /** Add a video to the end of the shared queue (its YouTube title is looked up first). */
-  async addToQueue(source: VideoSource): Promise<void> {
+  async addToQueue(source: VideoSource, via: VideoVia = "picker"): Promise<void> {
     if (!this.allowed()) return;
     const title = await fetchTitle(source);
-    if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length });
+    if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length, via });
     else this.mediaError = "The queue is full (100 videos).";
   }
 
-  /** Play a queued video now (the next one when no id is given). */
-  playNext(id?: string): void {
+  /** Play a queued video now (the next one when no id is given; `auto` when the last one ended). */
+  playNext(id?: string, auto = false): void {
     if (!this.canControl) { if (id) this.allowed(); return; }
     const item = this.queueEngine.take(id);
     const source = item ? sourceFromUrl(item.url) : null;
     if (!source) return;
     this.hadVideo = true;
     this.engine.load(source, true);
+    this.trackVideo(source, auto ? "auto_next" : "queue");
+  }
+
+  private trackVideo(source: VideoSource, via: VideoVia): void {
+    this.videosLoaded++;
+    track("video_loaded", { kind: source.kind, peers: this.present.length, via, nth: this.videosLoaded });
   }
 
   removeFromQueue(id: string): void { if (this.allowed()) this.queueEngine.remove(id); }
@@ -271,7 +305,8 @@ export class Room {
     if (!clean) return;
     this.relay({ type: "chat", text: clean, name: this.name, ts: Date.now() });
     this.pushChat({ kind: "message", id: ++this.chatSeq, from: "self", name: this.name, text: clean, ts: Date.now() });
-    track("chat_sent");
+    this.chatsSent++;
+    track("chat_sent", { peers: this.present.length, has_link: /https?:\/\//i.test(clean) });
   }
 
   /** Send an emoji reaction that floats over everyone's video. */
@@ -279,6 +314,7 @@ export class Room {
     if (!this.reactionLimit.allow("self")) return;
     this.relay({ type: "react", emoji });
     this.showReaction(emoji, "You");
+    this.reactionsSent++;
     track("reaction", { emoji });
   }
 
@@ -292,6 +328,7 @@ export class Room {
   rename(name: string): void {
     const clean = saveName(name);
     if (!clean) return;
+    track("name_set", { from_prompt: this.askName });
     this.askName = false;
     if (clean === this.name) return;
     this.name = clean;
@@ -315,7 +352,37 @@ export class Room {
       had_video: this.hadVideo,
       reconnects: this.reconnects,
       turn_available: this.usingTurn,
+      together_s: this.togetherS,
+      watch_s: this.watchS,
+      videos: this.videosLoaded,
+      chats: this.chatsSent,
+      reactions: this.reactionsSent,
+      returning: (this.visitor?.visits ?? 1) > 1,
     });
+  }
+
+  /** Once a second: the clock for the UI, watch time, and peers that never connect. */
+  private tick(): void {
+    const now = Date.now();
+    this.now = now;
+    // Count whole seconds only while the page is actually running (a sleeping laptop doesn't watch).
+    const step = Math.min(5, Math.round((now - this.lastTick) / 1000));
+    this.lastTick = now;
+    if (step <= 0) return;
+    if (this.engine.playing && this.engine.source) {
+      this.watchS += step;
+      if (this.present.some(p => p.link === "connected")) {
+        const before = this.togetherS;
+        this.togetherS += step;
+        for (const minutes of crossedMilestones(before, this.togetherS))
+          track("watch_together", { minutes, kind: this.engine.source.kind, peers: this.present.length, role: this.role });
+      }
+    }
+    for (const [id, since] of this.linkSince) {
+      if (now - since < CONNECT_FAIL_MS || this.linkFailReported.has(id)) continue;
+      this.linkFailReported.add(id);
+      track("peer_connect_failed", { turn_available: this.usingTurn, peers: this.present.length });
+    }
   }
 
   // ── Signaling ───────────────────────────────────────────────────────────────
@@ -330,6 +397,7 @@ export class Room {
         track("signaling_reconnect");
       }
     } else if (s === "open") {
+      if (this.offlineSince !== null) track("signaling_reconnected", { offline_s: Math.round((Date.now() - this.offlineSince) / 1000) });
       this.offlineSince = null;
       this.offlineAttempt = 0;
     }
@@ -435,6 +503,7 @@ export class Room {
     peer.screen = !!h.screen;
     peer.video = typeof h.video === "string" ? h.video : null;
 
+    if (peer.link !== "connected" && !this.linkSince.has(from)) this.linkSince.set(from, Date.now());
     if (returning) {
       this.dropGhost(returning.id);
     } else if (!wasNamed) {
@@ -442,6 +511,8 @@ export class Room {
       if (!this.everHadPeer) {
         this.everHadPeer = true;
         track("first_peer_joined", { role: this.role, wait_s: Math.round((Date.now() - this.openedAt) / 1000) });
+        const together = noteTogetherVisit();
+        if (this.visitor) setVisitorProperties({ ...this.visitor, together });
       }
       this.maxPeers = Math.max(this.maxPeers, this.present.length);
     }
@@ -465,6 +536,7 @@ export class Room {
 
   private onPeerLeft(id: string): void {
     this.mesh?.removePeer(id);
+    this.linkSince.delete(id);
     const peer = this.peers.find(p => p.id === id);
     if (!peer) return;
     if (!peer.clientId) {
@@ -482,6 +554,7 @@ export class Room {
   }
 
   private dropGhost(id: string): void {
+    this.linkSince.delete(id);
     const t = this.ghostTimers.get(id);
     if (t) clearTimeout(t);
     this.ghostTimers.delete(id);
@@ -536,7 +609,11 @@ export class Room {
       const link = mesh.links.get(peer.id);
       if (!link) continue;
       if (peer.link !== link.state) {
-        if (link.state === "connected" && peer.link !== "connected") void this.reportRoute(peer.id);
+        if (link.state === "connected" && peer.link !== "connected") {
+          const since = this.linkSince.get(peer.id);
+          this.linkSince.delete(peer.id);
+          void this.reportRoute(peer.id, since);
+        }
         if (link.state === "reconnecting") track("peer_reconnecting");
         peer.link = link.state;
       }
@@ -544,18 +621,28 @@ export class Room {
     }
   }
 
-  private async reportRoute(peerId: string): Promise<void> {
+  private async reportRoute(peerId: string, since: number | undefined): Promise<void> {
     const route = await this.mesh?.links.get(peerId)?.route().catch(() => null);
-    track("peer_connected", { route: route ?? "unknown", turn_available: this.usingTurn });
+    const params: Record<string, string | number | boolean> = { route: route ?? "unknown", turn_available: this.usingTurn };
+    if (since !== undefined) params.connect_s = Math.round((Date.now() - since) / 1000);
+    // Connected after we already counted it as failed: the timer was too short, not the network.
+    if (this.linkFailReported.has(peerId)) params.late = true;
+    track("peer_connected", params);
   }
 
   // ── Media, sync, chat helpers ───────────────────────────────────────────────
-  private async mediaAction(fn: () => Promise<void>): Promise<void> {
+  private async mediaAction(kind: MediaKind, fn: () => Promise<void>): Promise<void> {
     this.mediaError = null;
+    const wasOn = this.local[kind];
     try {
       await fn();
+      if (!wasOn && this.local[kind] && !this.mediaUsed.has(kind)) {
+        this.mediaUsed.add(kind);
+        track("media_on", { kind, peers: this.present.length });
+      }
     } catch (err) {
       this.mediaError = err instanceof MediaError ? err.message : "Something went wrong with your camera or mic.";
+      track("media_error", { kind, reason: err instanceof MediaError ? err.reason : "other" });
     }
   }
 
@@ -574,6 +661,10 @@ export class Room {
       void this.resolveTitle(url);
     }
     this.lastSourceUrl = e.source?.url ?? null;
+    if (e.error && e.error !== this.lastError && e.source) track("player_error", { kind: e.source.kind });
+    this.lastError = e.error;
+    if (e.blocked && !this.wasBlocked && e.source) track("autoplay_blocked", { kind: e.source.kind });
+    this.wasBlocked = e.blocked;
     const la = e.lastAction;
     this.sync = {
       source: e.source,

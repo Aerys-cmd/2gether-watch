@@ -216,7 +216,9 @@
             return /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}\/\S*$/i.test(s) || /^[\w-]{11}$/.test(s);
         }
 
+        const openedAt = Date.now();
         const videoInput = document.getElementById("videoInput");
+        videoInput.addEventListener("paste", () => track("home_video_pasted"), { once: true });
         const videoErr = document.getElementById("videoErr");
         videoInput.addEventListener("input", () => { videoErr.textContent = ""; videoInput.removeAttribute("aria-invalid"); });
 
@@ -225,13 +227,14 @@
             const video = videoInput.value.trim();
             if (video && !looksLikeVideoLink(video)) {
                 videoErr.textContent = "That doesn't look like a video link. Paste a YouTube link, or leave it empty.";
+                track("home_form_error", { form: "start" });
                 videoInput.setAttribute("aria-invalid", "true");
                 videoInput.focus();
                 return;
             }
             const id = generateRoomId();
             try { sessionStorage.setItem("2gw_created", id); } catch { }
-            track("room_created", { with_video: !!video });
+            track("room_created", { with_video: !!video, secs_on_page: Math.round((Date.now() - openedAt) / 1000) });
             location.href = "/room/" + id + (video ? "?v=" + encodeURIComponent(video) : "");
         });
 
@@ -257,6 +260,7 @@
                     : "Paste the room link your friend sent, or its code.";
                 joinInput.setAttribute("aria-invalid", "true");
                 joinInput.focus();
+                track("home_form_error", { form: "join" });
                 return;
             }
             track("room_join_by_id");
