@@ -103,3 +103,28 @@ public class RoomPreviewTests
         Assert.Equal(SiteLanguage.All.Select(l => l.Code).Order(), RoomShareText.Codes.Order());
     }
 }
+
+public class PlannedStartTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 13, 18, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void Shows_the_time_in_the_inviters_zone_and_language()
+    {
+        var at = new DateTimeOffset(2026, 12, 18, 18, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds();
+        // Istanbul is UTC+3: getTimezoneOffset() = -180.
+        var tr = _2gether_watch.Pages.RoomModel.PlannedStart(at, -180, SiteLanguage.Find("tr"), Now);
+        var en = _2gether_watch.Pages.RoomModel.PlannedStart(at, 0, SiteLanguage.En, Now);
+        Assert.Equal("Cum 18 Ara 21:00", tr);
+        Assert.Equal("Fri 18 Dec 18:00", en);
+        Assert.Equal("Cum 18 Ara 21:00 birlikte izleyelim", RoomShareText.For(SiteLanguage.Find("tr")).TitleFor(null, tr!));
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData(1L, 0)]                // 1970
+    [InlineData(4102444800L, 0)]       // 2100
+    [InlineData(1797800000L, 5000)]    // impossible offset
+    public void Ignores_odd_times(long? at, int tz) =>
+        Assert.Null(_2gether_watch.Pages.RoomModel.PlannedStart(at, tz, SiteLanguage.En, Now));
+}

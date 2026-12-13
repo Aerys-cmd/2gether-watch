@@ -36,6 +36,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `invite_opened` | `where`: phone / desktop |
 | `invite_copied`, `invite_qr_shown` | (none) |
 | `invite_shared` | `via`: native / whatsapp / telegram |
+| `watch_planned` | `hours_ahead` (start time chosen in "Plan for later") |
+| `watch_calendar` | `kind`: google / ics |
 | `first_peer_joined` | `role`, `wait_s` (seconds alone before someone came) |
 | `peer_connected` | `route` (direct / relay / unknown), `turn_available`, `connect_s`, `late` (connected after being counted as failed) |
 | `peer_connect_failed` | `turn_available`, `peers` — a peer that hasn't connected 20 s after it said hello |

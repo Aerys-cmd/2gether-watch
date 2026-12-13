@@ -3,16 +3,19 @@
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import Banner from "./Banner.svelte";
+  import StartsAt from "./StartsAt.svelte";
   import TrackVideo from "./TrackVideo.svelte";
   import { hosts } from "../lib/player/hosts";
   import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
 
-  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null }:
+  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, startsAt = null }:
     { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
       /** Desktop "cinema" layout: the room owns fullscreen and floats chat and cameras over the video. */
       cinema?: boolean; onToggleCinema?: (() => void) | null; onToggleFullscreen?: (() => void) | null; fullscreen?: boolean;
-      overlay?: Snippet | null; onNext?: (() => void) | null } = $props();
+      overlay?: Snippet | null; onNext?: (() => void) | null;
+      /** Planned start of a watch party (invite link's ?at=), shown as a countdown. */
+      startsAt?: number | null } = $props();
 
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
@@ -141,7 +144,11 @@
   <video class="surface" class:hidden={!sync.source || sync.source.kind !== "html5"} bind:this={videoEl} playsinline preload="metadata"></video>
 
   {#if !sync.source}
-    <div class="empty">{@render empty()}</div>
+    <div class="empty">
+      <!-- On the empty stage the countdown sits above the picker, not over it. -->
+      {#if startsAt}<StartsAt at={startsAt} inline />{/if}
+      {@render empty()}
+    </div>
   {:else}
     <!-- Click layer over the iframe: our controls are the only way to act, so everyone stays in sync. -->
     <button class="hit" bind:this={hitEl} aria-label={sync.playing ? t("pause") : t("play")} onclick={onSurfaceClick}></button>
@@ -251,7 +258,10 @@
 
   {#if overlay}{@render overlay()}{/if}
 
-  <div class="banners"><Banner status={room.status} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} /></div>
+  <div class="banners">
+    {#if startsAt && sync.source && !sync.playing}<StartsAt at={startsAt} />{/if}
+    <Banner status={room.status} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} />
+  </div>
 </div>
 
 <style>
@@ -274,7 +284,7 @@
   .hit:focus-visible { outline-offset: -4px; }
   .empty {
     position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--line); border-radius: inherit;
-    display: flex; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; z-index: 2;
   }
   .center {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -339,7 +349,7 @@
   }
   @media (prefers-reduced-motion: reduce) { .floater { animation: fade 2.6s forwards; } @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } } }
   .screen { position: absolute; inset: 0; z-index: 4; background: #000; }
-  .banners { position: absolute; top: 12px; left: 0; right: 0; z-index: 5; display: flex; justify-content: center; pointer-events: none; }
+  .banners { position: absolute; top: 12px; left: 0; right: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
   .lockbadge {
     display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 3px 9px; border-radius: 999px;
     font-size: 12px; color: var(--text-2); background: rgba(14, 13, 11, 0.6); white-space: nowrap;

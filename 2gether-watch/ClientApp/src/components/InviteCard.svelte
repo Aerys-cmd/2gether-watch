@@ -3,12 +3,35 @@
   import Icon from "./Icon.svelte";
   import { track } from "../lib/room/analytics";
   import { qrPath, telegramUrl, whatsappUrl } from "../lib/room/invite";
+  import { formatWhen, googleCalendarUrl, icsText, suggestStart, toLocalInput } from "../lib/room/schedule";
+  import { currentLang } from "../lib/i18n/index.svelte";
 
-  let { url, title = null, variant = "full", waiting = true }:
-    { url: string; title?: string | null; variant?: "full" | "inline"; waiting?: boolean } = $props();
+  let { url, title = null, variant = "full", waiting = true, startsAt = null, onPlan = null }:
+    { url: string; title?: string | null; variant?: "full" | "inline"; waiting?: boolean;
+      /** Planned start (ms) the link carries, if any. */
+      startsAt?: number | null;
+      /** Set or clear the planned start; null hides "Plan for later". */
+      onPlan?: ((at: number | null) => void) | null } = $props();
 
-  // The message that goes with the link: names the video when there is one.
-  const text = $derived(title ? t("invite.shareTextVideo", { title }) : t("invite.shareText"));
+  const when = $derived(startsAt ? formatWhen(startsAt, currentLang()) : null);
+  // The message that goes with the link: names the time or the video when there is one.
+  const text = $derived(when ? t("invite.shareTextAt", { when }) : title ? t("invite.shareTextVideo", { title }) : t("invite.shareText"));
+  // svelte-ignore state_referenced_locally
+  let planOpen = $state(!!startsAt);
+
+  function pick(value: string) {
+    const at = new Date(value).getTime();
+    if (Number.isFinite(at) && at > Date.now()) { onPlan?.(at); track("watch_planned", { hours_ahead: Math.round((at - Date.now()) / 3600_000) }); }
+  }
+
+  function downloadIcs() {
+    if (!startsAt) return;
+    const blob = new Blob([icsText(t("invite.calendarTitle"), startsAt, url, Date.now())], { type: "text/calendar" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "2gether-watch.ics" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    track("watch_calendar", { kind: "ics" });
+  }
   let qrOpen = $state(false);
   let qr = $state<{ d: string; size: number } | null>(null);
   $effect(() => {
@@ -112,6 +135,28 @@
     </button>
   </div>
 
+  {#if onPlan}
+    {#if !planOpen}
+      <button class="plan-open" onclick={() => (planOpen = true)} data-testid="invite-plan"><Icon name="calendar" size={16} />{t("invite.plan")}</button>
+    {:else}
+      <div class="plan" data-testid="invite-plan-box">
+        <label>{t("invite.planWhen")}
+          <input type="datetime-local" value={toLocalInput(startsAt ?? suggestStart(Date.now()))} min={toLocalInput(Date.now())}
+            onchange={e => pick((e.currentTarget as HTMLInputElement).value)} data-testid="invite-plan-time" />
+        </label>
+        {#if startsAt && when}
+          <p class="plan-set">{t("invite.planSet", { when })}</p>
+          <div class="via">
+            <a class="btn small app" href={googleCalendarUrl(t("invite.calendarTitle"), startsAt, url)} target="_blank" rel="noopener noreferrer"
+              onclick={() => track("watch_calendar", { kind: "google" })} data-testid="invite-gcal"><Icon name="calendar" size={16} />Google Calendar</a>
+            <button class="btn small app" onclick={downloadIcs} data-testid="invite-ics">{t("invite.ics")}</button>
+            <button class="btn small app" onclick={() => onPlan?.(null)}>{t("invite.planClear")}</button>
+          </div>
+        {/if}
+      </div>
+    {/if}
+  {/if}
+
   {#if qrOpen}
     <figure class="qr" data-testid="invite-qr-code">
       {#if qr}
@@ -156,6 +201,12 @@
   .app.wa :global(svg) { color: #25d366; }
   .app.tg :global(svg) { color: #2aabee; }
   .app.on { border-color: var(--accent); }
+  .plan-open { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+  .plan-open:hover { color: var(--text); }
+  .plan { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--line-2); }
+  .plan label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+  .plan input { height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--field); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; color-scheme: dark; }
+  .plan-set { margin: 0; font-size: 13px; color: var(--text); }
   .qr { margin: 0; display: flex; align-items: center; gap: 14px; }
   .qr svg, .qr-wait { width: 132px; height: 132px; flex-shrink: 0; border-radius: 8px; background: #fff; }
   .qr figcaption { font-size: 13px; line-height: 1.45; color: var(--text-2); }
