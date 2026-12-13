@@ -64,3 +64,20 @@ test("anyone renames themselves from their own tile, on a computer and on a phon
 
   for (const p of [a, b, phone]) await p.context.close();
 });
+
+test("the name question never covers the mic, camera or video controls", async ({ browser }) => {
+  const url = roomUrl();
+  const host = await join(browser, url, "Recep");
+  const guest = await join(browser, url, null, { permissions: ["camera", "microphone"] });
+  await expect(guest.page.getByTestId("name-card")).toBeVisible();
+  const card = await guest.page.getByTestId("name-card").boundingBox();
+  for (const id of ["mic", "camera", "video-url"]) {
+    const b = await guest.page.getByTestId(id).first().boundingBox();
+    const overlaps = b.x < card.x + card.width && b.x + b.width > card.x && b.y < card.y + card.height && b.y + b.height > card.y;
+    expect(overlaps, `${id} is under the name card`).toBe(false);
+  }
+  // A guest can turn the camera on before answering.
+  await guest.page.getByTestId("camera").click({ timeout: 3000 });
+  await guest.page.waitForFunction(() => window.room2.local.camera);
+  for (const p of [host, guest]) await p.context.close();
+});

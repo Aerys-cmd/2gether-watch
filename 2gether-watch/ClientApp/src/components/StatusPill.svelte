@@ -20,7 +20,7 @@
 </script>
 
 <div class="pill" class:compact role="status" aria-live="polite" data-testid="status" data-status={status.kind}>
-  <span class="dot {view.tone}"></span>{view.label}
+  <span class="dot {view.tone}"></span><span class="label">{view.label}</span>
 </div>
 
 <style>
@@ -29,6 +29,7 @@
     padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 999px; white-space: nowrap;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   }
+  .label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .compact { font-size: 12px; padding: 5px 10px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
   .ok { background: var(--ok); }

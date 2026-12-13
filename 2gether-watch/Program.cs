@@ -130,6 +130,13 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// An empty 4xx/5xx on a page gets the "not found"/"something went wrong" page in the visitor's
+// language. APIs, the WebSocket, feeds and static files keep their bare status codes.
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/ws")
+        && !Path.HasExtension(ctx.Request.Path.Value),
+    branch => branch.UseStatusCodePagesWithReExecute("/Error", "?code={0}"));
+
 app.UseWebSockets();
 
 app.UseRouting();
