@@ -248,6 +248,20 @@ const fr: Messages = {
   "media.failed.mic": "Impossible de démarrer le micro.",
   "media.failed.camera": "Impossible de démarrer la caméra.",
   "media.failed.screen": "Impossible de démarrer le partage d’écran.",
+  "mixer.title": "Mixeur audio",
+  "mixer.open": "Mixeur audio",
+  "mixer.short": "Son",
+  "mixer.video": "Vidéo",
+  "mixer.videoVolume": "Volume de la vidéo",
+  "mixer.volumeOf": "Volume de {name}",
+  "mixer.mute": "Couper le son de {name}",
+  "mixer.unmute": "Rétablir le son de {name}",
+  "mixer.muted": "Coupé",
+  "mixer.micOff": "Micro coupé",
+  "mixer.iosVideo": "Sur iPhone et iPad, réglez le volume de la vidéo avec les boutons latéraux. Vous pouvez quand même baisser les voix ici.",
+  "mixer.noVideo": "Pas encore de vidéo. Votre réglage s'appliquera dès qu'elle démarre.",
+  "mixer.empty": "Quand quelqu'un arrive, vous pouvez monter ou baisser sa voix ici.",
+  "mixer.private": "Vous seul entendez ce mélange. Chacun règle le sien.",
 };
 
 export default fr;

@@ -7,12 +7,15 @@
   import { hosts } from "../lib/player/hosts";
   import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
+  import { mixer } from "../lib/audio/mixer.svelte";
 
-  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null }:
+  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, onMixer = null }:
     { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
       /** Desktop "cinema" layout: the room owns fullscreen and floats chat and cameras over the video. */
       cinema?: boolean; onToggleCinema?: (() => void) | null; onToggleFullscreen?: (() => void) | null; fullscreen?: boolean;
-      overlay?: Snippet | null; onNext?: (() => void) | null } = $props();
+      overlay?: Snippet | null; onNext?: (() => void) | null;
+      /** Opens this listener's sound mixer (video and each voice). */
+      onMixer?: (() => void) | null } = $props();
 
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
@@ -22,7 +25,8 @@
   let time = $state(0);
   let duration = $state(0);
   let scrubbing = $state<number | null>(null);
-  let muted = $state(false);
+  // The video's mute and level live in the mixer, so M, the speaker button and the mixer agree.
+  const muted = $derived(mixer.film.muted);
   let controlsVisible = $state(true);
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
   let isFullscreen = $state(false);
@@ -49,13 +53,14 @@
   const sharingSelf = $derived(room.local.screen);
   const screenActive = $derived(!!screenPeer || sharingSelf);
 
-  // Mute the film while a screen share has the stage.
+  // The video plays at this listener's mixer level, and goes silent while a screen share has the stage.
   // Read every input before touching the player: with `player?.setVolume(...)` the arguments are
   // skipped while there is no player yet, so the effect would never subscribe to them.
   $effect(() => {
     const silent = muted || screenActive || sync.autoMuted;
     void sync.source; // a new video means a new player
-    room.engine.player?.setVolume(1, silent);
+    const volume = mixer.film.volume;
+    room.engine.player?.setVolume(volume, silent);
   });
 
   // The first click or key anywhere lifts the browser's autoplay limits. If that first click
@@ -107,7 +112,7 @@
     if (!sync.source) return false;
     switch (e.key) {
       case " ": case "k": togglePlay(); return true;
-      case "m": muted = !muted; poke(); return true;
+      case "m": mixer.toggleFilm(); poke(); return true;
       case "f": void toggleFullscreen(); return true;
       case "n": if (!onNext) return false; onNext(); poke(); return true;
       case "t": if (!onToggleCinema) return false; onToggleCinema(); poke(); return true;
@@ -183,9 +188,12 @@
           <button class="ctl" aria-label={sync.playing ? t("stage.pauseKey") : t("stage.playKey")} title={sync.playing ? t("stage.pauseKey") : t("stage.playKey")} onclick={togglePlay} data-testid="play-toggle">
             <Icon name={sync.playing ? "pause" : "play"} size={22} />
           </button>
-          <button class="ctl" aria-label={muted ? t("stage.unmuteKey") : t("stage.muteKey")} title={muted ? t("stage.unmuteKey") : t("stage.muteKey")} onclick={() => (muted = !muted)}>
+          <button class="ctl" aria-label={muted ? t("stage.unmuteKey") : t("stage.muteKey")} title={muted ? t("stage.unmuteKey") : t("stage.muteKey")} onclick={() => mixer.toggleFilm()}>
             <Icon name={muted ? "mute" : "vol"} />
           </button>
+          {#if onMixer}
+            <button class="ctl" aria-label={t("mixer.open")} title={t("mixer.open")} onclick={onMixer} data-testid="open-mixer"><Icon name="mixer" /></button>
+          {/if}
         {/if}
         {#if onNext}
           <button class="ctl" aria-label={t("stage.next")} title={t("stage.next")} onclick={() => { onNext?.(); poke(); }} data-testid="next"><Icon name="next" size={phone ? 18 : 20} /></button>
@@ -212,7 +220,10 @@
         {/if}
         <span class="grow"></span>
         {#if phone}
-          <button class="ctl" aria-label={muted ? t("stage.unmuteShort") : t("stage.mute")} onclick={() => (muted = !muted)}><Icon name={muted ? "mute" : "vol"} size={18} /></button>
+          <button class="ctl" aria-label={muted ? t("stage.unmuteShort") : t("stage.mute")} onclick={() => mixer.toggleFilm()}><Icon name={muted ? "mute" : "vol"} size={18} /></button>
+          {#if onMixer}
+            <button class="ctl" aria-label={t("mixer.open")} onclick={onMixer} data-testid="open-mixer"><Icon name="mixer" size={18} /></button>
+          {/if}
         {/if}
         {#if onToggleChat && !phone}
           <button class="ctl" aria-label={chatHidden ? t("stage.showChat") : t("stage.hideChat")} title={chatHidden ? t("stage.showChat") : t("stage.hideChat")} onclick={onToggleChat} data-testid="toggle-chat"><Icon name="sidebar" /></button>
