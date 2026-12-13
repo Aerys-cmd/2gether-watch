@@ -179,6 +179,7 @@ const tr: Messages = {
   "stage.cinema": "Sinema modu (T)",
   "stage.fullscreen": "Tam ekran (F)",
   "stage.exitFullscreen": "Tam ekrandan çık (F)",
+  "stage.rotateHint": "Daha büyük görüntü için telefonu yan çevir",
   "stage.screenOf": "{name} adlı kişinin ekranı",
   "stage.sharing": "{name} ekranını paylaşıyor",
   "stage.youShare": "Ekranını paylaşıyorsun",

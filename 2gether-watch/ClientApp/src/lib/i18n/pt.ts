@@ -180,6 +180,7 @@ const pt: Messages = {
   "stage.cinema": "Modo cinema (T)",
   "stage.fullscreen": "Tela cheia (F)",
   "stage.exitFullscreen": "Sair da tela cheia (F)",
+  "stage.rotateHint": "Vire o celular de lado para ver maior",
   "stage.screenOf": "Tela de {name}",
   "stage.sharing": "{name} está compartilhando a tela",
   "stage.youShare": "Você está compartilhando sua tela",

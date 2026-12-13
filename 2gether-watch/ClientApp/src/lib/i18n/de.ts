@@ -179,6 +179,7 @@ const de: Messages = {
   "stage.cinema": "Kinomodus (T)",
   "stage.fullscreen": "Vollbild (F)",
   "stage.exitFullscreen": "Vollbild beenden (F)",
+  "stage.rotateHint": "Dreh dein Handy quer für ein größeres Bild",
   "stage.screenOf": "Bildschirm von {name}",
   "stage.sharing": "{name} teilt den Bildschirm",
   "stage.youShare": "Du teilst deinen Bildschirm",

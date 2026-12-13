@@ -51,7 +51,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `media_error` | `kind`, `reason` (denied / not_found / in_use / other) |
 | `chat_sent` | `peers`, `has_link` |
 | `reaction` | `emoji` |
-| `ui_feature` | `feature` (cinema / fullscreen) |
+| `ui_feature` | `feature` (cinema / fullscreen / phone_fullscreen: the full screen button on a phone) |
 | `language_changed` | `from`, `to` (en / tr / es / pt / de / fr), `where` (home / room) — picked a language by hand |
 | `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |
 | `room_leave` | `peers` — pressed Leave |
