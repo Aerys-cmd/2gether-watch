@@ -18,12 +18,12 @@ Bir tarayıcı ve izlenecek şeyin linki. [2gether Watch](/) odası için liste 
 
 ## Nasıl kuruyorum?
 
-1. [2gether Watch](/) ana sayfasında **Start a room** düğmesine bas. İlk videoyu biliyorsan linkini önce kutuya yapıştır, oda o video yüklenmiş olarak açılır.
-2. **Invite** ile linki grup sohbetine gönder.
+1. [2gether Watch](/) ana sayfasında **Oda aç** düğmesine bas. İlk videoyu biliyorsan linkini önce kutuya yapıştır, oda o video yüklenmiş olarak açılır.
+2. **Davet et** ile linki grup sohbetine gönder.
 3. Gelenlerden bir isim istenir, yan panelde görünürler.
 4. Oynat. Herkesin oynatıcısı birlikte oynar, durur ve ileri sarılır.
 
-İki film ya da bir liste mi var? **Pick a video** sonra **Add to queue** ile sonrakileri ekle. Biri bitince sıradaki herkeste başlar.
+İki film ya da bir liste mi var? **Video seç** sonra **Sıraya ekle** ile sonrakileri ekle. Biri bitince sıradaki herkeste başlar.
 
 ## Ne izleyebiliriz?
 
@@ -73,6 +73,6 @@ Telefon ve tablet tarayıcıdan çalışır. Ekran paylaşımı için bilgisayar
 
 ### Arayüz Türkçe mi?
 
-Oda şimdilik İngilizce; düğmeler: **Start a room** (oda aç), **Pick a video** (video seç), **Load** (yükle), **Add to queue** (sıraya ekle), **Invite** (davet et).
+Evet, oda Türkçe dahil altı dilde. Düğmeler: **Oda aç**, **Video seç**, **Aç**, **Sıraya ekle**, **Davet et**.
 
 Hazırsan [bir oda aç](/) ve linki gönder.

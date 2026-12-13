@@ -15,7 +15,7 @@ Bunun daha kolay bir yolu var. Bu yazıda en sık sorulan soruları tek tek ceva
 
 Sadece bir tarayıcı. [2gether Watch](/) ile:
 
-1. Ana sayfada **Start a room** düğmesine bas. İstersen izleyeceğin videonun linkini önce kutuya yapıştır.
+1. Ana sayfada **Oda aç** düğmesine bas. İstersen izleyeceğin videonun linkini önce kutuya yapıştır.
 2. Odanın linkini kopyalayıp WhatsApp, Telegram ya da Discord'dan arkadaşlarına gönder.
 3. Linke tıklayan herkes aynı odaya düşer. Biri oynatınca herkeste oynar, biri durdurunca herkeste durur, ileri saran olursa herkes aynı saniyeye atlar.
 
@@ -23,7 +23,7 @@ Sadece bir tarayıcı. [2gether Watch](/) ile:
 
 ## Hangi videoları izleyebiliriz?
 
-Odada **Pick a video** düğmesine basıp şu linklerden birini yapıştırabilirsin:
+Odada **Video seç** düğmesine basıp şu linklerden birini yapıştırabilirsin:
 
 - **YouTube** videoları, Shorts ve canlı yayınlar
 - **Vimeo** videoları
@@ -31,7 +31,7 @@ Odada **Pick a video** düğmesine basıp şu linklerden birini yapıştırabili
 - **SoundCloud** parçaları (birlikte müzik dinlemek için)
 - İnternette açık duran **MP4 / WebM** gibi doğrudan video dosyaları
 
-Birden fazla video mu var? **Add to queue** ile sıraya ekle, biri bitince sıradaki kendiliğinden başlar.
+Birden fazla video mu var? **Sıraya ekle** ile sıraya ekle, biri bitince sıradaki kendiliğinden başlar.
 
 ## Netflix, Disney+ ya da Prime Video izleyebilir miyiz?
 
@@ -51,9 +51,9 @@ En fazla 10 kişi. Arkadaş grubu için rahat bir sayı; herkes birbirine doğru
 
 Evet, telefonun tarayıcısından linke tıklaman yeterli; uygulama yok. Sadece ekran paylaşımı için bilgisayar gerekiyor, çünkü mobil tarayıcılar ekranı paylaşmaya izin vermiyor.
 
-## Arayüz neden İngilizce?
+## Arayüz Türkçe mi?
 
-Oda şu an İngilizce, ama kullandığın düğmeler az: **Start a room** (oda aç), **Pick a video** (video seç), **Load** (yükle), **Add to queue** (sıraya ekle) ve **Invite** (davet et). Bu dördünü bilmen yeterli.
+Evet, oda Türkçe dahil altı dilde ve kullandığın düğmeler az: **Oda aç**, **Video seç**, **Aç**, **Sıraya ekle** ve **Davet et**. Bunları bilmen yeterli.
 
 ## SSS
 
