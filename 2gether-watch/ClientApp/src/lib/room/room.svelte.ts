@@ -10,6 +10,7 @@ import { QueueEngine, fallbackTitle, fetchTitle, isQueueMessage, type QueueItem 
 import { fileSource, isFileUrl, sourceFromUrl } from "../player/source";
 import { LocalFileAdapter, RemoteFileAdapter, canShareFile, probeFile, type RemoteFileState } from "../player/file";
 import { parseHistory, recordWatched, type HistoryItem } from "../player/history";
+import { MAX_SUBTITLE_BYTES, SubtitleState, decodeSubtitleBytes, isSubsMessage, parseSubtitles, type SubtitleTrack } from "../player/subtitles";
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
@@ -111,6 +112,8 @@ export class Room {
   queue = $state<QueueItem[]>([]);
   /** What this room watched in the last day, most recent first (kept by the server, topped up live). */
   history = $state<HistoryItem[]>([]);
+  /** Subtitles someone loaded for the current video (shown only while that video plays). */
+  subtitles = $state.raw<SubtitleTrack | null>(null);
   /** Emoji floating over the video right now. */
   reactions = $state<{ id: number; emoji: Reaction; name: string; x: number }[]>([]);
   usingTurn = $state(false);
@@ -159,6 +162,7 @@ export class Room {
   /** Files picked in this page, by token (the object URL dies with the page, so a reload loses them). */
   private files = new Map<string, string>();
   private fileAdapter: RemoteFileAdapter | null = null;
+  private readonly subs = new SubtitleState();
 
   constructor(roomId: string, deps: RoomDeps) {
     this.roomId = roomId;
@@ -345,6 +349,37 @@ export class Room {
     }
     if (sharer.screen || sharer.link !== "connected") return { kind: "waiting" };
     return { kind: "streaming", video: sharer.tracks.screen, audio: sharer.tracks.screenAudio };
+  }
+
+  /**
+   * Show a subtitle file over the current video for everyone. It is read here and its cues go
+   * to the others over the relay; nothing is uploaded. False (and a message) when it can't be read.
+   */
+  async loadSubtitles(file: File): Promise<boolean> {
+    if (!this.allowed()) return false;
+    this.mediaError = null;
+    const url = this.engine.source?.url;
+    const fail = (key: "subs.tooBig" | "subs.unreadable" | "subs.noVideo", reason: string): false => {
+      this.mediaError = t(key);
+      track("subtitles_failed", { reason });
+      return false;
+    };
+    if (!url) return fail("subs.noVideo", "no_video");
+    if (file.size > MAX_SUBTITLE_BYTES) return fail("subs.tooBig", "too_big");
+    const parsed = parseSubtitles(decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer())), file.name);
+    if (!parsed) return fail("subs.unreadable", "unreadable");
+    const name = file.name.replace(/\.[^.]+$/, "");
+    for (const m of this.subs.set({ url, name, by: this.name, cues: parsed.cues })) this.relay(m);
+    this.subtitles = this.subs.track;
+    track("subtitles_loaded", { format: parsed.format, peers: this.present.length, kind: this.engine.source?.kind ?? "none" });
+    return true;
+  }
+
+  /** Take the subtitles off for everyone. */
+  clearSubtitles(): void {
+    if (!this.allowed() || !this.subtitles) return;
+    for (const m of this.subs.set(null)) this.relay(m);
+    this.subtitles = null;
   }
 
   play(): void { if (this.allowed()) this.engine.play(); }
@@ -553,6 +588,7 @@ export class Room {
         this.sendHello(msg.peerId, false);
         this.engine.sendStateTo(msg.peerId);
         this.queueEngine.sendStateTo(msg.peerId);
+        this.sendSubtitlesTo(msg.peerId);
         break;
       case "peer-left":
         this.onPeerLeft(msg.peerId);
@@ -583,6 +619,13 @@ export class Room {
         this.history = merged;
         for (const h of this.history) void this.resolveTitle(h.url);
       }
+      return;
+    }
+    if (isSubsMessage(payload)) {
+      if (!this.subs.receive(payload)) return;
+      this.subtitles = this.subs.track;
+      // Catching up as a newcomer is silent; someone adding them while we're here is worth a line.
+      if (this.subtitles && payload.live) this.system(t("subs.added", { name: this.peers.find(p => p.id === from)?.name ?? t("someone") }));
       return;
     }
     if (isQueueMessage(payload)) {
@@ -699,6 +742,17 @@ export class Room {
       mic: this.local.mic, camera: this.local.camera, screen: this.local.screen,
       video: this.engine.source?.url ?? null, reply,
     };
+  }
+
+  /**
+   * A newcomer gets the room's subtitles from one of us, not from all (a film's worth is ~100 KB):
+   * whoever has the lowest id among those already here.
+   */
+  private sendSubtitlesTo(peerId: string): void {
+    if (!this.subs.track || !this.selfId) return;
+    const here = [this.selfId, ...this.present.map(p => p.id).filter(id => id !== peerId)].sort();
+    if (here[0] !== this.selfId) return;
+    for (const m of this.subs.state()) this.relay(m, peerId);
   }
 
   private broadcastHello(): void { this.relay({ ...this.hello(true), reply: true }); }

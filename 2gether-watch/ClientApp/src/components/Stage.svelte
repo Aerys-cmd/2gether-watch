@@ -5,6 +5,8 @@
   import Banner from "./Banner.svelte";
   import StartsAt from "./StartsAt.svelte";
   import TrackVideo from "./TrackVideo.svelte";
+  import Subtitles from "./Subtitles.svelte";
+  import { loadSubtitlePrefs, saveSubtitlePrefs, type SubtitleSize } from "../lib/player/subtitles";
   import { hosts } from "../lib/player/hosts";
   import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
@@ -38,6 +40,22 @@
   let hideTimer: ReturnType<typeof setTimeout> | null = null;
   let isFullscreen = $state(false);
   let reactOpen = $state(false);
+  let subsOpen = $state(false);
+  let subsInput: HTMLInputElement | undefined = $state();
+  // Show/hide and size are this listener's own choice; the file itself is the room's.
+  let subPrefs = $state(loadSubtitlePrefs());
+  $effect(() => saveSubtitlePrefs({ on: subPrefs.on, size: subPrefs.size }));
+  const subs = $derived(room.subtitles && room.subtitles.url === room.sync.source?.url ? room.subtitles : null);
+  const SIZES: { v: SubtitleSize; key: "subs.sizeS" | "subs.sizeM" | "subs.sizeL" }[] =
+    [{ v: "s", key: "subs.sizeS" }, { v: "m", key: "subs.sizeM" }, { v: "l", key: "subs.sizeL" }];
+
+  async function pickSubs(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = "";
+    if (!f) return;
+    if (await room.loadSubtitles(f)) { subPrefs.on = true; subsOpen = false; }
+  }
 
   $effect(() => {
     hosts.yt = ytEl ?? null;
@@ -121,6 +139,7 @@
       case " ": case "k": togglePlay(); return true;
       case "m": mixer.toggleFilm(); poke(); return true;
       case "f": void toggleFullscreen(); return true;
+      case "c": if (!subs) return false; subPrefs.on = !subPrefs.on; poke(); return true;
       case "n": if (!onNext) return false; onNext(); poke(); return true;
       case "t": if (!onToggleCinema) return false; onToggleCinema(); poke(); return true;
       case "ArrowRight": room.seek(Math.min(duration, time + 10)); poke(); return true;
@@ -152,8 +171,11 @@
 
 <svelte:document onfullscreenchange={() => (isFullscreen = !!document.fullscreenElement)} />
 <svelte:window onpointerdowncapture={onGesture} onkeydowncapture={onGesture}
-  onpointerdown={e => { if (reactOpen && !(e.target as HTMLElement).closest?.(".reactwrap")) reactOpen = false; }}
-  onkeydown={e => { if (reactOpen && e.key === "Escape") reactOpen = false; }} />
+  onpointerdown={e => {
+    if (reactOpen && !(e.target as HTMLElement).closest?.(".reactwrap")) reactOpen = false;
+    if (subsOpen && !(e.target as HTMLElement).closest?.(".subswrap")) subsOpen = false;
+  }}
+  onkeydown={e => { if (e.key === "Escape") { reactOpen = false; subsOpen = false; } }} />
 
 <div class="stage" class:phone class:cinema data-ducked={ducked} bind:this={stageEl} onpointermove={poke} role="region" aria-label={t("video")} data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
@@ -196,6 +218,10 @@
       <div class="chip" transition:fade data-testid="file-chip"><Icon name="film" size={phone ? 12 : 14} />{file.text}</div>
     {/if}
 
+    {#if subs && subPrefs.on}
+      <Subtitles {room} size={subPrefs.size} raised={controlsVisible || !sync.playing} {phone} />
+    {/if}
+
     {#if phone && !sync.playing && sync.status !== "error"}
       <button class="bigplay" transition:pop={{ scale: 0.6 }} aria-label={t("play")} onclick={togglePlay}><Icon name="play" size={24} /></button>
     {/if}
@@ -230,6 +256,34 @@
               {/each}
             </div>
           {/if}
+        </div>
+        <div class="subswrap">
+          <button class="ctl" class:on={!!subs && subPrefs.on} aria-label={t("subs.button")} title={t("subs.button")} aria-expanded={subsOpen}
+            onclick={() => { subsOpen = !subsOpen; reactOpen = false; poke(); }} data-testid="subs"><Icon name="cc" size={phone ? 18 : 20} /></button>
+          {#if subsOpen}
+            <div class="subsmenu" transition:pop={{ scale: 0.85, duration: 220 }} role="group" aria-label={t("subs.button")} data-testid="subs-menu">
+              <strong>{t("subs.button")}</strong>
+              {#if subs}
+                <span class="sub" title={subs.name}>{subs.name}{subs.by ? ` · ${t("subs.from", { name: subs.by })}` : ""}</span>
+                <label class="switch"><input type="checkbox" bind:checked={subPrefs.on} data-testid="subs-on" />{t("subs.show")}</label>
+                <div class="sizes" role="radiogroup" aria-label={t("subs.size")}>
+                  {#each SIZES as s (s.v)}
+                    <button role="radio" aria-checked={subPrefs.size === s.v} class:on={subPrefs.size === s.v} onclick={() => (subPrefs.size = s.v)} data-testid="subs-size-{s.v}">{t(s.key)}</button>
+                  {/each}
+                </div>
+                {#if room.canControl}
+                  <div class="acts">
+                    <button class="link" onclick={() => subsInput?.click()}>{t("subs.replace")}</button>
+                    <button class="link" onclick={() => { room.clearSubtitles(); subsOpen = false; }} data-testid="subs-remove">{t("subs.remove")}</button>
+                  </div>
+                {/if}
+              {:else}
+                <span class="sub">{t("subs.hint")}</span>
+                <button class="btn raised" onclick={() => subsInput?.click()} data-testid="subs-load">{t("subs.load")}</button>
+              {/if}
+            </div>
+          {/if}
+          <input type="file" hidden accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" bind:this={subsInput} onchange={pickSubs} data-testid="subs-file" />
         </div>
         {#if room.engine.player?.live}
           <span class="time live"><span class="dot"></span>{t("stage.live")}</span>
@@ -363,7 +417,24 @@
   .seek::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }
   .seek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%; background: var(--text); border: 0; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.4); }
   .seek::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
-  .reactwrap { position: relative; }
+  .reactwrap, .subswrap { position: relative; }
+  .subsmenu {
+    transform-origin: 28px 100%;
+    position: absolute; bottom: 52px; left: -8px; z-index: 6; width: 260px; display: flex; flex-direction: column; gap: 10px;
+    padding: 14px; border-radius: 14px; font-size: 14px;
+    background: rgba(14, 13, 11, 0.95); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  }
+  .phone .subsmenu { bottom: 46px; left: -60px; width: 240px; }
+  .subsmenu .sub { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .subsmenu .btn { width: 100%; }
+  .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .sizes { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); }
+  .sizes button { flex: 1; border: 0; border-radius: 999px; padding: 6px 0; background: transparent; font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; }
+  .sizes button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .acts { display: flex; justify-content: space-between; gap: 8px; }
+  .link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }
+  .link:hover { text-decoration: underline; }
   .palette {
     transform-origin: 28px 100%;
     position: absolute; bottom: 52px; left: -8px; z-index: 6; display: flex; gap: 2px; padding: 6px; border-radius: 999px;

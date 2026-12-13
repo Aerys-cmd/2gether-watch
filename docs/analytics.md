@@ -54,6 +54,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5 / file), `via` (picker / homepage / chat / history / queue / auto_next / file), `nth`, `peers` |
 | `file_shared` | `peers`, `length_min`, `size_mb` — someone played a file from their device (streamed, never uploaded; no file name) |
 | `file_share_failed` | `reason` (unsupported — no `captureStream`, e.g. iOS Safari / cant_play — the browser can't decode it) |
+| `subtitles_loaded` | `format` (srt / vtt / ass), `kind` (the video's source kind), `peers` — someone added a subtitle file for everyone (no file name, no text) |
+| `subtitles_failed` | `reason` (no_video / too_big / unreadable) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind` |
