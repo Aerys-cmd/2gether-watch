@@ -42,7 +42,7 @@
         {#if !readonly}
         <div class="acts">
           <button aria-label={t("queue.playNowLabel", { title: item.title })} title={t("queue.playNow")} onclick={() => onPlay(item.id)} data-testid="queue-play"><Icon name="play" size={14} /></button>
-          <button aria-label={t("queue.up")} title={t("queue.up")} disabled={i === 0} onclick={() => onMove(item.id, i - 1)}><Icon name="chevron" size={15} /></button>
+          <button class="up" aria-label={t("queue.up")} title={t("queue.up")} disabled={i === 0} onclick={() => onMove(item.id, i - 1)}><Icon name="chevron" size={15} /></button>
           <button aria-label={t("queue.down")} title={t("queue.down")} disabled={i === items.length - 1} onclick={() => onMove(item.id, i + 1)}><Icon name="chevron" size={15} /></button>
           <button aria-label={t("queue.removeLabel", { title: item.title })} title={t("queue.remove")} onclick={() => onRemove(item.id)} data-testid="queue-remove"><Icon name="x" size={15} /></button>
         </div>
@@ -71,6 +71,7 @@
   .acts button { width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
   .acts button:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: var(--text); }
   .acts button:disabled { opacity: .3; }
-  .acts button[aria-label="Move up"] :global(svg) { transform: rotate(180deg); }
+  .acts .up :global(svg) { transform: rotate(180deg); }
   @media (hover: none) { .acts { position: static; transform: none; box-shadow: none; background: transparent; opacity: 1; } }
+  @media (pointer: coarse) { .acts button { width: 36px; height: 36px; } }
 </style>

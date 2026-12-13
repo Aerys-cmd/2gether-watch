@@ -199,4 +199,78 @@ test.describe("room layout", () => {
     await expect(a.page.getByTestId("cinema")).toHaveCount(0);
     await a.context.close();
   });
+
+  // Every screen shape: the page itself never scrolls, and the video is never squeezed.
+  const noPageScroll = page => page.evaluate(() => {
+    const d = document.documentElement;
+    return d.scrollWidth <= innerWidth && d.scrollHeight <= innerHeight;
+  });
+
+  test("a phone on its side gives the video the full height, with people and chat beside it", async ({ browser }) => {
+    const url = roomUrl();
+    const phone = { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true };
+    const a = await join(browser, url, "Deniz", phone);
+    // Alone, the invite page scrolls inside itself, not the whole page.
+    expect(await noPageScroll(a.page)).toBe(true);
+    const b = await join(browser, url, "Ayşe");
+    await a.page.waitForFunction(() => window.room2.present.length === 1);
+    await b.page.getByTestId("video-url").fill(CLIP_URL);
+    await b.page.getByTestId("video-url").press("Enter");
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+    await expect(a.page.getByTestId("room")).toHaveClass(/land/);
+    const stage = await a.page.getByTestId("stage").boundingBox();
+    expect(stage.height).toBe(390);
+    expect(stage.width).toBeGreaterThan(844 / 2);
+    await expect(a.page.getByTestId("chat-input")).toBeInViewport({ ratio: 1 });
+    await expect(a.page.getByTestId("mic")).toBeInViewport({ ratio: 1 });
+    expect(await noPageScroll(a.page)).toBe(true);
+
+    // Turned back upright: the usual phone layout, video on top at 16:9.
+    await a.page.setViewportSize({ width: 390, height: 844 });
+    await expect(a.page.getByTestId("room")).not.toHaveClass(/land/);
+    expect(Math.round((await a.page.getByTestId("stage").boundingBox()).height)).toBe(Math.round(390 * 9 / 16));
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test("a portrait tablet or monitor keeps the video 16:9 on top, with people and chat under it", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz", { viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: true });
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await expect(a.page.getByTestId("room")).toHaveClass(/tall/);
+    const stage = await a.page.getByTestId("stage").boundingBox();
+    expect(Math.abs(stage.width / stage.height - 16 / 9)).toBeLessThan(0.02);
+    const side = await a.page.locator("aside.side").boundingBox();
+    expect(side.y).toBeGreaterThan(stage.y + stage.height);
+    await expect(a.page.getByTestId("splitter")).toHaveCount(0);
+    await expect(a.page.getByTestId("chat-input")).toBeInViewport({ ratio: 1 });
+    expect(await noPageScroll(a.page)).toBe(true);
+    await a.context.close();
+  });
+
+  test("dialogs and the queue arrows look the same in every language", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    await a.page.evaluate(() => localStorage.setItem("2gw_lang", "de"));
+    await a.page.reload();
+    await a.page.waitForFunction(() => !!window.room2?.selfId);
+    await a.page.route(/fixtures\.2gether\.test\/q\d\.webm/, r => r.fulfill({ status: 200, contentType: "video/webm", body: clip }));
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await a.page.locator(".controlbar .pillbtn").click();
+    // A centred card on a computer, not a full-width bottom sheet (that used to depend on English labels).
+    const dialog = a.page.locator("dialog[open]");
+    expect((await dialog.boundingBox()).width).toBe(460);
+    for (const n of [1, 2]) {
+      await dialog.getByTestId("video-url").fill(`https://fixtures.2gether.test/q${n}.webm`);
+      await dialog.getByTestId("video-url").press("Enter");
+    }
+    await a.page.keyboard.press("Escape");
+    const second = a.page.getByTestId("upnext").getByTestId("queue-item").nth(1);
+    await second.hover();
+    const arrows = await second.locator(".acts button svg").evaluateAll(svgs => svgs.slice(1, 3).map(s => getComputedStyle(s).transform));
+    expect(arrows[0]).not.toBe(arrows[1]);
+    await a.context.close();
+  });
 });
