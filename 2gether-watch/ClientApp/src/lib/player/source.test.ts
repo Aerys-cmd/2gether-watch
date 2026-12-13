@@ -22,6 +22,24 @@ describe("parseVideoInput", () => {
     expect(r.ok && r.source).toEqual({ kind: "html5", url: "https://example.com/movie.mp4" });
   });
 
+  it.each([
+    ["https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing", "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&export=download&confirm=t"],
+    ["https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "https://drive.usercontent.google.com/download?id=1AbCdEfGhIjKlMnOpQrStUvWxYz012345&export=download&confirm=t"],
+    ["https://www.dropbox.com/scl/fi/abc123/film.mp4?rlkey=k9z&dl=0", "https://www.dropbox.com/scl/fi/abc123/film.mp4?rlkey=k9z&raw=1"],
+    ["https://dropbox.com/s/abc123/film.mp4?dl=0", "https://www.dropbox.com/s/abc123/film.mp4?raw=1"],
+  ])("plays %s straight from the file", (input, url) => {
+    const r = parseVideoInput(input);
+    expect(r.ok && r.source).toEqual({ kind: "html5", url });
+    // Peers re-check every URL they receive: the converted one must come back unchanged.
+    const again = parseVideoInput(url);
+    expect(again.ok && again.source).toEqual({ kind: "html5", url });
+  });
+
+  it("explains Drive and Dropbox folder links", () => {
+    expect(parseVideoInput("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345").ok).toBe(false);
+    expect(parseVideoInput("https://www.dropbox.com/scl/fo/abc123/xyz?rlkey=k").ok).toBe(false);
+  });
+
   it("rejects non-web schemes and empty input", () => {
     expect(parseVideoInput("javascript:alert(1)").ok).toBe(false);
     expect(parseVideoInput("  ").ok).toBe(false);

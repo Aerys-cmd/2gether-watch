@@ -5,6 +5,7 @@
   import { canShareFile } from "../lib/player/file";
   import { parseVideoInput } from "../lib/player/source";
   import { canShareScreen } from "../lib/media/local";
+  import { VoiceActivity } from "../lib/media/voice";
   import { colorsFor } from "../lib/room/colors";
   import { track } from "../lib/room/analytics";
   import { t, currentLang } from "../lib/i18n/index.svelte";
@@ -147,6 +148,12 @@
   }
   const selfRole = $derived({ owner: room.isOwner, granted: room.control.locked && !room.isOwner && room.canControl });
   function toggleLock() { room.roomControl(room.control.locked ? "unlock" : "lock"); }
+  // While someone talks, the film steps back so voices aren't drowned (ducking).
+  let talking = $state(false);
+  const voiceActivity = new VoiceActivity(v => (talking = v));
+  const remoteMics = $derived(room.present.map(p => p.tracks.mic).filter((t): t is MediaStreamTrack => !!t));
+  $effect(() => voiceActivity.setTracks(remoteMics));
+  onDestroy(() => voiceActivity.destroy());
   // Each voice plays at this listener's level for that person; a shared screen's sound follows the video's.
   const remoteAudio = $derived(room.present.flatMap(p => {
     const items: AudioItem[] = [];
@@ -373,7 +380,7 @@
     {/if}
 
     <div class="stage-wrap" class:gone={phoneInviteMode} bind:this={wrapEl}>
-      <Stage bind:this={stage} {room} {phone} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} onMixer={() => openMixer("stage")} chatHidden={!chatVisible} onToggleChat={toggleChat}
+      <Stage bind:this={stage} {room} {phone} ducked={talking} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} onMixer={() => openMixer("stage")} chatHidden={!chatVisible} onToggleChat={toggleChat}
         {cinema} onToggleCinema={phone ? null : toggleCinema} onToggleFullscreen={phone ? togglePhoneFull : toggleFullscreen} fullscreen={phone ? phoneFull : fullscreen}>
         {#snippet overlay()}
           {#if cinema}

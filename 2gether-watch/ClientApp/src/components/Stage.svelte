@@ -9,14 +9,17 @@
   import type { Room } from "../lib/room/room.svelte";
   import { mixer } from "../lib/audio/mixer.svelte";
 
-  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, onMixer = null }:
+  let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, onMixer = null, ducked = false }:
     { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
       /** Desktop "cinema" layout: the room owns fullscreen and floats chat and cameras over the video. */
       cinema?: boolean; onToggleCinema?: (() => void) | null; onToggleFullscreen?: (() => void) | null; fullscreen?: boolean;
       overlay?: Snippet | null; onNext?: (() => void) | null;
       /** Opens this listener's sound mixer (video and each voice). */
-      onMixer?: (() => void) | null } = $props();
+      onMixer?: (() => void) | null;
+      /** Someone in the room is talking: play the film quieter. */
+      ducked?: boolean } = $props();
 
+  const DUCKED_VOLUME = 0.35;
   let stageEl: HTMLElement | undefined = $state();
   let ytEl: HTMLElement | undefined = $state();
   let embedEl: HTMLElement | undefined = $state();
@@ -59,7 +62,7 @@
   $effect(() => {
     const silent = muted || screenActive || sync.autoMuted;
     void sync.source; // a new video means a new player
-    const volume = mixer.film.volume;
+    const volume = mixer.film.volume * (ducked ? DUCKED_VOLUME : 1);
     room.engine.player?.setVolume(volume, silent);
   });
 
@@ -148,7 +151,7 @@
   onpointerdown={e => { if (reactOpen && !(e.target as HTMLElement).closest?.(".reactwrap")) reactOpen = false; }}
   onkeydown={e => { if (reactOpen && e.key === "Escape") reactOpen = false; }} />
 
-<div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label={t("video")} data-testid="stage">
+<div class="stage" class:phone class:cinema data-ducked={ducked} bind:this={stageEl} onpointermove={poke} role="region" aria-label={t("video")} data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
   <div class="surface" class:hidden={!sync.source || sync.source.kind !== "youtube"}><div class="yt" bind:this={ytEl}></div></div>
   <div class="surface" class:hidden={!sync.source || sync.source.kind === "youtube" || sync.source.kind === "html5" || sync.source.kind === "file"}><div class="embed" bind:this={embedEl}></div></div>

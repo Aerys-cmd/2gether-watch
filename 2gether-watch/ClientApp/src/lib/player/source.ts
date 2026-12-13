@@ -48,7 +48,36 @@ export function parseVideoInput(raw: string): ParseResult {
   if (host === "soundcloud.com" || host === "www.soundcloud.com" || host === "m.soundcloud.com" || host === "on.soundcloud.com") return soundcloud(url);
   if (host === "dailymotion.com" || host === "www.dailymotion.com" || host === "dai.ly")
     return { ok: false, error: t("src.dailymotion") };
+  if (host === "drive.google.com" || host === "docs.google.com") return googleDrive(url);
+  if (host === "dropbox.com" || host === "www.dropbox.com") return dropbox(url);
   return { ok: true, source: { kind: "html5", url: url.href } };
+}
+
+const DRIVE_ID = /^[A-Za-z0-9_-]{20,100}$/;
+
+/**
+ * Google Drive share links (drive.google.com/file/d/ID/view, open?id=ID) become the file's own
+ * download address, played by our <video>. The file must be shared "Anyone with the link";
+ * `confirm=t` skips the "can't scan for viruses" page Drive puts in front of big files.
+ */
+function googleDrive(url: URL): ParseResult {
+  const parts = url.pathname.split("/").filter(Boolean);
+  const i = parts.indexOf("d");
+  const id = (i >= 0 ? parts[i + 1] : null) ?? url.searchParams.get("id");
+  if (parts.includes("folders") || !id || !DRIVE_ID.test(id)) return { ok: false, error: t("src.driveOne") };
+  return { ok: true, source: { kind: "html5", url: `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t` } };
+}
+
+/** Dropbox share links play straight from Dropbox once `raw=1` asks for the file, not its page. */
+function dropbox(url: URL): ParseResult {
+  const parts = url.pathname.split("/").filter(Boolean);
+  const file = parts[0] === "s" || (parts[0] === "scl" && parts[1] === "fi");
+  if (!file) return { ok: false, error: t("src.dropboxOne") };
+  const out = new URL(`https://www.dropbox.com${url.pathname}`);
+  const rlkey = url.searchParams.get("rlkey");
+  if (rlkey) out.searchParams.set("rlkey", rlkey);
+  out.searchParams.set("raw", "1");
+  return { ok: true, source: { kind: "html5", url: out.href } };
 }
 
 function vimeo(url: URL): ParseResult {
