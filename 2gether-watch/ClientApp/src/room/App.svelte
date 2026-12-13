@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { Room } from "../lib/room/room.svelte";
-  import { createAdapter } from "../lib/player/hosts";
+  import { createAdapter, hosts } from "../lib/player/hosts";
+  import { canShareFile } from "../lib/player/file";
   import { parseVideoInput } from "../lib/player/source";
   import { canShareScreen } from "../lib/media/local";
   import { colorsFor } from "../lib/room/colors";
@@ -31,9 +32,10 @@
   let { roomId }: { roomId: string } = $props();
 
   // svelte-ignore state_referenced_locally
-  const room = new Room(roomId, { createAdapter });
+  const room = new Room(roomId, { createAdapter, videoElement: () => hosts.video });
   const inviteUrl = `${location.origin}${location.pathname}`;
   const screenShareSupported = canShareScreen();
+  const fileShareSupported = canShareFile();
   // "Back to home" lands on the homepage in the room's language.
   const homeHref = $derived(currentLang() === "en" ? "/" : `/${currentLang()}`);
 
@@ -116,7 +118,8 @@
   }
   const selfRole = $derived({ owner: room.isOwner, granted: room.control.locked && !room.isOwner && room.canControl });
   function toggleLock() { room.roomControl(room.control.locked ? "unlock" : "lock"); }
-  const remoteAudio = $derived(room.present.flatMap(p => [p.tracks.mic, p.tracks.screenAudio].filter((t): t is MediaStreamTrack => !!t)));
+  // A shared file's sound comes on the screen-audio lane too, but plays in the player (volume, mute, autoplay).
+  const remoteAudio = $derived(room.present.flatMap(p => [p.tracks.mic, p.screen ? p.tracks.screenAudio : null].filter((t): t is MediaStreamTrack => !!t)));
   const phoneInviteMode = $derived(phone && alone && !room.sync.source && !room.local.screen);
 
   // Floating panels are sized against the video area.
@@ -182,6 +185,11 @@
     room.loadVideo(s);
     videoOpen = false;
   }
+
+  async function pickFile(f: File) {
+    if (!(await room.shareFile(f))) videoOpen = false;
+  }
+  const onPickFile = fileShareSupported ? pickFile : null;
 
   function enqueue(s: VideoSource) {
     void room.addToQueue(s);
@@ -279,7 +287,7 @@
         <div class="divider-h"></div>
         <div class="what">
           <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
-          <VideoPicker onLoad={load} />
+          <VideoPicker onLoad={load} {onPickFile} />
           <p class="hint">{t("hint.syncs")}{screenShareSupported ? "" : " " + t("hint.screenFromComputer")}</p>
         </div>
       </div>
@@ -332,13 +340,13 @@
               <div class="divider-h"></div>
               <div class="what">
                 <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
-                <VideoPicker onLoad={load} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
+                <VideoPicker onLoad={load} {onPickFile} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
               </div>
             </div>
           {:else}
             <div class="nothing">
               <strong>{t("nothingPlaying")}</strong>
-              <VideoPicker onLoad={load} compact={phone} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
+              <VideoPicker onLoad={load} {onPickFile} compact={phone} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
             </div>
           {/if}
         {/snippet}
@@ -484,7 +492,7 @@
 
 <Sheet bind:open={videoOpen} title={room.sync.source ? t("changeVideo") : t("pickVideo")}>
   {#if room.canControl}
-    <VideoPicker onLoad={load} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
+    <VideoPicker onLoad={load} {onPickFile} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
     <p class="hint">{room.sync.source ? t("hint.queueOrPlay") : room.control.locked ? t("hint.syncs") : t("hint.syncsAnyone")}</p>
   {:else}
     <p class="hint locked-hint" data-testid="locked-hint"><Icon name="lock" size={16} />{t("hint.locked", { host: room.hostName })}</p>

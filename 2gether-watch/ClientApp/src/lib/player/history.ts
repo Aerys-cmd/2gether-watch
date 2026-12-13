@@ -21,7 +21,7 @@ export function parseHistory(value: unknown): HistoryItem[] | null {
     if (typeof raw !== "object" || raw === null) continue;
     const r = raw as Record<string, unknown>;
     const source = typeof r.url === "string" ? sourceFromUrl(r.url) : null;
-    if (!source || seen.has(source.url)) continue;
+    if (!source || source.kind === "file" || seen.has(source.url)) continue;
     seen.add(source.url);
     const at = typeof r.at === "number" && Number.isFinite(r.at) ? r.at : 0;
     out.push({ url: source.url, title: fallbackTitle(source), at });

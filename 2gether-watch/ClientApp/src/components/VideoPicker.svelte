@@ -3,8 +3,17 @@
   import Icon from "./Icon.svelte";
   import { parseVideoInput, type VideoSource } from "../lib/player/source";
 
-  let { onLoad, onQueue = null, onShareScreen = null, compact = false, autofocus = false }:
-    { onLoad: (s: VideoSource) => void; onQueue?: ((s: VideoSource) => void) | null; onShareScreen?: (() => void) | null; compact?: boolean; autofocus?: boolean } = $props();
+  let { onLoad, onQueue = null, onShareScreen = null, onPickFile = null, compact = false, autofocus = false }:
+    { onLoad: (s: VideoSource) => void; onQueue?: ((s: VideoSource) => void) | null; onShareScreen?: (() => void) | null;
+      /** Play a file from this device for everyone (streamed, not uploaded). */
+      onPickFile?: ((f: File) => void) | null; compact?: boolean; autofocus?: boolean } = $props();
+
+  let fileEl: HTMLInputElement | undefined = $state();
+  function picked() {
+    const f = fileEl?.files?.[0];
+    if (fileEl) fileEl.value = ""; // picking the same file again should fire again
+    if (f) onPickFile?.(f);
+  }
 
   let value = $state("");
   let error = $state<string | null>(null);
@@ -38,8 +47,16 @@
     {/if}
   </div>
   {#if error}<p class="field-error" id="{id}-err" role="alert">{error}</p>{/if}
-  {#if onShareScreen}
-    <button type="button" class="link" onclick={onShareScreen}><Icon name="screen" size={16} />{t("picker.orScreen")}</button>
+  {#if onShareScreen || onPickFile}
+    <div class="links">
+      {#if onPickFile}
+        <input bind:this={fileEl} type="file" accept="video/*,audio/*,.mkv,.mov" class="sr-only" tabindex="-1" aria-hidden="true" onchange={picked} data-testid="file-input" />
+        <button type="button" class="link" onclick={() => fileEl?.click()} title={t("picker.fileTitle")} data-testid="pick-file"><Icon name="film" size={16} />{t("picker.orFile")}</button>
+      {/if}
+      {#if onShareScreen}
+        <button type="button" class="link" onclick={onShareScreen}><Icon name="screen" size={16} />{t("picker.orScreen")}</button>
+      {/if}
+    </div>
   {/if}
 </form>
 
@@ -49,8 +66,8 @@
   .row .field { flex-grow: 1; height: 48px; }
   .row .btn { height: 48px; }
   .compact .row .field, .compact .row .btn { height: 44px; }
-  .link {
-    align-self: center; height: 44px; border: 0; background: transparent; color: var(--text-2);
+  .links { display: flex; justify-content: center; flex-wrap: wrap; column-gap: 16px; }
+  .link { height: 44px; border: 0; background: transparent; color: var(--text-2);
     display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500;
   }
   .link:hover { color: var(--text); }

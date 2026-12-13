@@ -86,6 +86,14 @@ public sealed class RoomMemory(TimeProvider time)
                     case "load":
                     case "tick":
                         if (url is null) return;
+                        if (url.StartsWith("local:", StringComparison.Ordinal))
+                        {
+                            // A file streamed from someone's device: it can't be replayed or picked again
+                            // later, and its name stays out of the room's memory.
+                            e.Url = null;
+                            e.Playing = false;
+                            break;
+                        }
                         e.Watched(url, now);
                         e.Url = url;
                         e.Time = t ?? 0;

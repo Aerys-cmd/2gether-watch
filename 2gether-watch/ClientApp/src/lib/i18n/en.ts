@@ -223,6 +223,15 @@ const en = {
   "picker.playNow": "Play now",
   "picker.load": "Load",
   "picker.orScreen": "or share your screen",
+  "picker.orFile": "or play a file from your device",
+  "picker.fileTitle": "Streams from this device to everyone here. Nothing is uploaded.",
+  "file.youShare": "Playing {file} from your device. Keep this tab open.",
+  "file.sharedBy": "{name} is playing {file} from their device",
+  "file.waiting": "Waiting for {name}'s video…",
+  "file.ownerLeft": "The person playing this file left the room.",
+  "file.reloaded": "Your file stopped when the page reloaded. Pick it again.",
+  "file.unsupported": "This browser can't play a file for others. Try Chrome, Edge or Firefox on a computer, or Chrome on Android.",
+  "file.cantPlay": "This browser can't play that file. MP4 (H.264) and WebM work best.",
 
   // Link parsing
   "src.empty": "Paste a link to a video.",

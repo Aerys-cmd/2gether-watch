@@ -26,16 +26,28 @@ export const canShareScreen = (): boolean => typeof navigator.mediaDevices?.getD
  * permission prompts before anyone has joined cost more visitors than they gain.
  */
 export class LocalMedia {
+  /** What the lanes send: our devices, and on the screen lanes a shared file unless a screen share is on. */
   tracks: LaneTracks = emptyLanes();
   micOn = false;
+  private own: LaneTracks = emptyLanes();
+  private file: { video: MediaStreamTrack | null; audio: MediaStreamTrack | null } = { video: null, audio: null };
 
   constructor(private readonly onChange: (tracks: LaneTracks) => void) {}
 
-  get cameraOn(): boolean { return !!this.tracks.camera; }
-  get screenOn(): boolean { return !!this.tracks.screen; }
+  get cameraOn(): boolean { return !!this.own.camera; }
+  get screenOn(): boolean { return !!this.own.screen; }
+  get fileOn(): boolean { return !!(this.file.video || this.file.audio); }
+
+  /** A local file we play for the room (or nulls when it stops). A screen share, while on, goes first. */
+  setFile(video: MediaStreamTrack | null, audio: MediaStreamTrack | null): void {
+    if (this.file.video === video && this.file.audio === audio) return;
+    this.file = { video, audio };
+    this.set({});
+    this.emit();
+  }
 
   async toggleMic(): Promise<void> {
-    const t = this.tracks.mic;
+    const t = this.own.mic;
     if (t && t.readyState === "live") {
       t.enabled = !t.enabled;
       this.micOn = t.enabled;
@@ -54,8 +66,8 @@ export class LocalMedia {
   }
 
   async toggleCamera(): Promise<void> {
-    if (this.tracks.camera) {
-      this.tracks.camera.stop();
+    if (this.own.camera) {
+      this.own.camera.stop();
       this.set({ camera: null });
       this.emit();
       return;
@@ -67,13 +79,13 @@ export class LocalMedia {
       throw explain(err, "camera");
     }
     const track = stream.getVideoTracks()[0] ?? null;
-    if (track) track.onended = () => { if (this.tracks.camera === track) { this.set({ camera: null }); this.emit(); } };
+    if (track) track.onended = () => { if (this.own.camera === track) { this.set({ camera: null }); this.emit(); } };
     this.set({ camera: track });
     this.emit();
   }
 
   async toggleScreen(): Promise<void> {
-    if (this.tracks.screen) {
+    if (this.own.screen) {
       this.stopScreen();
       return;
     }
@@ -94,21 +106,29 @@ export class LocalMedia {
   }
 
   stopAll(): void {
-    for (const t of Object.values(this.tracks)) t?.stop();
+    for (const t of Object.values(this.own)) t?.stop();
+    this.own = emptyLanes();
+    this.file = { video: null, audio: null }; // the player owns these; it stops them itself
     this.tracks = emptyLanes();
     this.micOn = false;
     this.emit();
   }
 
   private stopScreen(): void {
-    this.tracks.screen?.stop();
-    this.tracks.screenAudio?.stop();
+    this.own.screen?.stop();
+    this.own.screenAudio?.stop();
     this.set({ screen: null, screenAudio: null });
     this.emit();
   }
 
   private set(patch: Partial<LaneTracks>): void {
-    this.tracks = { ...this.tracks, ...patch };
+    this.own = { ...this.own, ...patch };
+    const screen = !!this.own.screen;
+    this.tracks = {
+      ...this.own,
+      screen: screen ? this.own.screen : this.file.video,
+      screenAudio: screen ? this.own.screenAudio : this.file.audio,
+    };
   }
 
   private emit(): void { this.onChange(this.tracks); }

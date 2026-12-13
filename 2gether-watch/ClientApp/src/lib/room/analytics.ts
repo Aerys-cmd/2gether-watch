@@ -84,4 +84,4 @@ export function crossedMilestones(before: number, after: number): number[] {
 }
 
 /** Where a video change came from, for `video_loaded`. */
-export type VideoVia = "picker" | "homepage" | "chat" | "history" | "queue" | "auto_next";
+export type VideoVia = "picker" | "homepage" | "chat" | "history" | "queue" | "auto_next" | "file";

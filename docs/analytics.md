@@ -42,7 +42,9 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `signaling_reconnect` | (none) — lost the server connection |
 | `signaling_reconnected` | `offline_s` |
 | `room_full`, `room_kicked` | (none) |
-| `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5), `via` (picker / homepage / chat / history / queue / auto_next), `nth`, `peers` |
+| `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5 / file), `via` (picker / homepage / chat / history / queue / auto_next / file), `nth`, `peers` |
+| `file_shared` | `peers`, `length_min`, `size_mb` — someone played a file from their device (streamed, never uploaded; no file name) |
+| `file_share_failed` | `reason` (unsupported — no `captureStream`, e.g. iOS Safari / cant_play — the browser can't decode it) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind` |
@@ -73,7 +75,8 @@ Event parameters don't appear in standard reports until they are registered.
    `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`, `to`.
    Scope *User*: `room_visits`, `watched_together`, `ui_lang`.
 2. **Custom metrics** (scope *Event*, unit *Standard*, or *Seconds* where it says `_s`):
-   `together_s`, `watch_s`, `duration_s`, `wait_s`, `connect_s`, `offline_s`, `max_peers`, `videos`, `chats`, `secs_on_page`.
+   `together_s`, `watch_s`, `duration_s`, `wait_s`, `connect_s`, `offline_s`, `max_peers`, `videos`, `chats`, `secs_on_page`,
+   `length_min`, `size_mb`.
 3. **Admin → Events → Mark as key event:** `room_created`, `first_peer_joined`, `watch_together`.
 4. **Explore → Funnel exploration**, open funnel, steps:
    `room_created` → `invite_copied` *or* `invite_shared` → `first_peer_joined` → `video_loaded` → `watch_together` (minutes = 5).
