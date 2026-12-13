@@ -10,7 +10,7 @@ const clip = fs.readFileSync(path.join(__dirname, "..", "fixtures", "clip.webm")
 const roomUrl = () => `/room/e2e-history-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function join(browser, url, name) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ reducedMotion: "reduce", reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
   await page.route("https://fixtures.2gether.test/**", r => r.fulfill({ status: 200, contentType: "video/webm", body: clip }));

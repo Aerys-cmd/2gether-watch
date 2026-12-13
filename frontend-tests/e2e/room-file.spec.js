@@ -9,7 +9,7 @@ const FILM = path.join(__dirname, "..", "fixtures", "film-with-sound.webm");
 const roomUrl = () => `/room/e2e-file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function join(browser, url, name, init) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ reducedMotion: "reduce", reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
   if (init) await page.addInitScript(init);

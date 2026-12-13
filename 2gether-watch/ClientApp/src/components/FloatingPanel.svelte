@@ -3,6 +3,8 @@
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import { clampBox, type Box } from "../lib/ui/layout";
+  import { pop } from "../lib/ui/motion";
+  import { quintOut } from "svelte/easing";
 
   /** A panel that floats over the video: drag it by its header, resize it from the corner. */
   let { box, bounds, title, onChange, onClose = null, children, actions = null, testid }:
@@ -38,7 +40,7 @@
   }
 </script>
 
-<section class="float" class:active={mode !== null} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px"
+<section class="float" class:active={mode !== null} transition:pop={{ scale: 0.94, duration: 240, easing: quintOut }} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px"
   aria-label={title} data-testid={testid}>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
   <header onpointerdown={e => down(e, "move")} onpointermove={move} onpointerup={up} onpointercancel={up}
@@ -61,6 +63,7 @@
     background: rgba(14, 13, 11, 0.78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); overflow: hidden;
   }
+  .float { transition: box-shadow var(--t-med); }
   .float.active { box-shadow: 0 0 0 2px var(--accent), 0 10px 40px rgba(0, 0, 0, 0.5); }
   header { display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 4px 0 12px; cursor: grab; touch-action: none; flex-shrink: 0; user-select: none; }
   .active header { cursor: grabbing; }

@@ -423,6 +423,18 @@
             }, { threshold: 0.5 }).observe(demoVideo);
         }
 
+        // Sections rise into view as they scroll in (skipped with reduced motion; content is never hidden without script).
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+            const groups = [".demo-copy", ".demo-video", ".how > h2", ".steps > li", ".split > h2", ".feats > li", ".faq > div", ".join"];
+            const items = [];
+            for (const sel of groups) document.querySelectorAll(sel).forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--d", Math.min(i, 6) * 70 + "ms"); items.push(el); });
+            document.documentElement.classList.add("reveal-on");
+            const io = new IntersectionObserver(entries => {
+                for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add("in"); io.unobserve(entry.target); }
+            }, { rootMargin: "0px 0px -8% 0px" });
+            items.forEach(el => io.observe(el));
+        }
+
         // Install (PWA). Chrome/Edge/Android: our own button over the browser's prompt.
         // iPhone/iPad have no prompt, so we show the two taps instead. Hidden once installed.
         const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;

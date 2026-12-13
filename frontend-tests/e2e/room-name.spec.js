@@ -5,7 +5,7 @@ const { test, expect, devices } = require("@playwright/test");
 const roomUrl = () => `/room/e2e-name-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function join(browser, url, name, options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1366, height: 760 }, ...options });
+  const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1366, height: 760 }, ...options });
   const page = await context.newPage();
   if (name) await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
   await page.goto(url);

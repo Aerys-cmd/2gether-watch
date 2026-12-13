@@ -2,6 +2,7 @@
   import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import { ago, type HistoryItem } from "../lib/player/history";
+  import { flip, rise, fade } from "../lib/ui/motion";
 
   let { items, current = null, onPlay, onQueue = null, readonly = false }:
     { items: HistoryItem[]; current?: string | null; onPlay: (url: string) => void;
@@ -30,7 +31,7 @@
   <ul class="history" data-testid="history">
     {#each shown as item (item.url)}
       {@const th = thumb(item.url)}
-      <li data-testid="history-item">
+      <li animate:flip in:rise={{ y: -6 }} out:fade={{ duration: 140 }} data-testid="history-item">
         <div class="thumb">{#if th}<img src={th} alt="" loading="lazy" />{:else}<Icon name="film" size={18} />{/if}</div>
         <div class="meta">
           <span class="title" title={item.title}>{item.title}</span>
@@ -52,6 +53,7 @@
 <style>
   .empty { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  li { transition: background-color var(--t-fast); }
   li { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 10px; }
   li:hover { background: var(--raise); }
   .thumb { width: 64px; aspect-ratio: 16 / 9; border-radius: 6px; background: var(--raise); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--muted); flex-shrink: 0; }

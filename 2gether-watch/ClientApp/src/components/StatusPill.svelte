@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../lib/i18n/index.svelte";
   import type { RoomStatus } from "../lib/room/room.svelte";
+  import { fade } from "../lib/ui/motion";
 
   let { status, compact = false }: { status: RoomStatus; compact?: boolean } = $props();
 
@@ -20,7 +21,7 @@
 </script>
 
 <div class="pill" class:compact role="status" aria-live="polite" data-testid="status" data-status={status.kind}>
-  <span class="dot {view.tone}"></span><span class="label">{view.label}</span>
+  <span class="dot {view.tone}"></span>{#key view.label}<span class="label" in:fade={{ duration: 240 }}>{view.label}</span>{/key}
 </div>
 
 <style>
@@ -31,6 +32,9 @@
   }
   .label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .compact { font-size: 12px; padding: 5px 10px; }
+  .dot { transition: background-color var(--t-med); }
+  .dot.ok { animation: settle 0.5s var(--ease-spring); }
+  @keyframes settle { from { transform: scale(1.8); } }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
   .ok { background: var(--ok); }
   .warn { background: var(--warn); animation: pulse 1.4s ease-in-out infinite; }

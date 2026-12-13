@@ -2,6 +2,7 @@
   import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import type { RoomStatus } from "../lib/room/room.svelte";
+  import { rise } from "../lib/ui/motion";
 
   let { status, onRetry, onResync, noCall = [] }:
     { status: RoomStatus; onRetry: () => void; onResync: () => void; noCall?: string[] } = $props();
@@ -11,29 +12,29 @@
 </script>
 
 {#if status.kind === "peer-reconnecting"}
-  <div class="banner" role="status" data-testid="banner">
-    <span class="ico warn"><Icon name="refresh" size={18} /></span>
+  <div class="banner" in:rise={{ y: -10 }} role="status" data-testid="banner">
+    <span class="ico warn spin"><Icon name="refresh" size={18} /></span>
     <span class="text">{t("banner.peerReconnecting", { names: status.names.join(", ") })} {status.names.length === 1 ? t("banner.othersFine") : ""}</span>
   </div>
 {:else if status.kind === "reconnecting"}
-  <div class="banner" role="status" data-testid="banner">
-    <span class="ico warn"><Icon name="refresh" size={18} /></span>
+  <div class="banner" in:rise={{ y: -10 }} role="status" data-testid="banner">
+    <span class="ico warn spin"><Icon name="refresh" size={18} /></span>
     <span class="text">{t("banner.reconnecting")}</span>
   </div>
 {:else if status.kind === "offline"}
-  <div class="banner" role="alert" data-testid="banner">
-    <span class="ico bad"><Icon name="refresh" size={18} /></span>
+  <div class="banner" in:rise={{ y: -10 }} role="alert" data-testid="banner">
+    <span class="ico bad spin"><Icon name="refresh" size={18} /></span>
     <span class="text">{t("banner.offline", { n: status.attempt })}</span>
     <button class="btn small" onclick={onRetry}>{t("banner.retry")}</button>
   </div>
 {:else if status.kind === "blocked"}
-  <div class="banner" role="alert" data-testid="banner">
+  <div class="banner" in:rise={{ y: -10 }} role="alert" data-testid="banner">
     <span class="ico warn"><Icon name="alert" size={18} /></span>
     <span class="text">{t("banner.blocked")}</span>
     <button class="btn small primary" onclick={onResync}>{t("banner.resync")}</button>
   </div>
 {:else if noCall.length && noCallKey !== dismissed}
-  <div class="banner" role="status" data-testid="banner-nocall">
+  <div class="banner" in:rise={{ y: -10 }} role="status" data-testid="banner-nocall">
     <span class="ico warn"><Icon name="camoff" size={18} /></span>
     <span class="text">{t("banner.noCall", { names: noCall.join(", ") })}</span>
     <button class="btn small" onclick={() => (dismissed = noCallKey)}>{t("banner.gotIt")}</button>
@@ -49,5 +50,7 @@
   .text { flex-grow: 1; }
   .ico { display: flex; }
   .warn { color: var(--warn); }
+  .spin :global(svg) { animation: turn 1.6s linear infinite; }
+  @keyframes turn { to { transform: rotate(360deg); } }
   .bad { color: var(--bad); }
 </style>

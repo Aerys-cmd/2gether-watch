@@ -10,7 +10,7 @@ const serveClip = route => route.fulfill({ status: 200, contentType: "video/webm
 const roomUrl = () => `/room/e2e-host-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function join(browser, url, name) {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ reducedMotion: "reduce", reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
   await page.route(CLIP_URL, serveClip);
