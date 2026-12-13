@@ -22,6 +22,8 @@
   import Queue from "../components/Queue.svelte";
   import History from "../components/History.svelte";
   import { sourceFromUrl } from "../lib/player/source";
+  import { fallbackTitle } from "../lib/player/queue";
+  import { inviteLink } from "../lib/room/invite";
   import type { VideoSource } from "../lib/player/source";
   import type { Peer } from "../lib/room/room.svelte";
   import Splitter from "../components/Splitter.svelte";
@@ -32,7 +34,14 @@
 
   // svelte-ignore state_referenced_locally
   const room = new Room(roomId, { createAdapter });
-  const inviteUrl = `${location.origin}${location.pathname}`;
+  // Carries the inviter's language so the link's preview card speaks it (see Room.cshtml).
+  const inviteUrl = $derived(inviteLink(location.origin, location.pathname, currentLang()));
+  // The current video's real title (not "YouTube video abc…"), for the invite message.
+  const videoTitle = $derived.by(() => {
+    const s = room.sync.source;
+    const title = s ? room.history.find(h => h.url === s.url)?.title : null;
+    return s && title && title !== fallbackTitle(s) ? title : null;
+  });
   const screenShareSupported = canShareScreen();
   // "Back to home" lands on the homepage in the room's language.
   const homeHref = $derived(currentLang() === "en" ? "/" : `/${currentLang()}`);
@@ -264,7 +273,7 @@
   <main class="main">
     {#if phoneInviteMode}
       <div class="phone-invite">
-        <InviteCard url={inviteUrl} />
+        <InviteCard url={inviteUrl} title={videoTitle} />
         <div class="divider-h"></div>
         <div class="what">
           <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
@@ -317,7 +326,7 @@
         {#snippet empty()}
           {#if alone && !phone}
             <div class="desk-empty">
-              <InviteCard url={inviteUrl} />
+              <InviteCard url={inviteUrl} title={videoTitle} />
               <div class="divider-h"></div>
               <div class="what">
                 <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
@@ -369,7 +378,7 @@
       </div>
       <div class="panel">
         {#if alone}
-          <InviteCard url={inviteUrl} variant="inline" />
+          <InviteCard url={inviteUrl} title={videoTitle} variant="inline" />
         {:else}
           <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {colorOf} />
         {/if}
@@ -464,7 +473,7 @@
 <LeaveDialog bind:open={leaveOpen} others={room.present.map(p => p.name)} onLeave={leave} />
 
 <Sheet bind:open={inviteOpen} title={t("invite.sheetTitle")}>
-  <InviteCard url={inviteUrl} variant="inline" waiting={false} />
+  <InviteCard url={inviteUrl} title={videoTitle} variant="inline" waiting={false} />
 </Sheet>
 
 <Sheet bind:open={videoOpen} title={room.sync.source ? t("changeVideo") : t("pickVideo")}>

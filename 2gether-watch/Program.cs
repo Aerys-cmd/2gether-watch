@@ -59,6 +59,12 @@ builder.Services.AddRazorPages(o =>
 builder.Services.AddSingleton(System.Text.Encodings.Web.HtmlEncoder.Create(System.Text.Unicode.UnicodeRanges.All));
 
 builder.Services.AddSingleton(sp => new RoomMemory(sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHttpClient(RoomPreview.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(4);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("2getherWatch-preview/1.0");
+});
+builder.Services.AddSingleton<RoomPreview>();
 builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<ILogger<RoomManager>>(), sp.GetRequiredService<RoomMemory>(), sp.GetRequiredService<TimeProvider>()));
 
 builder.Services.AddSingleton(sp =>
