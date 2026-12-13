@@ -89,6 +89,8 @@ const en = {
   "banner.retry": "Retry now",
   "banner.blocked": "The room is playing. Your browser needs one tap to join in.",
   "banner.resync": "Resync",
+  "banner.noCall": "Cameras and voice couldn't connect with {names}; their network may block it. Video sync and chat still work.",
+  "banner.gotIt": "Got it",
   "status.connecting": "Connecting…",
   "status.connected": "Connected",
   "status.inSync": "In sync · {n}",

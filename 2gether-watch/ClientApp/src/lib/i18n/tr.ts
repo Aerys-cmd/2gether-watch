@@ -81,6 +81,8 @@ const tr: Messages = {
   "banner.retry": "Şimdi dene",
   "banner.blocked": "Odada video oynuyor. Katılmak için tarayıcın bir dokunuş istiyor.",
   "banner.resync": "Eşitle",
+  "banner.noCall": "{names} ile kamera ve ses bağlantısı kurulamadı; ağları buna izin vermiyor olabilir. Video senkronu ve sohbet çalışmaya devam ediyor.",
+  "banner.gotIt": "Tamam",
   "status.connecting": "Bağlanıyor…",
   "status.connected": "Bağlandı",
   "status.inSync": "Senkron · {n}",
