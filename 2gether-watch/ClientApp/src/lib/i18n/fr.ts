@@ -100,6 +100,7 @@ const fr: Messages = {
   "chat.placeholder": "Écrire à tout le monde…",
   "chat.send": "Envoyer",
   "chat.joined": "{name} est arrivé",
+  "chat.here": "{name} est là",
   "chat.left": "{name} est parti",
   "chat.locked": "Le lecteur est verrouillé : seuls l’hôte et les personnes choisies peuvent le contrôler",
   "chat.unlocked": "Le lecteur est déverrouillé : tout le monde peut le contrôler",

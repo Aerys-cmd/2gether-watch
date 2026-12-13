@@ -164,7 +164,8 @@
       </button>
     {/if}
 
-    {#if chip && controlsVisible}
+    <!-- The unmute pill owns the top of the video; two pills there collide on a phone. -->
+    {#if chip && controlsVisible && !(sync.autoMuted && sync.playing)}
       <div class="chip"><Icon name={chip.icon} size={phone ? 12 : 14} />{chip.text}</div>
     {/if}
 
@@ -270,6 +271,7 @@
     background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; border: 0; cursor: pointer;
     box-shadow: 0 6px 24px rgb(0 0 0 / .45);
   }
+  .phone .unmute { top: 10px; padding: 7px 14px; font-size: 14px; white-space: nowrap; }
   .hit { position: absolute; inset: 0; background: transparent; border: 0; z-index: 1; cursor: pointer; }
   .hit:focus-visible { outline-offset: -4px; }
   .empty {

@@ -100,6 +100,7 @@ const tr: Messages = {
   "chat.placeholder": "Herkese yaz…",
   "chat.send": "Gönder",
   "chat.joined": "{name} katıldı",
+  "chat.here": "{name} odada",
   "chat.left": "{name} ayrıldı",
   "chat.locked": "Oynatıcı kilitlendi: yalnızca oda sahibi ve seçtiği kişiler kontrol edebilir",
   "chat.unlocked": "Oynatıcının kilidi açıldı: herkes kontrol edebilir",
