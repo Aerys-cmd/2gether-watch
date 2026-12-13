@@ -3,6 +3,7 @@ title: Looking for a Watch2Gether Self-Hosted Alternative?
 description: Watch2Gether is closed source and SaaS-only. If you specifically want to self-host a watch party server, here's an open-source option built for it.
 keyword: watch2gether self hosted alternative
 date: 2026-08-07
+category: self-host
 published: true
 ---
 

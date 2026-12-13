@@ -1,4 +1,38 @@
-# 2gether Watch Content Plan — Phase 1
+# 2gether Watch Content Plan — Phase 2 (from 2026-12-16)
+
+Goal: more organic traffic. One post every 4 days, alternating Turkish and English (decided by Recep 2026-12-13). Q&A shape: H2s are the questions people search, and every post ends with an `## FAQ` (EN) or `## SSS` (TR) section whose H3 questions become FAQPage structured data.
+
+## How scheduling works
+
+- English posts: `2gether-watch/Content/blog/<slug>.md` → `/blog/<slug>`. Turkish posts: `Content/blog/tr/<slug>.md` → `/tr/blog/<slug>`.
+- Front-matter: `title`, `description` (50-200 chars), `keyword`, `date` (publish day, UTC), `updated` (optional), `category` (`guide` | `compare` | `self-host`), `translation` (slug of the same post in the other language, optional), `image` (optional), `published`.
+- A post whose `date` is in the future is hidden from the index, sitemap, RSS and related links until that day, with no redeploy. Its own URL works for review but says noindex.
+- `BlogContentTests` fails CI on a bad front-matter, a one-way translation, or an internal `/blog/...` link to a missing post.
+- The room UI is English; Turkish posts name the English buttons (Start a room, Pick a video, Load, Add to queue, Invite).
+
+## Schedule
+
+| Date | Lang | Slug | Keyword | Type | Pair |
+|---|---|---|---|---|---|
+| 2026-12-16 | TR | arkadaslarla-online-film-izleme | arkadaşlarla online film izleme | guide | |
+| 2026-12-20 | EN | virtual-movie-night | how to host a virtual movie night | guide | online-film-gecesi-nasil-yapilir |
+| 2026-12-24 | TR | uzak-mesafe-sevgiliyle-film-izleme | sevgiliyle uzaktan film izleme | guide | watch-movies-together-long-distance |
+| 2026-12-28 | EN | watch-youtube-together-without-discord | watch youtube together without discord | compare | discord-olmadan-birlikte-youtube-izleme |
+| 2027-01-01 | TR | watch2gether-alternatifi | watch2gether alternatifi | compare | watch2gether-alternative |
+| 2027-01-05 | EN | watch-twitch-together | watch twitch together | guide | |
+| 2027-01-09 | TR | discord-olmadan-birlikte-youtube-izleme | discord olmadan birlikte youtube izleme | compare | watch-youtube-together-without-discord |
+| 2027-01-13 | EN | youtube-playlist-watch-party | watch youtube playlist together | guide | |
+| 2027-01-17 | TR | online-film-gecesi-nasil-yapilir | online film gecesi | guide | virtual-movie-night |
+
+## Next candidates (write from 2027-01-21, keep alternating)
+
+- TR: youtube-birlikte-izleme (pair of watch-youtube-together), ucretsiz-watch-party (pair of free-watch-party-app), teleparty-alternatifi, sesli-sohbetle-birlikte-muzik-dinleme (SoundCloud)
+- EN: listen-to-music-together-online (SoundCloud), rave-alternative, scener-alternative, watch-party-for-classes (host lock), metastream-alternative
+- Rule kept from phase 1: never imply Netflix/Disney+/Prime embedding or a native mobile app. Test a feature in a real browser before a post promotes it (Twitch was untested when its post was scheduled).
+
+---
+
+# Phase 1 (published Jul-Aug 2026)
 
 Source: `marketing/01-research/keyword-research.md` — single source of truth, not re-derived here.
 

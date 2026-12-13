@@ -5,6 +5,8 @@ services:
     environment:
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+      # Public address for canonical/og/sitemap URLs (the app only sees http behind the tunnel).
+      - Site__PublicUrl=${SITE_PUBLIC_URL:-https://2gether-watch.lunavex.com}
       - SaySift__PublicKey=${SAYSIFT_PUBLIC_KEY:-}
       - GoogleAnalytics__MeasurementId=${GA_MEASUREMENT_ID:-}
       - CloudflareTurn__KeyId=${CLOUDFLARE_TURN_KEY_ID:-}

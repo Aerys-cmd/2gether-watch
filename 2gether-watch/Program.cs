@@ -49,13 +49,21 @@ builder.Services.AddRateLimiter(o =>
 });
 
 // Add services to the container.
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages(o =>
+{
+    // Turkish blog: same pages, language picked from the path.
+    o.Conventions.AddPageRoute("/Blog/Index", "tr/blog");
+    o.Conventions.AddPageRoute("/Blog/Post", "tr/blog/{slug}");
+});
 
 builder.Services.AddSingleton(sp => new RoomMemory(sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<ILogger<RoomManager>>(), sp.GetRequiredService<RoomMemory>(), sp.GetRequiredService<TimeProvider>()));
 
-builder.Services.AddSingleton(_ =>
-    new BlogService(Path.Combine(builder.Environment.ContentRootPath, "Content", "blog")));
+builder.Services.AddSingleton(sp =>
+    new BlogService(Path.Combine(builder.Environment.ContentRootPath, "Content", "blog"), sp.GetRequiredService<TimeProvider>()));
+
+builder.Services.AddOptions<SiteOptions>()
+    .Bind(builder.Configuration.GetSection(SiteOptions.SectionName));
 
 builder.Services.AddOptions<SaySiftOptions>()
     .Bind(builder.Configuration.GetSection(SaySiftOptions.SectionName));
@@ -135,39 +143,35 @@ app.MapRazorPages()
 
 
 app.MapGet("/sitemap.xml", (HttpContext context, BlogService blog) =>
-{
-    var baseUrl = $"{context.Request.Scheme}://{context.Request.Host}";
-    var entries = new List<(string Loc, string? LastMod)> { ($"{baseUrl}/", null), ($"{baseUrl}/blog", null) };
-    entries.AddRange(blog.GetAll().Select(p => ($"{baseUrl}/blog/{p.Slug}", (string?)p.Date.ToString("yyyy-MM-dd"))));
+    Results.Text(BlogFeeds.Sitemap(context.Request.PublicBaseUrl(), blog), "application/xml"));
 
-    var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" +
-              "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n" +
-              string.Concat(entries.Select(e => e.LastMod is null
-                  ? $"  <url><loc>{e.Loc}</loc></url>\n"
-                  : $"  <url><loc>{e.Loc}</loc><lastmod>{e.LastMod}</lastmod></url>\n")) +
-              "</urlset>";
-    return Results.Text(xml, "application/xml");
-});
+app.MapGet("/blog/feed.xml", (HttpContext context, BlogService blog) =>
+    Results.Text(BlogFeeds.Rss(context.Request.PublicBaseUrl(), blog, "en"), "application/rss+xml; charset=utf-8"));
+
+app.MapGet("/tr/blog/feed.xml", (HttpContext context, BlogService blog) =>
+    Results.Text(BlogFeeds.Rss(context.Request.PublicBaseUrl(), blog, "tr"), "application/rss+xml; charset=utf-8"));
 
 app.MapGet("/robots.txt", (HttpContext context) =>
 {
-    var baseUrl = $"{context.Request.Scheme}://{context.Request.Host}";
+    var baseUrl = context.Request.PublicBaseUrl();
     return Results.Text($"User-agent: *\nAllow: /\n\nSitemap: {baseUrl}/sitemap.xml\n", "text/plain");
 });
 
 app.MapGet("/llms.txt", (HttpContext context, BlogService blog) =>
 {
-    var baseUrl = $"{context.Request.Scheme}://{context.Request.Host}";
+    var baseUrl = context.Request.PublicBaseUrl();
     var text = $"""
         # 2gether Watch
 
-        > Free browser-based watch party app. Sync YouTube or direct video URLs across
+        > Free browser-based watch party app. Sync YouTube, Vimeo, Twitch, SoundCloud or direct video URLs across
         > up to 10 peers with no sign-up, plus optional audio/video calls, live chat, and
         > screen sharing, powered by WebRTC.
 
         - [Home]({baseUrl}/): Create or join a room
         - [Blog]({baseUrl}/blog): Guides and comparisons
-        {string.Join('\n', blog.GetAll().Select(p => $"- [{p.Title}]({baseUrl}/blog/{p.Slug}): {p.Description}"))}
+        {string.Join('\n', blog.GetAll().Select(p => $"- [{p.Title}]({baseUrl}{p.Path}): {p.Description}"))}
+        - [Blog, Türkçe]({baseUrl}/tr/blog): Birlikte izleme rehberleri
+        {string.Join('\n', blog.GetAll("tr").Select(p => $"- [{p.Title}]({baseUrl}{p.Path}): {p.Description}"))}
         - [Privacy]({baseUrl}/Privacy): Privacy policy
         """;
     return Results.Text(text, "text/plain");

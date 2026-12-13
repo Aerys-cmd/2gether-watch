@@ -1,0 +1,59 @@
+@using Microsoft.Extensions.Options
+@using _2gether_watch.Blog
+@inject IOptions<SaySiftOptions> SaySiftOptions
+@{
+    // Blog pages share the homepage's design A tokens (home.css) instead of the old Tailwind CDN layout.
+    var t = ViewData["BlogText"] as BlogText ?? BlogText.En;
+    var otherHref = ViewData["OtherLanguageHref"] as string;
+}
+<!DOCTYPE html>
+<html lang="@t.Lang">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <meta name="theme-color" content="#0e0d0b" />
+    <meta property="og:site_name" content="2gether Watch" />
+    <meta property="og:locale" content="@t.Locale.Replace('-', '_')" />
+    <link rel="alternate" type="application/rss+xml" title="2gether Watch Blog" href="@t.BlogPath/feed.xml" />
+    @await RenderSectionAsync("Head", required: false)
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="~/css/home.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/blog.css" asp-append-version="true" />
+    <partial name="_Analytics" />
+</head>
+<body>
+    <header class="nav">
+        <div class="wrap">
+            <a class="logo" href="/">2gether<span>.</span>watch</a>
+            <div class="grow"></div>
+            <a class="link" href="@t.BlogPath" aria-current="@(ViewData["IsIndex"] is true ? "page" : null)">Blog</a>
+            @if (otherHref is not null)
+            {
+                <a class="link lang" href="@otherHref" hreflang="@(t.Lang == "en" ? "tr" : "en")">@t.OtherLanguage</a>
+            }
+            <a class="btn-nav" href="/#start" data-start-room>@t.StartRoom</a>
+        </div>
+    </header>
+
+    @RenderBody()
+
+    <footer class="foot">
+        <a href="/">2gether Watch</a>
+        <a href="/blog">Blog</a>
+        <a href="/tr/blog">Blog (Türkçe)</a>
+        <a href="/Privacy">Privacy</a>
+        <a href="https://github.com/Aerys-cmd/2gether-watch">Open source on GitHub</a>
+    </footer>
+
+    <script src="~/js/blog.js" asp-append-version="true" defer></script>
+    @if (SaySiftOptions.Value.Enabled)
+    {
+        <script src="https://saysift.com/widget/feedback-widget.js"
+                data-project-key="@SaySiftOptions.Value.PublicKey" data-locale="auto"></script>
+    }
+</body>
+</html>

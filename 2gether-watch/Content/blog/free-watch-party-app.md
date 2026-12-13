@@ -3,6 +3,7 @@ title: Free Watch Party App With No Ads and No Premium Tier
 description: Most "free" watch party apps have a paid tier waiting behind HD sync, larger rooms, or saved history. 2gether Watch doesn't have one at all.
 keyword: free watch party app
 date: 2026-07-29
+category: compare
 published: true
 ---
 
