@@ -251,7 +251,7 @@
 
   {#if overlay}{@render overlay()}{/if}
 
-  <div class="banners"><Banner status={room.status} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} /></div>
+  <div class="banners"><Banner status={room.status} noCall={room.noCall} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} /></div>
 </div>
 
 <style>

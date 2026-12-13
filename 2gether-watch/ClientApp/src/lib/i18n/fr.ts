@@ -81,6 +81,8 @@ const fr: Messages = {
   "banner.retry": "Réessayer",
   "banner.blocked": "Une vidéo est en cours. Ton navigateur a besoin d’un clic pour suivre.",
   "banner.resync": "Resynchroniser",
+  "banner.noCall": "Impossible de connecter caméras et voix avec {names} ; leur réseau le bloque peut-être. La synchro vidéo et le chat fonctionnent toujours.",
+  "banner.gotIt": "Compris",
   "status.connecting": "Connexion…",
   "status.connected": "Connecté",
   "status.inSync": "Synchronisé · {n}",

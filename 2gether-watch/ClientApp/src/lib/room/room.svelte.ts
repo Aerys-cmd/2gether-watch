@@ -202,6 +202,19 @@ export class Room {
     return { kind: "ok", watching: this.present.length + 1 };
   }
 
+  /**
+   * People we couldn't open a direct connection to for {@link CONNECT_FAIL_MS} while one of us
+   * has a camera or mic on: their camera and voice won't reach us (strict NAT, no TURN), but
+   * video sync and chat go through the server and keep working. Say so instead of a silent tile.
+   */
+  get noCall(): string[] {
+    const someoneOn = this.local.mic || this.local.camera;
+    return this.present
+      .filter(p => p.link !== "connected" && (someoneOn || p.mic || p.camera))
+      .filter(p => { const since = this.linkSince.get(p.id); return since !== undefined && this.now - since >= CONNECT_FAIL_MS; })
+      .map(p => p.name);
+  }
+
   // ── Lifecycle ───────────────────────────────────────────────────────────────
   async start(): Promise<void> {
     this.visitor = noteRoomVisit();

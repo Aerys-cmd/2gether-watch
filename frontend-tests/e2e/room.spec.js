@@ -112,6 +112,40 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("when cameras and voice can't connect, the room says so and sync still works", async ({ browser }) => {
+    test.setTimeout(60_000);
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    // Ayşe sits behind a network that allows no direct connection (relay only, and no relay).
+    const bContext = await browser.newContext({ permissions: ["camera", "microphone"] });
+    const bPage = await bContext.newPage();
+    await bPage.addInitScript(() => {
+      localStorage.setItem("2gw_username", "Ayşe");
+      const Orig = window.RTCPeerConnection;
+      window.RTCPeerConnection = class extends Orig {
+        constructor(cfg) { super({ ...cfg, iceTransportPolicy: "relay", iceServers: [] }); }
+      };
+    });
+    await bPage.route(CLIP_URL, serveClip);
+    await a.page.route(CLIP_URL, serveClip);
+    await bPage.goto(url);
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+
+    await a.page.getByTestId("camera").click();
+    await expect(a.page.getByTestId("banner-nocall")).toContainText("Ayşe", { timeout: 30_000 });
+    await expect(a.page.getByTestId("banner-nocall")).toContainText("Video sync and chat still work");
+
+    // The film still plays for both: sync goes through the server.
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await bPage.waitForFunction(() => window.room2.sync.status === "ready");
+
+    await a.page.getByRole("button", { name: "Got it" }).click();
+    await expect(a.page.getByTestId("banner-nocall")).toBeHidden();
+    await a.context.close();
+    await bContext.close();
+  });
+
   test("camera turns on for the other side without renegotiation glitches", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");

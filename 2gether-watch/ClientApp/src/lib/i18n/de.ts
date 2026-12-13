@@ -81,6 +81,8 @@ const de: Messages = {
   "banner.retry": "Jetzt erneut versuchen",
   "banner.blocked": "Im Raum läuft ein Video. Dein Browser braucht einen Tipp, um mitzumachen.",
   "banner.resync": "Neu synchronisieren",
+  "banner.noCall": "Kameras und Ton konnten mit {names} nicht verbunden werden; vielleicht blockiert das Netzwerk es. Videosync und Chat funktionieren weiter.",
+  "banner.gotIt": "Verstanden",
   "status.connecting": "Verbinde…",
   "status.connected": "Verbunden",
   "status.inSync": "Synchron · {n}",

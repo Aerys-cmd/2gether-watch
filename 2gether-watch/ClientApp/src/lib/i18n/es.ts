@@ -81,6 +81,8 @@ const es: Messages = {
   "banner.retry": "Reintentar ahora",
   "banner.blocked": "La sala está reproduciendo. Tu navegador necesita un toque para unirse.",
   "banner.resync": "Resincronizar",
+  "banner.noCall": "No se pudieron conectar cámaras y voz con {names}; puede que su red lo bloquee. La sincronización del vídeo y el chat siguen funcionando.",
+  "banner.gotIt": "Entendido",
   "status.connecting": "Conectando…",
   "status.connected": "Conectado",
   "status.inSync": "Sincronizado · {n}",
