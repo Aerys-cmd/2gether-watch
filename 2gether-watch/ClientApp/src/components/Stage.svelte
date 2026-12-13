@@ -272,7 +272,7 @@
 
   <div class="banners">
     {#if startsAt && sync.source && !sync.playing}<StartsAt at={startsAt} />{/if}
-    <Banner status={room.status} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} />
+    <Banner status={room.status} noCall={room.noCall} onRetry={() => room.retryNow()} onResync={() => room.engine.unblock()} />
   </div>
 </div>
 

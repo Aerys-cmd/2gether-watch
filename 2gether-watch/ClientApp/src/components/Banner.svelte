@@ -3,7 +3,11 @@
   import Icon from "./Icon.svelte";
   import type { RoomStatus } from "../lib/room/room.svelte";
 
-  let { status, onRetry, onResync }: { status: RoomStatus; onRetry: () => void; onResync: () => void } = $props();
+  let { status, onRetry, onResync, noCall = [] }:
+    { status: RoomStatus; onRetry: () => void; onResync: () => void; noCall?: string[] } = $props();
+  // "Got it" hides the no-call note until the list of people changes.
+  let dismissed = $state("");
+  const noCallKey = $derived(noCall.join("\n"));
 </script>
 
 {#if status.kind === "peer-reconnecting"}
@@ -27,6 +31,12 @@
     <span class="ico warn"><Icon name="alert" size={18} /></span>
     <span class="text">{t("banner.blocked")}</span>
     <button class="btn small primary" onclick={onResync}>{t("banner.resync")}</button>
+  </div>
+{:else if noCall.length && noCallKey !== dismissed}
+  <div class="banner" role="status" data-testid="banner-nocall">
+    <span class="ico warn"><Icon name="camoff" size={18} /></span>
+    <span class="text">{t("banner.noCall", { names: noCall.join(", ") })}</span>
+    <button class="btn small" onclick={() => (dismissed = noCallKey)}>{t("banner.gotIt")}</button>
   </div>
 {/if}
 

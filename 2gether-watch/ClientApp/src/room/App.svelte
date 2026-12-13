@@ -78,6 +78,16 @@
   let cinema = $state(false);
   let fullscreen = $state(false);
   let cinemaFromFullscreen = false;
+  // Phone full screen: the video fills the whole screen, with chat one tap away. The browser's own full
+  // screen hides its bars where it has one for a page (Android, iPad); iPhone Safari only has it for a
+  // bare <video>, which would skip our synced controls, so there the room fills the viewport itself.
+  let phoneFull = $state(false);
+  let phoneFullNative = false;
+  let phoneChatOpen = $state(false);
+  let rotateHint = $state(false);
+  let rotateTimer: ReturnType<typeof setTimeout> | null = null;
+  const portraitMq = matchMedia("(orientation: portrait)");
+  let portrait = $state(portraitMq.matches);
   let floatChatOpen = $state(false);
   let floatCamsOpen = $state(true);
   let roomEl: HTMLElement | undefined = $state();
@@ -96,15 +106,19 @@
   let stage: Stage | undefined = $state();
 
   onMount(() => {
-    const onMq = () => { phone = mq.matches; if (phone) cinema = false; };
+    const onMq = () => { phone = mq.matches; if (phone) cinema = false; else if (phoneFull) exitPhoneFull(); };
     mq.addEventListener("change", onMq);
     const onLand = () => (landscape = landMq.matches);
     landMq.addEventListener("change", onLand);
+    const onPortrait = () => { portrait = portraitMq.matches; if (!portrait) rotateHint = false; };
+    portraitMq.addEventListener("change", onPortrait);
     const onResize = () => { viewportW = window.innerWidth; viewportH = window.innerHeight; };
     window.addEventListener("resize", onResize);
     const onFs = () => {
       fullscreen = document.fullscreenElement === roomEl && !!roomEl;
       if (!fullscreen && cinemaFromFullscreen) { cinema = false; cinemaFromFullscreen = false; }
+      // Leaving the browser's full screen (back gesture, swipe) leaves the phone full screen too.
+      if (phoneFullNative && !document.fullscreenElement) { phoneFullNative = false; exitPhoneFull(); }
     };
     document.addEventListener("fullscreenchange", onFs);
     void room.start();
@@ -113,6 +127,8 @@
     (window as unknown as { room2: Room }).room2 = room;
     return () => {
       mq.removeEventListener("change", onMq);
+      landMq.removeEventListener("change", onLand);
+      portraitMq.removeEventListener("change", onPortrait);
       window.removeEventListener("resize", onResize);
       document.removeEventListener("fullscreenchange", onFs);
     };
@@ -167,7 +183,7 @@
   // people, queue and chat fill the space under it, instead of a tall black box beside a narrow column.
   const tall = $derived(!phone && !cinema && !chatHidden && viewportH > viewportW * 1.05);
   const panelWidth = $derived(tall ? Math.round(viewportW / 2) : sideWidth);
-  const chatVisible = $derived(phone || (cinema ? floatChatOpen : !chatHidden));
+  const chatVisible = $derived(phone ? (phoneFull ? phoneChatOpen : true) : (cinema ? floatChatOpen : !chatHidden));
   const othersSaid = $derived(room.chat.filter(c => c.kind === "message" && c.from !== "self").length);
   $effect(() => { if (chatVisible) seenChat = othersSaid; });
   const unread = $derived(chatVisible ? 0 : Math.max(0, othersSaid - seenChat));
@@ -189,6 +205,48 @@
     track("ui_feature", { feature: "fullscreen" });
     await roomEl?.requestFullscreen?.().catch(() => {});
   }
+
+  async function togglePhoneFull() {
+    if (phoneFull) { exitPhoneFull(); return; }
+    phoneFull = true;
+    phoneChatOpen = false;
+    track("ui_feature", { feature: "phone_fullscreen" });
+    if (portrait) {
+      rotateHint = true;
+      if (rotateTimer) clearTimeout(rotateTimer);
+      rotateTimer = setTimeout(() => (rotateHint = false), 5000);
+    }
+    const el = document.documentElement;
+    if (!document.fullscreenEnabled || !el.requestFullscreen) return;
+    try {
+      await el.requestFullscreen({ navigationUI: "hide" });
+      phoneFullNative = true;
+      // Android turns the phone's picture sideways for the film; elsewhere this just fails.
+      await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.("landscape").catch(() => {});
+    } catch { /* the CSS full screen still holds */ }
+  }
+  function exitPhoneFull() {
+    phoneFull = false;
+    phoneChatOpen = false;
+    rotateHint = false;
+    if (phoneFullNative) {
+      phoneFullNative = false;
+      try { screen.orientation?.unlock?.(); } catch { /* not supported */ }
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    }
+  }
+
+  // The newest message from someone else pops up over the video for a moment while chat is closed.
+  let bubble = $state<{ id: number; name: string; text: string; color: string } | null>(null);
+  let bubbleTimer: ReturnType<typeof setTimeout> | null = null;
+  $effect(() => {
+    const last = room.chat.at(-1);
+    if (!phoneFull || phoneChatOpen || !last || last.kind !== "message" || last.from === "self") { bubble = null; return; }
+    if (Date.now() - last.ts > 8000) return;
+    bubble = { id: last.id, name: last.name, text: last.text, color: colorOf(last.from) };
+    if (bubbleTimer) clearTimeout(bubbleTimer);
+    bubbleTimer = setTimeout(() => (bubble = null), 6000);
+  });
 
   function colorOf(from: string): string {
     if (from === "self") return "var(--accent)";
@@ -254,6 +312,7 @@
     if (!phone && e.key === "c") { toggleChat(); e.preventDefault(); return; }
     if (!phone && e.key === "t" && !room.sync.source) { toggleCinema(); e.preventDefault(); return; }
     if (cinema && e.key === "Escape" && !document.fullscreenElement) { toggleCinema(); e.preventDefault(); return; }
+    if (phoneFull && e.key === "Escape" && !document.fullscreenElement) { exitPhoneFull(); e.preventDefault(); return; }
     if (stage?.handleKey(e)) e.preventDefault();
   }
 </script>
@@ -282,7 +341,7 @@
     <a class="btn primary" href={homeHref}>{t("newRoom")}</a>
   </div>
 {:else}
-<div class="room" class:phone class:land={phone && landscape && !phoneInviteMode} class:cinema class:tall class:nochat={chatHidden && !phone} bind:this={roomEl} style:--side="{sideWidth}px" data-testid="room">
+<div class="room" class:phone class:land={phone && landscape && !phoneInviteMode} class:cinema class:pfull={phone && phoneFull} class:tall class:nochat={chatHidden && !phone} bind:this={roomEl} style:--side="{sideWidth}px" data-testid="room">
   <header class="top" class:gone={cinema}>
     {#if phone}
       <div class="brand"><a class="logo" href={homeHref} style:font-size="17px">2gether<span>.</span>watch</a><div class="roomname">{roomId}</div></div>
@@ -319,7 +378,7 @@
 
     <div class="stage-wrap" class:gone={phoneInviteMode} bind:this={wrapEl}>
       <Stage bind:this={stage} {room} {phone} {startsAt} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} onMixer={() => openMixer("stage")} chatHidden={!chatVisible} onToggleChat={toggleChat}
-        {cinema} onToggleCinema={phone ? null : toggleCinema} onToggleFullscreen={phone ? null : toggleFullscreen} {fullscreen}>
+        {cinema} onToggleCinema={phone ? null : toggleCinema} onToggleFullscreen={phone ? togglePhoneFull : toggleFullscreen} fullscreen={phone ? phoneFull : fullscreen}>
         {#snippet overlay()}
           {#if cinema}
             {#if floatCamsOpen}
@@ -353,6 +412,32 @@
               {/if}
               <button class="dock-btn" onclick={toggleCinema} title={t("exitCinemaTitle")}><Icon name="x" size={16} />{t("exitCinema")}</button>
             </div>
+          {:else if phone && phoneFull}
+            <div class="pf-dock" class:gone={phoneChatOpen}>
+              <button class="pf-btn" class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()}
+                aria-label={room.local.mic ? t("mic.off") : t("mic.on")} data-testid="pf-mic"><Icon name={room.local.mic ? "mic" : "micoff"} size={18} /></button>
+              <button class="pf-btn" class:on={phoneChatOpen} aria-pressed={phoneChatOpen} aria-label={t("chat")}
+                onclick={() => (phoneChatOpen = !phoneChatOpen)} data-testid="pf-chat">
+                <Icon name="chat" size={18} />{#if unread}<span class="badge pf-badge" aria-label={t("unread.badge", { n: unread })}>{unread}</span>{/if}
+              </button>
+            </div>
+            {#if bubble}
+              {#key bubble.id}
+                <button class="pf-bubble" onclick={() => (phoneChatOpen = true)} data-testid="pf-bubble">
+                  <strong style:color={bubble.color}>{bubble.name}</strong> <span>{bubble.text}</span>
+                </button>
+              {/key}
+            {/if}
+            {#if rotateHint && portrait}
+              <div class="pf-hint" role="status" data-testid="rotate-hint"><Icon name="refresh" size={16} />{t("stage.rotateHint")}</div>
+            {/if}
+            {#if phoneChatOpen}
+              <div class="pf-chat" data-testid="pf-chat-panel">
+                <div class="pf-chat-head"><strong>{t("chat")}</strong>
+                  <button class="pf-btn" aria-label={t("close")} onclick={() => (phoneChatOpen = false)}><Icon name="x" size={18} /></button></div>
+                <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {alone} {colorOf} heading={false} />
+              </div>
+            {/if}
           {:else if chatHidden && unread && !phone}
             <button class="unread-pill" onclick={toggleChat} data-testid="unread"><Icon name="chat" size={16} />{t("unread.pill", { n: unread })}</button>
           {/if}
@@ -662,6 +747,52 @@
   .land .footer button { flex: 1 1 0; min-width: 0; width: auto; height: 48px; }
   .land .brand .logo { font-size: 15px !important; }
   .land .footer button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── Phone full screen ─────────────────────────────────────────────────── */
+  .room.pfull { position: fixed; inset: 0; z-index: 15; height: auto; display: block; background: #000; }
+  .pfull .top, .pfull .strip, .pfull .panel, .pfull .footer, .pfull .phone-invite { display: none; }
+  .room.pfull .main { display: block; position: absolute; inset: 0; padding: 0; }
+  .room.pfull .stage-wrap { position: absolute; inset: 0; aspect-ratio: auto; }
+  .pfull .stage-wrap :global(.controls) {
+    padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(4px, env(safe-area-inset-right));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pf-dock {
+    position: absolute; z-index: 6; display: flex; gap: 6px;
+    top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+  }
+  .pf-btn {
+    position: relative; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(14, 13, 11, 0.7); color: var(--text); display: flex; align-items: center; justify-content: center;
+  }
+  .pf-dock.gone { display: none; }
+  .pf-btn.off { background: var(--off-bg); color: var(--off-fg); border-color: var(--off-line); }
+  .pf-btn.on { color: var(--accent); }
+  .pf-badge { position: absolute; top: -4px; right: -4px; }
+  .pf-bubble {
+    position: absolute; z-index: 6; left: max(10px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top));
+    max-width: min(70%, 420px); padding: 8px 12px; border-radius: 14px; border: 0; text-align: left; font: inherit; font-size: 13px;
+    color: var(--text); background: rgba(14, 13, 11, 0.85); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    animation: pf-in 0.2s ease-out;
+  }
+  @keyframes pf-in { from { opacity: 0; transform: translateY(-6px); } }
+  .pf-hint {
+    position: absolute; z-index: 6; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: none;
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 999px; white-space: nowrap;
+    background: rgba(14, 13, 11, 0.85); font-size: 13px;
+  }
+  .pf-chat {
+    position: absolute; z-index: 7; display: flex; flex-direction: column; min-height: 0;
+    background: var(--bg); border-left: 1px solid var(--line);
+    top: 0; right: 0; bottom: 0; width: min(360px, 46%);
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 12px;
+  }
+  .pf-chat-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 6px; font-size: 14px; }
+  .pf-chat > :global(:last-child) { flex: 1 1 auto; min-height: 0; }
+  @media (orientation: portrait) {
+    .pf-chat { top: auto; left: 0; width: auto; height: 55%; border-left: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; padding-left: 12px; }
+  }
 
   .name-card {
     position: fixed; right: 16px; top: 76px; z-index: 40; width: min(380px, calc(100vw - 32px)); padding: 16px;
