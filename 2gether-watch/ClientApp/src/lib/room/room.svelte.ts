@@ -159,7 +159,7 @@ export class Room {
       send: (msg, to) => this.relay(msg, to),
       createAdapter: deps.createAdapter,
       onChange: () => this.refreshSync(),
-      onFinished: () => this.playNext(undefined, true),
+      onFinished: () => this.onVideoFinished(),
       defersTo: from => !this.canControl && this.hasControl(from),
     });
     this.queueEngine = new QueueEngine({
@@ -229,6 +229,7 @@ export class Room {
   destroy(): void {
     window.removeEventListener("pagehide", this.onPageHide);
     if (this.clock) clearInterval(this.clock);
+    if (this.finishTimer) clearTimeout(this.finishTimer);
     for (const t of this.ghostTimers.values()) clearTimeout(t);
     this.mesh?.close();
     this.signaling?.close();
@@ -281,6 +282,27 @@ export class Room {
     if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length, via });
     else this.mediaError = t("queue.full");
   }
+
+  /**
+   * The video ended here. It ends for everyone at about the same moment, and if every peer
+   * took the next item at once the queue would lose one (two peers each take a different
+   * "first" item as their updates cross). So one peer moves the room on: the lowest id among
+   * those who may control the player goes first, each other waits its turn and steps in only
+   * if the room is still on the finished video (that peer left or lagged).
+   */
+  private onVideoFinished(): void {
+    const ended = this.engine.source?.url;
+    if (!ended || !this.selfId || !this.canControl || this.queueEngine.length === 0) return;
+    const ids = [this.selfId, ...this.present.map(p => p.id).filter(id => this.hasControl(id))].sort();
+    const turn = this.finishTimer;
+    if (turn) clearTimeout(turn);
+    this.finishTimer = setTimeout(() => {
+      this.finishTimer = null;
+      if (this.engine.source?.url === ended && !this.engine.playing) this.playNext(undefined, true);
+    }, ids.indexOf(this.selfId) * Room.FINISH_TURN_MS);
+  }
+  private finishTimer: ReturnType<typeof setTimeout> | null = null;
+  static readonly FINISH_TURN_MS = 1500;
 
   /** Play a queued video now (the next one when no id is given; `auto` when the last one ended). */
   playNext(id?: string, auto = false): void {
