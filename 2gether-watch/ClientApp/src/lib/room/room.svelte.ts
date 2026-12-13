@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import { SignalingClient, signalingUrl, type ConnectionState } from "../signaling/client";
 import type { ControlAction, RelayPayload, RoomControlState, ServerMessage } from "../signaling/protocol";
 import { Mesh, isRtcSignal } from "../rtc/mesh";
@@ -183,7 +184,7 @@ export class Room {
   /** The owner's name, for "Ayşe locked the player" hints. */
   get hostName(): string {
     const id = this.control.owners.find(o => o !== this.selfId);
-    return (id && this.peers.find(p => p.id === id)?.name) || "The host";
+    return (id && this.peers.find(p => p.id === id)?.name) || t("theHost");
   }
 
   get status(): RoomStatus {
@@ -261,7 +262,7 @@ export class Room {
   /** Whether I may change the player; tells me why not when the room is locked. */
   private allowed(): boolean {
     if (this.canControl) return true;
-    this.mediaError = `${this.hostName} locked the player. Ask in chat, or paste a link there to suggest it.`;
+    this.mediaError = t("err.lockedLoad", { host: this.hostName });
     return false;
   }
 
@@ -278,7 +279,7 @@ export class Room {
     if (!this.allowed()) return;
     const title = await fetchTitle(source);
     if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length, via });
-    else this.mediaError = "The queue is full (100 videos).";
+    else this.mediaError = t("queue.full");
   }
 
   /** Play a queued video now (the next one when no id is given; `auto` when the last one ended). */
@@ -313,7 +314,7 @@ export class Room {
   react(emoji: Reaction): void {
     if (!this.reactionLimit.allow("self")) return;
     this.relay({ type: "react", emoji });
-    this.showReaction(emoji, "You");
+    this.showReaction(emoji, t("you"));
     this.reactionsSent++;
     track("reaction", { emoji });
   }
@@ -478,14 +479,14 @@ export class Room {
     }
     if (payload.type === "react") {
       if (!isReaction(payload.emoji) || !this.reactionLimit.allow(from)) return;
-      this.showReaction(payload.emoji, this.peers.find(p => p.id === from)?.name ?? "Someone");
+      this.showReaction(payload.emoji, this.peers.find(p => p.id === from)?.name ?? t("someone"));
       return;
     }
     if (payload.type === "chat") {
       const text = typeof payload.text === "string" ? payload.text.slice(0, 2000) : "";
       if (!text) return;
       const peer = this.peers.find(p => p.id === from);
-      const name = peer?.name ?? sanitizeName(payload.name, "Someone");
+      const name = peer?.name ?? sanitizeName(payload.name, t("someone"));
       this.pushChat({ kind: "message", id: ++this.chatSeq, from, name, text, ts: Date.now() });
     }
   }
@@ -507,7 +508,7 @@ export class Room {
     if (returning) {
       this.dropGhost(returning.id);
     } else if (!wasNamed) {
-      this.system(`${peer.name} joined`);
+      this.system(t("chat.joined", { name: peer.name }));
       if (!this.everHadPeer) {
         this.everHadPeer = true;
         track("first_peer_joined", { role: this.role, wait_s: Math.round((Date.now() - this.openedAt) / 1000) });
@@ -527,11 +528,11 @@ export class Room {
     this.control = next;
     if (!was.known) return; // first state after joining: nothing changed from my point of view
     if (next.locked !== was.locked) {
-      this.system(next.locked ? "The player is locked: only the host and people they choose can control it" : "The player is unlocked: anyone can control it");
+      this.system(next.locked ? t("chat.locked") : t("chat.unlocked"));
     } else if (next.locked && this.canControl !== was.can && !this.isOwner) {
-      this.system(this.canControl ? "You can now control the player" : "You no longer control the player");
+      this.system(this.canControl ? t("chat.gotControl") : t("chat.lostControl"));
     }
-    if (this.isOwner && !was.owner) this.system("You're the host now");
+    if (this.isOwner && !was.owner) this.system(t("chat.nowHost"));
   }
 
   private onPeerLeft(id: string): void {
@@ -549,7 +550,7 @@ export class Room {
     peer.tracks = emptyLanes();
     this.ghostTimers.set(id, setTimeout(() => {
       this.dropGhost(id);
-      this.system(`${peer.name} left`);
+      this.system(t("chat.left", { name: peer.name }));
     }, GHOST_MS));
   }
 
@@ -565,7 +566,7 @@ export class Room {
     let peer = this.peers.find(p => p.id === id);
     if (!peer) {
       this.peers.push({
-        id, clientId: null, name: "Someone", mic: false, camera: false, screen: false,
+        id, clientId: null, name: t("someone"), mic: false, camera: false, screen: false,
         video: null, link: "waiting", tracks: emptyLanes(), ghost: false,
       });
       peer = this.peers[this.peers.length - 1]!; // the reactive proxy, not the raw object
@@ -641,7 +642,7 @@ export class Room {
         track("media_on", { kind, peers: this.present.length });
       }
     } catch (err) {
-      this.mediaError = err instanceof MediaError ? err.message : "Something went wrong with your camera or mic.";
+      this.mediaError = err instanceof MediaError ? err.message : t("media.generic");
       track("media_error", { kind, reason: err instanceof MediaError ? err.reason : "other" });
     }
   }
@@ -673,7 +674,7 @@ export class Room {
       blocked: e.blocked,
       autoMuted: e.autoMuted,
       playing: e.playing,
-      lastAction: la ? { ...la, name: la.by === "self" ? "You" : this.peers.find(p => p.id === la.by)?.name ?? "Someone" } : null,
+      lastAction: la ? { ...la, name: la.by === "self" ? t("you") : this.peers.find(p => p.id === la.by)?.name ?? t("someone") } : null,
     };
   }
 

@@ -6,6 +6,8 @@
   import { canShareScreen } from "../lib/media/local";
   import { colorsFor } from "../lib/room/colors";
   import { track } from "../lib/room/analytics";
+  import { t, currentLang } from "../lib/i18n/index.svelte";
+  import LangSelect from "../components/LangSelect.svelte";
   import Icon from "../components/Icon.svelte";
   import StatusPill from "../components/StatusPill.svelte";
   import Stage from "../components/Stage.svelte";
@@ -32,6 +34,8 @@
   const room = new Room(roomId, { createAdapter });
   const inviteUrl = `${location.origin}${location.pathname}`;
   const screenShareSupported = canShareScreen();
+  // "Back to home" lands on the homepage in the room's language.
+  const homeHref = $derived(currentLang() === "en" ? "/" : `/${currentLang()}`);
 
   const mq = matchMedia("(max-width: 899px)");
   let phone = $state(mq.matches);
@@ -96,10 +100,10 @@
       owner, granted,
       actions: [
         has
-          ? { label: "Take back control", icon: "x", onclick: () => room.roomControl("revoke", p.id), testid: "revoke" }
-          : { label: "Let them control the player", icon: "play", onclick: () => room.roomControl("grant", p.id), testid: "grant" },
-        { label: "Make host", icon: "crown", onclick: () => room.roomControl("transfer", p.id), testid: "transfer" },
-        { label: "Remove from room", icon: "leave", danger: true, onclick: () => room.roomControl("kick", p.id), testid: "kick" },
+          ? { label: t("host.revoke"), icon: "x", onclick: () => room.roomControl("revoke", p.id), testid: "revoke" }
+          : { label: t("host.grant"), icon: "play", onclick: () => room.roomControl("grant", p.id), testid: "grant" },
+        { label: t("host.transfer"), icon: "crown", onclick: () => room.roomControl("transfer", p.id), testid: "transfer" },
+        { label: t("host.kick"), icon: "leave", danger: true, onclick: () => room.roomControl("kick", p.id), testid: "kick" },
       ],
     };
   }
@@ -215,44 +219,45 @@
 
 {#if left}
   <div class="endcard">
-    <h1>You left the room</h1>
-    <p>The others can keep watching. Come back any time with the same link.</p>
+    <h1>{t("left.title")}</h1>
+    <p>{t("left.text")}</p>
     <div class="row">
-      <button class="btn primary" onclick={() => location.reload()}>Rejoin</button>
-      <a class="btn" href="/">Back to home</a>
+      <button class="btn primary" onclick={() => location.reload()}>{t("left.rejoin")}</button>
+      <a class="btn" href={homeHref}>{t("left.home")}</a>
     </div>
   </div>
 {:else if room.status.kind === "kicked"}
   <div class="endcard" data-testid="kicked">
-    <h1>The host removed you from this room</h1>
-    <p>You can start your own room and invite people to it.</p>
-    <a class="btn primary" href="/">Start a new room</a>
+    <h1>{t("kicked.title")}</h1>
+    <p>{t("kicked.text")}</p>
+    <a class="btn primary" href={homeHref}>{t("newRoom")}</a>
   </div>
 {:else if room.status.kind === "full"}
   <div class="endcard">
-    <h1>This room is full</h1>
-    <p>Rooms fit up to 10 people. Start a new one and share its link.</p>
-    <a class="btn primary" href="/">Start a new room</a>
+    <h1>{t("full.title")}</h1>
+    <p>{t("full.text")}</p>
+    <a class="btn primary" href={homeHref}>{t("newRoom")}</a>
   </div>
 {:else}
 <div class="room" class:phone class:cinema class:nochat={chatHidden && !phone} bind:this={roomEl} style:--side="{sideWidth}px" data-testid="room">
   <header class="top" class:gone={cinema}>
     {#if phone}
-      <div class="brand"><a class="logo" href="/" style:font-size="17px">2gether<span>.</span>watch</a><div class="roomname">{roomId}</div></div>
+      <div class="brand"><a class="logo" href={homeHref} style:font-size="17px">2gether<span>.</span>watch</a><div class="roomname">{roomId}</div></div>
       <StatusPill status={room.status} compact />
     {:else}
-      <a class="logo" href="/" style:font-size="20px">2gether<span>.</span>watch</a>
+      <a class="logo" href={homeHref} style:font-size="20px">2gether<span>.</span>watch</a>
       <span class="divider"></span>
       <span class="roomname">{roomId}</span>
       <span class="grow"></span>
       <StatusPill status={room.status} />
       {#if room.isOwner}
         <button class="btn" aria-pressed={room.control.locked} onclick={toggleLock} data-testid="lock-toggle"
-          title={room.control.locked ? "Let everyone control the player again" : "Only you and people you choose can play, pause or change the video"}>
-          <span class="accent"><Icon name={room.control.locked ? "lock" : "unlock"} size={18} /></span>{room.control.locked ? "Player locked" : "Lock player"}
+          title={room.control.locked ? t("room.lock.onTitle") : t("room.lock.offTitle")}>
+          <span class="accent"><Icon name={room.control.locked ? "lock" : "unlock"} size={18} /></span>{room.control.locked ? t("room.lock.on") : t("room.lock.off")}
         </button>
       {/if}
-      <button class="btn" onclick={openInvite}><span class="accent"><Icon name="userplus" size={18} /></span>Invite</button>
+      <LangSelect />
+      <button class="btn" onclick={openInvite}><span class="accent"><Icon name="userplus" size={18} /></span>{t("invite")}</button>
     {/if}
   </header>
 
@@ -262,9 +267,9 @@
         <InviteCard url={inviteUrl} />
         <div class="divider-h"></div>
         <div class="what">
-          <div class="what-label">What to watch <span>· optional</span></div>
+          <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
           <VideoPicker onLoad={load} />
-          <p class="hint">Plays for everyone in sync.{screenShareSupported ? "" : " Screen sharing works from a computer."}</p>
+          <p class="hint">{t("hint.syncs")}{screenShareSupported ? "" : " " + t("hint.screenFromComputer")}</p>
         </div>
       </div>
     {/if}
@@ -275,13 +280,13 @@
         {#snippet overlay()}
           {#if cinema}
             {#if floatCamsOpen}
-              <FloatingPanel title="In the room · {room.present.length + 1}" box={camsBox} {bounds} onChange={b => (prefs.camsBox = b)}
+              <FloatingPanel title={t("inTheRoom", { n: room.present.length + 1 })} box={camsBox} {bounds} onChange={b => (prefs.camsBox = b)}
                 onClose={() => (floatCamsOpen = false)} testid="float-cams">
                 {#snippet actions()}
                   <button class="mini" class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()}
-                    aria-label={room.local.mic ? "Mute microphone" : "Turn microphone on"}><Icon name={room.local.mic ? "mic" : "micoff"} size={15} /></button>
+                    aria-label={room.local.mic ? t("mic.off") : t("mic.on")}><Icon name={room.local.mic ? "mic" : "micoff"} size={15} /></button>
                   <button class="mini" class:off={!room.local.camera} aria-pressed={room.local.camera} onclick={() => room.toggleCamera()}
-                    aria-label={room.local.camera ? "Turn camera off" : "Turn camera on"}><Icon name={room.local.camera ? "cam" : "camoff"} size={15} /></button>
+                    aria-label={room.local.camera ? t("camera.off") : t("camera.on")}><Icon name={room.local.camera ? "cam" : "camoff"} size={15} /></button>
                 {/snippet}
                 <div class="float-grid" style:--cols={camsBox.w >= 420 ? 3 : camsBox.w >= 260 ? 2 : 1}>
                   <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} />
@@ -292,21 +297,21 @@
               </FloatingPanel>
             {/if}
             {#if floatChatOpen}
-              <FloatingPanel title="Chat" box={chatBox} {bounds} onChange={b => (prefs.chatBox = b)} onClose={() => (floatChatOpen = false)} testid="float-chat">
+              <FloatingPanel title={t("chat")} box={chatBox} {bounds} onChange={b => (prefs.chatBox = b)} onClose={() => (floatChatOpen = false)} testid="float-chat">
                 <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {alone} {colorOf} heading={false} />
               </FloatingPanel>
             {/if}
             <div class="float-dock">
-              {#if !floatCamsOpen}<button class="dock-btn" onclick={() => (floatCamsOpen = true)}><Icon name="users" size={16} />People</button>{/if}
+              {#if !floatCamsOpen}<button class="dock-btn" onclick={() => (floatCamsOpen = true)}><Icon name="users" size={16} />{t("people")}</button>{/if}
               {#if !floatChatOpen}
                 <button class="dock-btn" onclick={() => (floatChatOpen = true)} data-testid="open-float-chat">
-                  <Icon name="chat" size={16} />Chat{#if unread}<span class="badge" aria-label="{unread} unread">{unread}</span>{/if}
+                  <Icon name="chat" size={16} />{t("chat")}{#if unread}<span class="badge" aria-label={t("unread.badge", { n: unread })}>{unread}</span>{/if}
                 </button>
               {/if}
-              <button class="dock-btn" onclick={toggleCinema} title="Exit cinema mode (T)"><Icon name="x" size={16} />Exit cinema</button>
+              <button class="dock-btn" onclick={toggleCinema} title={t("exitCinemaTitle")}><Icon name="x" size={16} />{t("exitCinema")}</button>
             </div>
           {:else if chatHidden && unread && !phone}
-            <button class="unread-pill" onclick={toggleChat} data-testid="unread"><Icon name="chat" size={16} />{unread} new {unread === 1 ? "message" : "messages"}</button>
+            <button class="unread-pill" onclick={toggleChat} data-testid="unread"><Icon name="chat" size={16} />{t("unread.pill", { n: unread })}</button>
           {/if}
         {/snippet}
         {#snippet empty()}
@@ -315,13 +320,13 @@
               <InviteCard url={inviteUrl} />
               <div class="divider-h"></div>
               <div class="what">
-                <div class="what-label">What to watch <span>· optional</span></div>
+                <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
                 <VideoPicker onLoad={load} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
               </div>
             </div>
           {:else}
             <div class="nothing">
-              <strong>Nothing playing yet</strong>
+              <strong>{t("nothingPlaying")}</strong>
               <VideoPicker onLoad={load} compact={phone} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
             </div>
           {/if}
@@ -334,32 +339,32 @@
       <div class="controlbar">
         <span class="grow"></span>
         <button class="round" class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()}
-          aria-label={room.local.mic ? "Mute microphone" : "Turn microphone on"} title={room.local.mic ? "Mute microphone" : "Turn microphone on"} data-testid="mic">
+          aria-label={room.local.mic ? t("mic.off") : t("mic.on")} title={room.local.mic ? t("mic.off") : t("mic.on")} data-testid="mic">
           <Icon name={room.local.mic ? "mic" : "micoff"} />
         </button>
         <button class="round" class:off={!room.local.camera} aria-pressed={room.local.camera} onclick={() => room.toggleCamera()}
-          aria-label={room.local.camera ? "Turn camera off" : "Turn camera on"} title={room.local.camera ? "Turn camera off" : "Turn camera on"} data-testid="camera">
+          aria-label={room.local.camera ? t("camera.off") : t("camera.on")} title={room.local.camera ? t("camera.off") : t("camera.on")} data-testid="camera">
           <Icon name={room.local.camera ? "cam" : "camoff"} />
         </button>
         {#if screenShareSupported}
           <button class="round" aria-pressed={room.local.screen} onclick={() => room.toggleScreen()}
-            aria-label={room.local.screen ? "Stop sharing screen" : "Share screen"} title={room.local.screen ? "Stop sharing screen" : "Share screen"}>
+            aria-label={room.local.screen ? t("screen.stop") : t("screen.start")} title={room.local.screen ? t("screen.stop") : t("screen.start")}>
             <Icon name="screen" />
           </button>
         {/if}
-        <button class="btn raised pillbtn" onclick={() => (videoOpen = true)}><Icon name="film" size={18} />{room.sync.source ? "Change video" : "Pick a video"}</button>
-        <span class="grow end"><button class="btn danger-text" onclick={() => (leaveOpen = true)}><Icon name="leave" size={16} />Leave</button></span>
+        <button class="btn raised pillbtn" onclick={() => (videoOpen = true)}><Icon name="film" size={18} />{room.sync.source ? t("changeVideo") : t("pickVideo")}</button>
+        <span class="grow end"><button class="btn danger-text" onclick={() => (leaveOpen = true)}><Icon name="leave" size={16} />{t("leave")}</button></span>
       </div>
       {/if}
     {:else if !phoneInviteMode}
-      <div class="strip" aria-label="People in the room">
+      <div class="strip" aria-label={t("peopleInRoom")}>
         <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} size="phone" />
         {#each tiles as p (p.id)}
           <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} size="phone" />
         {/each}
         <div class="invite-tile-phone">
-          <button aria-label="Invite" onclick={openInvite}><Icon name="plus" /></button>
-          <span>Invite</span>
+          <button aria-label={t("invite")} onclick={openInvite}><Icon name="plus" /></button>
+          <span>{t("invite")}</span>
         </div>
       </div>
       <div class="panel">
@@ -378,9 +383,9 @@
       <section class="sect people" class:collapsed={!prefs.peopleOpen} data-testid="people">
         <h2>
           <button class="collapse" aria-expanded={prefs.peopleOpen} onclick={() => (prefs.peopleOpen = !prefs.peopleOpen)} data-testid="people-toggle">
-            <span class="chev" class:shut={!prefs.peopleOpen}><Icon name="chevron" size={16} /></span>In the room · {room.present.length + 1}
+            <span class="chev" class:shut={!prefs.peopleOpen}><Icon name="chevron" size={16} /></span>{t("inTheRoom", { n: room.present.length + 1 })}
           </button>
-          <button class="head-act" onclick={openInvite} data-testid="people-invite"><Icon name="plus" size={14} />Invite</button>
+          <button class="head-act" onclick={openInvite} data-testid="people-invite"><Icon name="plus" size={14} />{t("invite")}</button>
         </h2>
         {#if prefs.peopleOpen}
         <div class="grid sect-body" style:--cols={peopleColumns(sideWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
@@ -395,7 +400,7 @@
         <section class="sect upnext" class:collapsed={!prefs.queueOpen} data-testid="upnext">
           <h2>
             <button class="collapse" aria-expanded={prefs.queueOpen} onclick={() => (prefs.queueOpen = !prefs.queueOpen)} data-testid="queue-toggle">
-              <span class="chev" class:shut={!prefs.queueOpen}><Icon name="chevron" size={16} /></span>Up next{room.queue.length ? ` · ${room.queue.length}` : ""}
+              <span class="chev" class:shut={!prefs.queueOpen}><Icon name="chevron" size={16} /></span>{t("upNext")}{room.queue.length ? ` · ${room.queue.length}` : ""}
             </button>
             {#if !prefs.queueOpen && room.queue[0]}<span class="peek" title={room.queue[0].title}>{room.queue[0].title}</span>{/if}
           </h2>
@@ -406,7 +411,7 @@
         <section class="sect earlier" class:collapsed={!prefs.historyOpen} data-testid="earlier">
           <h2>
             <button class="collapse" aria-expanded={prefs.historyOpen} onclick={() => (prefs.historyOpen = !prefs.historyOpen)} data-testid="history-toggle">
-              <span class="chev" class:shut={!prefs.historyOpen}><Icon name="chevron" size={16} /></span>Watched earlier · {earlier.length}
+              <span class="chev" class:shut={!prefs.historyOpen}><Icon name="chevron" size={16} /></span>{t("watchedEarlier")} · {earlier.length}
             </button>
           </h2>
           {#if prefs.historyOpen}<div class="sect-body"><History {...historyProps} /></div>{/if}
@@ -419,16 +424,16 @@
   {/if}
 
   {#if phone}
-    <nav class="footer" aria-label="Room controls">
+    <nav class="footer" aria-label={t("roomControls")}>
       <button class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()} data-testid="mic">
-        <Icon name={room.local.mic ? "mic" : "micoff"} /><span>Mic</span>
+        <Icon name={room.local.mic ? "mic" : "micoff"} /><span>{t("footer.mic")}</span>
       </button>
       <button class:off={!room.local.camera} aria-pressed={room.local.camera} onclick={() => room.toggleCamera()} data-testid="camera">
-        <Icon name={room.local.camera ? "cam" : "camoff"} /><span>Camera</span>
+        <Icon name={room.local.camera ? "cam" : "camoff"} /><span>{t("footer.camera")}</span>
       </button>
-      <button onclick={() => (videoOpen = true)}><Icon name="film" /><span>Video</span></button>
-      <button onclick={openInvite}><Icon name="userplus" /><span>Invite</span></button>
-      <button onclick={() => (moreOpen = true)}><Icon name="more" /><span>More</span></button>
+      <button onclick={() => (videoOpen = true)}><Icon name="film" /><span>{t("footer.video")}</span></button>
+      <button onclick={openInvite}><Icon name="userplus" /><span>{t("invite")}</span></button>
+      <button onclick={() => (moreOpen = true)}><Icon name="more" /><span>{t("footer.more")}</span></button>
     </nav>
   {/if}
 </div>
@@ -437,59 +442,60 @@
 <RemoteAudio tracks={remoteAudio} />
 
 {#if room.askName && room.selfId && !left && !phoneInviteMode}
-  <div class="name-card" role="dialog" aria-label="Your name" data-testid="name-card">
-    <NameEditor name="" label="What should people call you?" placeholder={room.name} saveLabel="Join as this" autofocus={!phone}
+  <div class="name-card" role="dialog" aria-label={t("name.dialog")} data-testid="name-card">
+    <NameEditor name="" label={t("name.ask")} placeholder={room.name} saveLabel={t("name.joinAs")} autofocus={!phone}
       onSave={n => { if (n.trim()) room.rename(n); else { track("name_skipped"); room.askName = false; } }} />
-    <button class="later" onclick={() => (room.askName = false)} data-testid="name-later">Stay “{room.name}”</button>
+    <button class="later" onclick={() => (room.askName = false)} data-testid="name-later">{t("name.stay", { name: room.name })}</button>
   </div>
 {/if}
 
-<Sheet bind:open={nameOpen} title="Your name">
+<Sheet bind:open={nameOpen} title={t("name.dialog")}>
   <NameEditor name={room.name} autofocus={!phone} onSave={n => { room.rename(n); nameOpen = false; }} />
-  <p class="hint">Everyone in the room sees this. It's saved on this device for next time.</p>
+  <p class="hint">{t("name.hint")}</p>
 </Sheet>
 
 {#if room.mediaError}
   <div class="toast" role="alert">
     <Icon name="alert" size={18} /><span>{room.mediaError}</span>
-    <button aria-label="Dismiss" onclick={() => (room.mediaError = null)}><Icon name="x" size={18} /></button>
+    <button aria-label={t("dismiss")} onclick={() => (room.mediaError = null)}><Icon name="x" size={18} /></button>
   </div>
 {/if}
 
 <LeaveDialog bind:open={leaveOpen} others={room.present.map(p => p.name)} onLeave={leave} />
 
-<Sheet bind:open={inviteOpen} title="Invite people">
+<Sheet bind:open={inviteOpen} title={t("invite.sheetTitle")}>
   <InviteCard url={inviteUrl} variant="inline" waiting={false} />
 </Sheet>
 
-<Sheet bind:open={videoOpen} title={room.sync.source ? "Change video" : "Pick a video"}>
+<Sheet bind:open={videoOpen} title={room.sync.source ? t("changeVideo") : t("pickVideo")}>
   {#if room.canControl}
     <VideoPicker onLoad={load} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
-    <p class="hint">{room.sync.source ? "Queue adds it after the current video; Play now switches for everyone." : room.control.locked ? "Plays for everyone in sync." : "Plays for everyone in sync. Anyone in the room can pause or skip."}</p>
+    <p class="hint">{room.sync.source ? t("hint.queueOrPlay") : room.control.locked ? t("hint.syncs") : t("hint.syncsAnyone")}</p>
   {:else}
-    <p class="hint locked-hint" data-testid="locked-hint"><Icon name="lock" size={16} />{room.hostName} locked the player. Paste a link in chat to suggest a video.</p>
+    <p class="hint locked-hint" data-testid="locked-hint"><Icon name="lock" size={16} />{t("hint.locked", { host: room.hostName })}</p>
   {/if}
   {#if room.sync.source && (phone || room.queue.length)}
-    <div class="sheet-queue"><div class="what-label">Up next</div><Queue {...queueProps} /></div>
+    <div class="sheet-queue"><div class="what-label">{t("upNext")}</div><Queue {...queueProps} /></div>
   {/if}
   {#if earlier.length}
-    <div class="sheet-queue" data-testid="sheet-history"><div class="what-label">Watched earlier</div><History {...historyProps} /></div>
+    <div class="sheet-queue" data-testid="sheet-history"><div class="what-label">{t("watchedEarlier")}</div><History {...historyProps} /></div>
   {/if}
 </Sheet>
 
-<Sheet bind:open={moreOpen} title="More">
+<Sheet bind:open={moreOpen} title={t("more")}>
   {#if screenShareSupported}
-    <button class="btn raised wide" onclick={() => { moreOpen = false; void room.toggleScreen(); }}><Icon name="screen" size={18} />{room.local.screen ? "Stop sharing screen" : "Share screen"}</button>
+    <button class="btn raised wide" onclick={() => { moreOpen = false; void room.toggleScreen(); }}><Icon name="screen" size={18} />{room.local.screen ? t("screen.stop") : t("screen.start")}</button>
   {:else}
-    <p class="hint">Screen sharing works from a computer.</p>
+    <p class="hint">{t("hint.screenFromComputer")}</p>
   {/if}
   {#if room.isOwner}
     <button class="btn raised wide" aria-pressed={room.control.locked} onclick={() => { moreOpen = false; toggleLock(); }}>
-      <Icon name={room.control.locked ? "unlock" : "lock"} size={18} />{room.control.locked ? "Unlock the player" : "Lock the player"}
+      <Icon name={room.control.locked ? "unlock" : "lock"} size={18} />{room.control.locked ? t("room.lock.sheetOn") : t("room.lock.sheetOff")}
     </button>
   {/if}
   <NameEditor name={room.name} onSave={n => { room.rename(n); moreOpen = false; }} />
-  <button class="btn danger-text wide" onclick={() => { moreOpen = false; leaveOpen = true; }}><Icon name="leave" size={16} />Leave room</button>
+  <button class="btn danger-text wide" onclick={() => { moreOpen = false; leaveOpen = true; }}><Icon name="leave" size={16} />{t("leaveRoom")}</button>
+  <LangSelect wide />
 </Sheet>
 
 <style>

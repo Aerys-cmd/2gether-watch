@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import { fallbackTitle } from "./queue";
 import { sourceFromUrl } from "./source";
 
@@ -38,9 +39,9 @@ export function recordWatched(list: HistoryItem[], url: string, title: string, a
 /** "just now", "5 min ago", "2 h ago", "yesterday". */
 export function ago(at: number, now: number): string {
   const s = Math.max(0, Math.round((now - at) / 1000));
-  if (s < 60) return "just now";
+  if (s < 60) return t("ago.justNow");
   const m = Math.round(s / 60);
-  if (m < 60) return `${m} min ago`;
+  if (m < 60) return t("ago.min", { n: m });
   const h = Math.round(m / 60);
-  return h < 24 ? `${h} h ago` : "yesterday";
+  return h < 24 ? t("ago.hour", { n: h }) : t("ago.yesterday");
 }

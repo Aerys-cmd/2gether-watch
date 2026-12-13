@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
 import { loadScript } from "./script";
 import type { VideoSource } from "./source";
@@ -42,9 +43,9 @@ export class VimeoAdapter implements PlayerAdapter {
       p.on("ended", () => { this.playing = false; events.onEnded(); });
       p.on("error", e => {
         if (e.name === "NotAllowedError") return; // autoplay refusal: play() reports it
-        events.onStatus("error", e.name === "PrivacyError" ? "This Vimeo video is private or can't be embedded." : "This Vimeo video can't be played here.");
+        events.onStatus("error", e.name === "PrivacyError" ? t("err.vimeoPrivate") : t("err.vimeo"));
       });
-    }).catch(() => events.onStatus("error", "Vimeo didn't load. Check your connection or ad blocker."));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "Vimeo" })));
   }
 
   async play(): Promise<boolean> {

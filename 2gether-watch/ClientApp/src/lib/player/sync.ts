@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "./adapter";
 import { sourceFromUrl, type VideoSource } from "./source";
 
@@ -317,7 +318,7 @@ export class SyncEngine {
           this.catchUp = null;
           if (this.wantPlaying) this.adapter?.seek(time + (Date.now() - at) / 1000);
         }
-        this.error = status === "error" ? detail ?? "This video can't be played." : null;
+        this.error = status === "error" ? detail ?? t("err.cantPlay") : null;
         this.changed();
       },
       onEnded: () => this.onEnded(),

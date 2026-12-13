@@ -9,9 +9,12 @@
     gtag('js', new Date());
     (function () {
         // Every room has its own path; content_group lets reports add them up as "room".
-        var p = location.pathname.toLowerCase();
+        // Language prefixes (/tr, /tr/blog, /es …) count with their English page.
+        var p = location.pathname.toLowerCase().replace(/^\/(tr|es|pt|de|fr)(?=\/|$)/, '') || '/';
         var group = p === '/' ? 'home' : p.indexOf('/room/') === 0 ? 'room' : p.indexOf('/blog') === 0 ? 'blog' : 'other';
         var config = { content_group: group };
+        // UI language as a user property. The room sets its own (it picks the language in the browser).
+        if (group !== 'room') gtag('set', 'user_properties', { ui_lang: document.documentElement.lang || 'en' });
         // ?ga_debug=1 shows this tab's events in GA DebugView (Admin → DebugView) for the rest of the visit.
         try {
             if (new URLSearchParams(location.search).get('ga_debug') === '1') sessionStorage.setItem('2gw_ga_debug', '1');

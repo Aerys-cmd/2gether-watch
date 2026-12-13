@@ -3,6 +3,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import TrackVideo from "./TrackVideo.svelte";
   import { colorsFor } from "../lib/room/colors";
@@ -35,22 +36,22 @@
   }
 
   const colors = $derived(self ? ["var(--accent)", "var(--accent-ink)"] : colorsFor(name));
-  const label = $derived(self ? "You" : name);
-  const role = $derived(owner ? "Host" : granted ? "Has control" : null);
+  const label = $derived(self ? t("you") : name);
+  const role = $derived(owner ? t("tile.host") : granted ? t("tile.hasControl") : null);
 </script>
 
-<div class="tile {size}" class:reconnecting data-testid="tile" data-name={label}>
+<div class="tile {size}" class:reconnecting data-testid="tile" data-name={self ? "You" : name}>
   <div class="frame">
     {#if camera && !reconnecting}
-      <TrackVideo track={camera} mirror={self} label="{label}'s camera" />
+      <TrackVideo track={camera} mirror={self} label={t("tile.camera", { name: label })} />
     {:else}
       <div class="avatar" style:background={colors[0]} style:color={colors[1]}>{name.trim().charAt(0).toUpperCase() || "?"}</div>
     {/if}
     {#if reconnecting}
-      <div class="reconn" role="status"><Icon name="refresh" size={13} />{size === "desktop" ? "Reconnecting…" : ""}</div>
+      <div class="reconn" role="status"><Icon name="refresh" size={13} />{size === "desktop" ? t("tile.reconnecting") : ""}</div>
     {/if}
     {#if !mic && !reconnecting}
-      <span class="micoff" title="Mic off"><Icon name="micoff" size={13} /><span class="sr-only">Mic off</span></span>
+      <span class="micoff" title={t("tile.micOff")}><Icon name="micoff" size={13} /><span class="sr-only">{t("tile.micOff")}</span></span>
     {/if}
     {#if owner || granted}
       <span class="role" class:host={owner} title={role} data-testid={owner ? "host-badge" : "control-badge"}>
@@ -58,13 +59,13 @@
       </span>
     {/if}
     {#if actions.length}
-      <button class="more" bind:this={moreEl} aria-label="Options for {name}" aria-haspopup="menu" onclick={openMenu} data-testid="tile-menu">
+      <button class="more" bind:this={moreEl} aria-label={t("tile.options", { name })} aria-haspopup="menu" onclick={openMenu} data-testid="tile-menu">
         <Icon name="more" size={16} />
       </button>
     {/if}
     {#if size === "desktop"}
       {#if onRename}
-        <button class="name editable" onclick={onRename} title="Change your name ({name})" aria-label="Change your name, now {name}" data-testid="rename-self">{label}<Icon name="pencil" size={11} /></button>
+        <button class="name editable" onclick={onRename} title={t("tile.renameTitle", { name })} aria-label={t("tile.renameLabel", { name })} data-testid="rename-self">{label}<Icon name="pencil" size={11} /></button>
       {:else}
         <div class="name">{label}</div>
       {/if}
@@ -79,9 +80,9 @@
   {/if}
   {#if size === "phone"}
     {#if onRename}
-      <button class="pname editable" onclick={onRename} aria-label="Change your name, now {name}" data-testid="rename-self">{label}<Icon name="pencil" size={10} /></button>
+      <button class="pname editable" onclick={onRename} aria-label={t("tile.renameLabel", { name })} data-testid="rename-self">{label}<Icon name="pencil" size={10} /></button>
     {:else}
-      <div class="pname" class:warn={reconnecting}>{reconnecting ? "Reconnecting" : label}</div>
+      <div class="pname" class:warn={reconnecting}>{reconnecting ? t("tile.reconnectingShort") : label}</div>
     {/if}
   {/if}
 </div>

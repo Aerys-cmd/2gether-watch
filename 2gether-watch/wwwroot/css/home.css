@@ -94,6 +94,15 @@ p { margin: 0; }
 .foot { border-top: 1px solid var(--line); padding: 32px; display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
 .foot a { color: var(--text-2); text-decoration: none; }
 .foot a:hover { color: var(--text); }
+.foot .langs { flex-basis: 100%; display: flex; gap: 8px 18px; justify-content: center; flex-wrap: wrap; }
+.foot .langs a[aria-current] { color: var(--text); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--accent); }
+.langpick { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px; border-radius: 10px; color: var(--text-2); cursor: pointer; }
+.langpick:hover, .langpick:focus-within { color: var(--text); }
+.langpick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.langpick select { appearance: none; border: 0; background: transparent; color: inherit; font: 600 13px var(--body); letter-spacing: .02em; cursor: pointer; padding: 0; }
+.langpick select:focus-visible { outline: none; }
+.langpick option { color: #111; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 @media (max-width: 899px) {
   .wrap { padding: 0 20px; }

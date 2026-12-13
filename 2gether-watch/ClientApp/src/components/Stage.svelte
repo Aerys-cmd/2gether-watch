@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import Banner from "./Banner.svelte";
@@ -119,11 +120,11 @@
   const chip = $derived.by(() => {
     const a = sync.lastAction;
     if (!a || a.by === "self") return null;
-    if (a.action === "pause" && !sync.playing) return { icon: "pause", text: `${a.name} paused at ${fmt(a.time)}` };
-    if (a.action === "load" && a.by === "server") return { icon: "refresh", text: `Back where you left off, at ${fmt(a.time)}` };
-    if (a.action === "load") return { icon: "film", text: `${a.name} picked this video` };
-    if (a.action === "seek") return { icon: "refresh", text: `${a.name} jumped to ${fmt(a.time)}` };
-    if (a.action === "play") return { icon: "play", text: `${a.name} pressed play` };
+    if (a.action === "pause" && !sync.playing) return { icon: "pause", text: t("chip.paused", { name: a.name, time: fmt(a.time) }) };
+    if (a.action === "load" && a.by === "server") return { icon: "refresh", text: t("chip.resume", { time: fmt(a.time) }) };
+    if (a.action === "load") return { icon: "film", text: t("chip.picked", { name: a.name }) };
+    if (a.action === "seek") return { icon: "refresh", text: t("chip.jumped", { name: a.name, time: fmt(a.time) }) };
+    if (a.action === "play") return { icon: "play", text: t("chip.played", { name: a.name }) };
     return null;
   });
 </script>
@@ -133,7 +134,7 @@
   onpointerdown={e => { if (reactOpen && !(e.target as HTMLElement).closest?.(".reactwrap")) reactOpen = false; }}
   onkeydown={e => { if (reactOpen && e.key === "Escape") reactOpen = false; }} />
 
-<div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label="Video" data-testid="stage">
+<div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label={t("video")} data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
   <div class="surface" class:hidden={!sync.source || sync.source.kind !== "youtube"}><div class="yt" bind:this={ytEl}></div></div>
   <div class="surface" class:hidden={!sync.source || sync.source.kind === "youtube" || sync.source.kind === "html5"}><div class="embed" bind:this={embedEl}></div></div>
@@ -143,23 +144,23 @@
     <div class="empty">{@render empty()}</div>
   {:else}
     <!-- Click layer over the iframe: our controls are the only way to act, so everyone stays in sync. -->
-    <button class="hit" bind:this={hitEl} aria-label={sync.playing ? "Pause" : "Play"} onclick={onSurfaceClick}></button>
+    <button class="hit" bind:this={hitEl} aria-label={sync.playing ? t("pause") : t("play")} onclick={onSurfaceClick}></button>
 
     {#if sync.status === "loading"}
-      <div class="center"><span class="spinner"></span><strong>Loading video…</strong></div>
+      <div class="center"><span class="spinner"></span><strong>{t("stage.loading")}</strong></div>
     {:else if sync.status === "error"}
       <div class="center card" role="alert">
         <span class="bad"><Icon name="alert" size={24} /></span>
-        <strong>This video can't play here</strong>
+        <strong>{t("stage.cantPlay")}</strong>
         <span class="sub">{sync.error}</span>
       </div>
     {:else if sync.status === "buffering" && sync.playing}
-      <div class="center"><span class="spinner"></span><span class="sub">Buffering…</span></div>
+      <div class="center"><span class="spinner"></span><span class="sub">{t("stage.buffering")}</span></div>
     {/if}
 
     {#if sync.autoMuted && sync.playing}
       <button class="unmute" onclick={() => room.engine.userGesture()} data-testid="unmute">
-        <Icon name="mute" size={16} />Tap to turn the sound on
+        <Icon name="mute" size={16} />{t("stage.unmute")}
       </button>
     {/if}
 
@@ -168,58 +169,58 @@
     {/if}
 
     {#if phone && !sync.playing && sync.status !== "error"}
-      <button class="bigplay" aria-label="Play" onclick={togglePlay}><Icon name="play" size={24} /></button>
+      <button class="bigplay" aria-label={t("play")} onclick={togglePlay}><Icon name="play" size={24} /></button>
     {/if}
 
     <div class="controls" class:visible={controlsVisible || !sync.playing}>
       <input class="seek" type="range" min="0" max={duration || 0} step="0.1" value={shown}
-        style:--pct="{pct}%" aria-label="Seek" aria-valuetext={fmt(shown)}
+        style:--pct="{pct}%" aria-label={t("stage.seek")} aria-valuetext={fmt(shown)}
         oninput={e => (scrubbing = +(e.currentTarget as HTMLInputElement).value)}
         onchange={e => { room.seek(+(e.currentTarget as HTMLInputElement).value); scrubbing = null; poke(); }}
         disabled={!duration || !room.canControl} data-testid="seek" />
       <div class="row">
         {#if !phone}
-          <button class="ctl" aria-label={sync.playing ? "Pause (Space)" : "Play (Space)"} title={sync.playing ? "Pause (Space)" : "Play (Space)"} onclick={togglePlay} data-testid="play-toggle">
+          <button class="ctl" aria-label={sync.playing ? t("stage.pauseKey") : t("stage.playKey")} title={sync.playing ? t("stage.pauseKey") : t("stage.playKey")} onclick={togglePlay} data-testid="play-toggle">
             <Icon name={sync.playing ? "pause" : "play"} size={22} />
           </button>
-          <button class="ctl" aria-label={muted ? "Unmute (M)" : "Mute (M)"} title={muted ? "Unmute (M)" : "Mute (M)"} onclick={() => (muted = !muted)}>
+          <button class="ctl" aria-label={muted ? t("stage.unmuteKey") : t("stage.muteKey")} title={muted ? t("stage.unmuteKey") : t("stage.muteKey")} onclick={() => (muted = !muted)}>
             <Icon name={muted ? "mute" : "vol"} />
           </button>
         {/if}
         {#if onNext}
-          <button class="ctl" aria-label="Next in queue (N)" title="Next in queue (N)" onclick={() => { onNext?.(); poke(); }} data-testid="next"><Icon name="next" size={phone ? 18 : 20} /></button>
+          <button class="ctl" aria-label={t("stage.next")} title={t("stage.next")} onclick={() => { onNext?.(); poke(); }} data-testid="next"><Icon name="next" size={phone ? 18 : 20} /></button>
         {/if}
         <div class="reactwrap">
-          <button class="ctl" aria-label="React" title="React" aria-expanded={reactOpen} onclick={() => { reactOpen = !reactOpen; poke(); }} data-testid="react"><Icon name="smile" size={phone ? 18 : 20} /></button>
+          <button class="ctl" aria-label={t("stage.react")} title={t("stage.react")} aria-expanded={reactOpen} onclick={() => { reactOpen = !reactOpen; poke(); }} data-testid="react"><Icon name="smile" size={phone ? 18 : 20} /></button>
           {#if reactOpen}
-            <div class="palette" role="group" aria-label="Reactions">
+            <div class="palette" role="group" aria-label={t("stage.reactions")}>
               {#each REACTIONS as emoji (emoji)}
-                <button aria-label="React {emoji}" onclick={() => { room.react(emoji); poke(); }} data-testid="react-{emoji}">{emoji}</button>
+                <button aria-label={t("stage.reactWith", { emoji })} onclick={() => { room.react(emoji); poke(); }} data-testid="react-{emoji}">{emoji}</button>
               {/each}
             </div>
           {/if}
         </div>
         {#if room.engine.player?.live}
-          <span class="time live"><span class="dot"></span>LIVE</span>
+          <span class="time live"><span class="dot"></span>{t("stage.live")}</span>
         {:else}
           <span class="time">{fmt(shown)} <span class="dim">/ {fmt(duration)}</span></span>
         {/if}
         {#if room.control.locked}
-          <span class="lockbadge" data-testid="lock-badge" title={room.canControl ? "Only people with control can play, pause or change the video" : `${room.hostName} controls the player`}>
-            <Icon name="lock" size={13} />{room.isOwner ? "Locked" : room.canControl ? "You have control" : "Host controls"}
+          <span class="lockbadge" data-testid="lock-badge" title={room.canControl ? t("stage.lockedTitleCan") : t("stage.lockedTitle", { host: room.hostName })}>
+            <Icon name="lock" size={13} />{room.isOwner ? t("stage.locked") : room.canControl ? t("stage.haveControl") : t("stage.hostControls")}
           </span>
         {/if}
         <span class="grow"></span>
         {#if phone}
-          <button class="ctl" aria-label={muted ? "Unmute" : "Mute"} onclick={() => (muted = !muted)}><Icon name={muted ? "mute" : "vol"} size={18} /></button>
+          <button class="ctl" aria-label={muted ? t("stage.unmuteShort") : t("stage.mute")} onclick={() => (muted = !muted)}><Icon name={muted ? "mute" : "vol"} size={18} /></button>
         {/if}
         {#if onToggleChat && !phone}
-          <button class="ctl" aria-label={chatHidden ? "Show chat (C)" : "Hide chat (C)"} title={chatHidden ? "Show chat (C)" : "Hide chat (C)"} onclick={onToggleChat} data-testid="toggle-chat"><Icon name="sidebar" /></button>
+          <button class="ctl" aria-label={chatHidden ? t("stage.showChat") : t("stage.hideChat")} title={chatHidden ? t("stage.showChat") : t("stage.hideChat")} onclick={onToggleChat} data-testid="toggle-chat"><Icon name="sidebar" /></button>
         {/if}
         {#if onToggleCinema && !phone}
-          <button class="ctl" class:on={cinema} aria-pressed={cinema} aria-label={cinema ? "Exit cinema mode (T)" : "Cinema mode (T)"} title={cinema ? "Exit cinema mode (T)" : "Cinema mode (T)"} onclick={onToggleCinema} data-testid="cinema"><Icon name="theater" /></button>
+          <button class="ctl" class:on={cinema} aria-pressed={cinema} aria-label={cinema ? t("exitCinemaTitle") : t("stage.cinema")} title={cinema ? t("exitCinemaTitle") : t("stage.cinema")} onclick={onToggleCinema} data-testid="cinema"><Icon name="theater" /></button>
         {/if}
-        <button class="ctl" aria-label={fs ? "Exit full screen (F)" : "Full screen (F)"} title={fs ? "Exit full screen (F)" : "Full screen (F)"} onclick={toggleFullscreen} data-testid="fullscreen"><Icon name={fs ? "exitfull" : "full"} size={phone ? 18 : 20} /></button>
+        <button class="ctl" aria-label={fs ? t("stage.exitFullscreen") : t("stage.fullscreen")} title={fs ? t("stage.exitFullscreen") : t("stage.fullscreen")} onclick={toggleFullscreen} data-testid="fullscreen"><Icon name={fs ? "exitfull" : "full"} size={phone ? 18 : 20} /></button>
       </div>
     </div>
   {/if}
@@ -227,14 +228,14 @@
   {#if screenActive}
     <div class="screen">
       {#if screenPeer}
-        <TrackVideo track={screenPeer.tracks.screen} fit="contain" label="{screenPeer.name}'s screen" />
-        <div class="chip"><Icon name="screen" size={14} />{screenPeer.name} is sharing their screen</div>
+        <TrackVideo track={screenPeer.tracks.screen} fit="contain" label={t("stage.screenOf", { name: screenPeer.name })} />
+        <div class="chip"><Icon name="screen" size={14} />{t("stage.sharing", { name: screenPeer.name })}</div>
       {:else}
         <div class="center">
           <Icon name="screen" size={28} />
-          <strong>You're sharing your screen</strong>
-          <span class="sub">Everyone in the room sees it here.</span>
-          <button class="btn raised" onclick={() => room.toggleScreen()}>Stop sharing</button>
+          <strong>{t("stage.youShare")}</strong>
+          <span class="sub">{t("stage.everyoneSees")}</span>
+          <button class="btn raised" onclick={() => room.toggleScreen()}>{t("stage.stopSharing")}</button>
         </div>
       {/if}
     </div>
@@ -246,7 +247,7 @@
     {/each}
   </div>
   <!-- Screen readers hear reactions without the animation noise. -->
-  <div class="sr-only" aria-live="polite">{room.reactions.at(-1) ? `${room.reactions.at(-1)!.name} reacted ${room.reactions.at(-1)!.emoji}` : ""}</div>
+  <div class="sr-only" aria-live="polite">{room.reactions.at(-1) ? t("stage.reacted", { name: room.reactions.at(-1)!.name, emoji: room.reactions.at(-1)!.emoji }) : ""}</div>
 
   {#if overlay}{@render overlay()}{/if}
 

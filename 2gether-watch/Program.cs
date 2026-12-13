@@ -55,6 +55,8 @@ builder.Services.AddRazorPages(o =>
     o.Conventions.AddPageRoute("/Blog/Index", "tr/blog");
     o.Conventions.AddPageRoute("/Blog/Post", "tr/blog/{slug}");
 });
+// Write ü, ç, é … as themselves in pages instead of &#xFC; entities (the site speaks six languages).
+builder.Services.AddSingleton(System.Text.Encodings.Web.HtmlEncoder.Create(System.Text.Unicode.UnicodeRanges.All));
 
 builder.Services.AddSingleton(sp => new RoomMemory(sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<ILogger<RoomManager>>(), sp.GetRequiredService<RoomMemory>(), sp.GetRequiredService<TimeProvider>()));

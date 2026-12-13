@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import { clampBox, type Box } from "../lib/ui/layout";
@@ -41,11 +42,11 @@
   aria-label={title} data-testid={testid}>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_static_element_interactions -->
   <header onpointerdown={e => down(e, "move")} onpointermove={move} onpointerup={up} onpointercancel={up}
-    tabindex="0" onkeydown={key} title="Drag to move · arrow keys nudge" data-testid={testid ? `${testid}-handle` : undefined}>
+    tabindex="0" onkeydown={key} title={t("float.drag")} data-testid={testid ? `${testid}-handle` : undefined}>
     <span class="title">{title}</span>
     <span class="grow"></span>
     {#if actions}{@render actions()}{/if}
-    {#if onClose}<button class="x" aria-label="Close {title}" onclick={onClose}><Icon name="x" size={16} /></button>{/if}
+    {#if onClose}<button class="x" aria-label={t("float.close", { title })} onclick={onClose}><Icon name="x" size={16} /></button>{/if}
   </header>
   <div class="body">{@render children()}</div>
   <div class="resize" role="presentation" onpointerdown={e => down(e, "resize")} onpointermove={move} onpointerup={up} onpointercancel={up}

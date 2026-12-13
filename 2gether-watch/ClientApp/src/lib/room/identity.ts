@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 const NAME_KEY = "2gw_username";
 const CLIENT_KEY = "2gw_client";
 
@@ -50,7 +51,7 @@ export function loadName(): string {
     const saved = localStorage.getItem(NAME_KEY)?.trim();
     if (saved && saved !== "Viewer") return saved.slice(0, 32);
   } catch { /* private mode */ }
-  return `Guest ${Math.floor(100 + Math.random() * 900)}`;
+  return t("name.guest", { n: Math.floor(100 + Math.random() * 900) });
 }
 
 export function saveName(name: string): string {

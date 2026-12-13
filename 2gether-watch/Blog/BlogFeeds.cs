@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Xml.Linq;
 
+using _2gether_watch.Localization;
+
 namespace _2gether_watch.Blog;
 
 /// <summary>sitemap.xml (with hreflang alternates) and per-language RSS feeds.</summary>
@@ -18,11 +20,15 @@ public static class BlogFeeds
         XElement[] indexAlts = all.Any(p => p.Lang == "tr")
             ? [Alt("en", $"{baseUrl}/blog"), Alt("tr", $"{baseUrl}/tr/blog")]
             : [];
-        var urls = new List<XElement>
-        {
-            Url($"{baseUrl}/", Newest("en")),
-            Url($"{baseUrl}/blog", Newest("en"), indexAlts),
-        };
+        // Every homepage language, each listing all the others (hreflang needs the full set on every URL).
+        XElement[] homeAlts =
+        [
+            .. SiteLanguage.All.Select(l => Alt(l.HrefLang, baseUrl + l.HomePath)),
+            Alt("x-default", baseUrl + SiteLanguage.En.HomePath),
+        ];
+        var urls = new List<XElement>();
+        urls.AddRange(SiteLanguage.All.Select(l => Url(baseUrl + l.HomePath, Newest("en"), homeAlts)));
+        urls.Add(Url($"{baseUrl}/blog", Newest("en"), indexAlts));
         if (indexAlts.Length > 0)
             urls.Add(Url($"{baseUrl}/tr/blog", Newest("tr"), indexAlts));
 

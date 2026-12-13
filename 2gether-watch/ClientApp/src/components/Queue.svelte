@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import type { QueueItem } from "../lib/player/queue";
 
@@ -22,28 +23,28 @@
 </script>
 
 {#if items.length === 0}
-  <p class="empty">Nothing queued. Add a video and it plays when this one ends.</p>
+  <p class="empty">{t("queue.empty")}</p>
 {:else}
   <ol class="queue" data-testid="queue">
     {#each items as item, i (item.id)}
-      {@const t = thumb(item.url)}
+      {@const th = thumb(item.url)}
       <li class:dragging={dragging === item.id} class:over={over === i && dragging !== item.id} draggable={!readonly}
         ondragstart={e => { dragging = item.id; e.dataTransfer?.setData("text/plain", item.id); }}
         ondragover={e => { e.preventDefault(); over = i; }} ondragleave={() => { if (over === i) over = null; }}
         ondrop={e => { e.preventDefault(); drop(i); }} ondragend={() => { dragging = null; over = null; }}
         data-testid="queue-item">
         <span class="n">{i + 1}</span>
-        <div class="thumb">{#if t}<img src={t} alt="" loading="lazy" />{:else}<Icon name="film" size={18} />{/if}</div>
+        <div class="thumb">{#if th}<img src={th} alt="" loading="lazy" />{:else}<Icon name="film" size={18} />{/if}</div>
         <div class="meta">
           <span class="title" title={item.title}>{item.title}</span>
-          <span class="by">added by {item.by}</span>
+          <span class="by">{t("queue.addedBy", { name: item.by })}</span>
         </div>
         {#if !readonly}
         <div class="acts">
-          <button aria-label="Play “{item.title}” now" title="Play now" onclick={() => onPlay(item.id)} data-testid="queue-play"><Icon name="play" size={14} /></button>
-          <button aria-label="Move up" title="Move up" disabled={i === 0} onclick={() => onMove(item.id, i - 1)}><Icon name="chevron" size={15} /></button>
-          <button aria-label="Move down" title="Move down" disabled={i === items.length - 1} onclick={() => onMove(item.id, i + 1)}><Icon name="chevron" size={15} /></button>
-          <button aria-label="Remove “{item.title}”" title="Remove" onclick={() => onRemove(item.id)} data-testid="queue-remove"><Icon name="x" size={15} /></button>
+          <button aria-label={t("queue.playNowLabel", { title: item.title })} title={t("queue.playNow")} onclick={() => onPlay(item.id)} data-testid="queue-play"><Icon name="play" size={14} /></button>
+          <button aria-label={t("queue.up")} title={t("queue.up")} disabled={i === 0} onclick={() => onMove(item.id, i - 1)}><Icon name="chevron" size={15} /></button>
+          <button aria-label={t("queue.down")} title={t("queue.down")} disabled={i === items.length - 1} onclick={() => onMove(item.id, i + 1)}><Icon name="chevron" size={15} /></button>
+          <button aria-label={t("queue.removeLabel", { title: item.title })} title={t("queue.remove")} onclick={() => onRemove(item.id)} data-testid="queue-remove"><Icon name="x" size={15} /></button>
         </div>
         {/if}
       </li>

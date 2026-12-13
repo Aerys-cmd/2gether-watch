@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import { parseVideoInput, type VideoSource } from "../lib/player/source";
 
@@ -23,22 +24,22 @@
 </script>
 
 <form class="picker" class:compact onsubmit={submit} novalidate>
-  <label class="sr-only" for={id}>Video link</label>
+  <label class="sr-only" for={id}>{t("picker.label")}</label>
   <div class="row">
     <!-- svelte-ignore a11y_autofocus -->
-    <input {id} class="field" type="url" inputmode="url" autocomplete="off" placeholder="YouTube, Vimeo, Twitch, SoundCloud or video link"
+    <input {id} class="field" type="url" inputmode="url" autocomplete="off" placeholder={t("picker.placeholder")}
       bind:value aria-invalid={error ? "true" : undefined} aria-describedby={error ? `${id}-err` : undefined}
       oninput={() => (error = null)} {autofocus} data-testid="video-url" />
     {#if onQueue}
-      <button class="btn primary" type="submit" value="queue" data-testid="queue-add"><Icon name="plus" size={16} />Queue</button>
-      <button class="btn" type="submit" value="play" data-testid="play-now">Play now</button>
+      <button class="btn primary" type="submit" value="queue" data-testid="queue-add"><Icon name="plus" size={16} />{t("picker.queue")}</button>
+      <button class="btn" type="submit" value="play" data-testid="play-now">{t("picker.playNow")}</button>
     {:else}
-      <button class="btn primary" type="submit">Load</button>
+      <button class="btn primary" type="submit">{t("picker.load")}</button>
     {/if}
   </div>
   {#if error}<p class="field-error" id="{id}-err" role="alert">{error}</p>{/if}
   {#if onShareScreen}
-    <button type="button" class="link" onclick={onShareScreen}><Icon name="screen" size={16} />or share your screen</button>
+    <button type="button" class="link" onclick={onShareScreen}><Icon name="screen" size={16} />{t("picker.orScreen")}</button>
   {/if}
 </form>
 

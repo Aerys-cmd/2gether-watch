@@ -178,5 +178,16 @@ public class BlogServiceTests : IDisposable
         Assert.DoesNotContain("later", xml);
     }
 
+    [Fact]
+    public void Sitemap_ListsEveryHomepageLanguage_WithAlternates()
+    {
+        var xml = BlogFeeds.Sitemap("https://example.com", CreateService());
+
+        foreach (var path in new[] { "/", "/tr", "/es", "/pt", "/de", "/fr" })
+            Assert.Contains($"<loc>https://example.com{path}</loc>", xml);
+        Assert.Contains("hreflang=\"pt\" href=\"https://example.com/pt\"", xml);
+        Assert.Contains("hreflang=\"x-default\" href=\"https://example.com/\"", xml);
+    }
+
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 }

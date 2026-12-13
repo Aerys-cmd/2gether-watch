@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import type { ChatItem } from "../lib/room/room.svelte";
   import { isLikelyVideo, splitLinks } from "../lib/chat/links";
@@ -33,26 +34,26 @@
 </script>
 
 <div class="chat">
-  {#if heading}<h2 class="title">Chat</h2>{/if}
+  {#if heading}<h2 class="title">{t("chat")}</h2>{/if}
   <div class="list" bind:this={list} aria-live="polite" data-testid="chat-list">
     {#if items.length === 0}
-      <p class="empty">{alone ? "Messages show up here once someone joins." : "Say hi. Only people in this room see messages."}</p>
+      <p class="empty">{alone ? t("chat.emptyAlone") : t("chat.empty")}</p>
     {/if}
     {#each items as item (item.id)}
       {#if item.kind === "system"}
         <div class="sys">{item.text} · {fmt.format(item.ts)}</div>
       {:else}
         <div class="msg">
-          <div class="meta"><span class="who" style:color={colorOf(item.from)}>{item.from === "self" ? "You" : item.name}</span><span class="time">{fmt.format(item.ts)}</span></div>
-          <div class="text">{#each splitLinks(item.text) as part, k (k)}{#if part.kind === "text"}{part.text}{:else}<a href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc">{part.text}</a>{#if part.video && isLikelyVideo(part.video) && (onPlayLink || onQueueLink)}{@const v = part.video}<span class="linkacts">{#if onPlayLink}<button type="button" onclick={() => onPlayLink?.(v)} data-testid="chat-play"><Icon name="play" size={11} />Play</button>{/if}{#if onQueueLink}<button type="button" onclick={() => onQueueLink?.(v)} data-testid="chat-queue"><Icon name="plus" size={12} />Queue</button>{/if}</span>{/if}{/if}{/each}</div>
+          <div class="meta"><span class="who" style:color={colorOf(item.from)}>{item.from === "self" ? t("you") : item.name}</span><span class="time">{fmt.format(item.ts)}</span></div>
+          <div class="text">{#each splitLinks(item.text) as part, k (k)}{#if part.kind === "text"}{part.text}{:else}<a href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc">{part.text}</a>{#if part.video && isLikelyVideo(part.video) && (onPlayLink || onQueueLink)}{@const v = part.video}<span class="linkacts">{#if onPlayLink}<button type="button" onclick={() => onPlayLink?.(v)} data-testid="chat-play"><Icon name="play" size={11} />{t("chat.play")}</button>{/if}{#if onQueueLink}<button type="button" onclick={() => onQueueLink?.(v)} data-testid="chat-queue"><Icon name="plus" size={12} />{t("chat.queue")}</button>{/if}</span>{/if}{/if}{/each}</div>
         </div>
       {/if}
     {/each}
   </div>
   <form class="compose" onsubmit={submit}>
-    <label class="sr-only" for="chat-input">Message</label>
-    <input id="chat-input" class="field" placeholder="Message everyone…" bind:value={text} maxlength="2000" autocomplete="off" enterkeyhint="send" data-testid="chat-input" />
-    <button class="send" type="submit" aria-label="Send" disabled={!text.trim()}><Icon name="send" size={18} /></button>
+    <label class="sr-only" for="chat-input">{t("chat.message")}</label>
+    <input id="chat-input" class="field" placeholder={t("chat.placeholder")} bind:value={text} maxlength="2000" autocomplete="off" enterkeyhint="send" data-testid="chat-input" />
+    <button class="send" type="submit" aria-label={t("chat.send")} disabled={!text.trim()}><Icon name="send" size={18} /></button>
   </form>
 </div>
 

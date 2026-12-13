@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import { track } from "../lib/room/analytics";
 
@@ -16,7 +17,7 @@
 
   const display = $derived(url.replace(/^https?:\/\//, ""));
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const sharedAgo = $derived(sharedAt === null ? null : now - sharedAt < 60_000 ? "just now" : `${Math.round((now - sharedAt) / 60_000)} min ago`);
+  const sharedAgo = $derived(sharedAt === null ? null : now - sharedAt < 60_000 ? t("ago.justNow") : t("ago.min", { n: Math.round((now - sharedAt) / 60_000) }));
 
   async function copy() {
     try {
@@ -36,7 +37,7 @@
   async function share() {
     if (!canShare) return copy();
     try {
-      await navigator.share({ title: "Watch with me", text: "Join me on 2gether.watch", url });
+      await navigator.share({ title: t("invite.shareTitle"), text: t("invite.shareText"), url });
       sharedAt = Date.now();
       track("invite_shared");
     } catch {
@@ -48,18 +49,18 @@
 <section class="invite {variant}" aria-labelledby="invite-title">
   {#if variant === "full"}
     <div class="head">
-      <h1 id="invite-title">Invite a friend</h1>
-      <p>They open the link and they're in. No sign-up, no app.</p>
+      <h1 id="invite-title">{t("invite.title")}</h1>
+      <p>{t("invite.text")}</p>
     </div>
   {:else}
-    <h2 id="invite-title" class="sr-only">Invite</h2>
+    <h2 id="invite-title" class="sr-only">{t("invite")}</h2>
   {/if}
 
-  <label class="link-label">Room link
+  <label class="link-label">{t("invite.link")}
     <span class="link-row">
       <input id="invite-url" readonly value={display} onfocus={e => (e.currentTarget as HTMLInputElement).select()} data-testid="invite-url" />
       <button class="btn small" class:copied class:primary={!copied && !canShare} onclick={copy} data-testid="copy-link">
-        <Icon name={copied ? "check" : "copy"} size={16} />{copied ? "Copied" : "Copy"}
+        <Icon name={copied ? "check" : "copy"} size={16} />{copied ? t("invite.copied") : t("invite.copy")}
       </button>
     </span>
   </label>
@@ -68,14 +69,14 @@
     <div class="waiting" role="status">
       <span class="beacon" aria-hidden="true"><span></span></span>
       <span class="wtext">
-        <strong>Waiting for your friend</strong>
-        <span>{sharedAgo ? `Link shared ${sharedAgo}. ` : ""}You'll see them here the moment they open it.</span>
+        <strong>{t("invite.waiting")}</strong>
+        <span>{sharedAgo ? t("invite.shared", { when: sharedAgo }) : ""}{t("invite.seeThem")}</span>
       </span>
     </div>
   {/if}
 
   {#if canShare}
-    <button class="btn primary share" onclick={share}><Icon name="share" size={20} />Share invite link</button>
+    <button class="btn primary share" onclick={share}><Icon name="share" size={20} />{t("invite.share")}</button>
   {/if}
 </section>
 

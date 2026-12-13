@@ -5,6 +5,7 @@
     // Blog pages share the homepage's design A tokens (home.css) instead of the old Tailwind CDN layout.
     var t = ViewData["BlogText"] as BlogText ?? BlogText.En;
     var otherHref = ViewData["OtherLanguageHref"] as string;
+    var home = t.Lang == "tr" ? "/tr" : "/";
 }
 <!DOCTYPE html>
 <html lang="@t.Lang">
@@ -28,7 +29,7 @@
 <body>
     <header class="nav">
         <div class="wrap">
-            <a class="logo" href="/">2gether<span>.</span>watch</a>
+            <a class="logo" href="@home">2gether<span>.</span>watch</a>
             <div class="grow"></div>
             <a class="link" href="@t.BlogPath" aria-current="@(ViewData["IsIndex"] is true ? "page" : null)">Blog</a>
             @if (otherHref is not null)
@@ -42,7 +43,7 @@
     @RenderBody()
 
     <footer class="foot">
-        <a href="/">2gether Watch</a>
+        <a href="@home">2gether Watch</a>
         <a href="/blog">Blog</a>
         <a href="/tr/blog">Blog (Türkçe)</a>
         <a href="/Privacy">Privacy</a>
