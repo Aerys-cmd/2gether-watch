@@ -125,6 +125,9 @@
   .phone .more { top: 2px; right: 2px; width: 24px; height: 24px; }
   .tile:hover .more, .more:focus-visible { opacity: 1; }
   @media (hover: none) { .more { opacity: 1; } }
+  @media (pointer: coarse) {
+    .phone .more { width: 32px; height: 32px; top: 0; right: 0; }
+  }
   .menu {
     position: fixed; inset: auto; margin: 0; width: 220px; padding: 6px; border-radius: 10px;
     border: 1px solid var(--line); background: var(--raise); color: var(--text); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);

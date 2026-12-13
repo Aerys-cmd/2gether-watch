@@ -145,6 +145,10 @@ const fr: Messages = {
   "invite.share": "Partager le lien d’invitation",
   "invite.shareTitle": "Regarde avec moi",
   "invite.shareText": "Rejoins-moi sur 2gether.watch",
+  "invite.shareTextVideo": "Regarde « {title} » avec moi sur 2gether.watch",
+  "invite.qr": "QR code",
+  "invite.qrHint": "Scanne-le avec l'appareil photo d'un téléphone pour rejoindre depuis ce téléphone.",
+  "invite.via": "Envoyer avec",
 
   "leaveDialog.title": "Quitter le salon ?",
   "leaveDialog.one": "{name} continue à regarder. ",

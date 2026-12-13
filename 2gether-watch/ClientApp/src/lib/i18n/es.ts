@@ -145,6 +145,10 @@ const es: Messages = {
   "invite.share": "Compartir enlace de invitación",
   "invite.shareTitle": "Mira conmigo",
   "invite.shareText": "Únete a mí en 2gether.watch",
+  "invite.shareTextVideo": "Mira “{title}” conmigo en 2gether.watch",
+  "invite.qr": "Código QR",
+  "invite.qrHint": "Escanéalo con la cámara del móvil para entrar desde ese móvil.",
+  "invite.via": "Enviar por",
 
   "leaveDialog.title": "¿Salir de la sala?",
   "leaveDialog.one": "{name} sigue viendo. ",

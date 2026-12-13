@@ -59,6 +59,12 @@ builder.Services.AddRazorPages(o =>
 builder.Services.AddSingleton(System.Text.Encodings.Web.HtmlEncoder.Create(System.Text.Unicode.UnicodeRanges.All));
 
 builder.Services.AddSingleton(sp => new RoomMemory(sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddHttpClient(RoomPreview.HttpClientName, c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(4);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("2getherWatch-preview/1.0");
+});
+builder.Services.AddSingleton<RoomPreview>();
 builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<ILogger<RoomManager>>(), sp.GetRequiredService<RoomMemory>(), sp.GetRequiredService<TimeProvider>()));
 
 builder.Services.AddSingleton(sp =>
@@ -129,6 +135,13 @@ app.Use(async (context, next) =>
     headers["Permissions-Policy"] = "camera=(self), microphone=(self), display-capture=(self)";
     await next();
 });
+
+// An empty 4xx/5xx on a page gets the "not found"/"something went wrong" page in the visitor's
+// language. APIs, the WebSocket, feeds and static files keep their bare status codes.
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/ws")
+        && !Path.HasExtension(ctx.Request.Path.Value),
+    branch => branch.UseStatusCodePagesWithReExecute("/Error", "?code={0}"));
 
 app.UseWebSockets();
 
