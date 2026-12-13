@@ -109,6 +109,7 @@ const en = {
   "chat.placeholder": "Message everyone…",
   "chat.send": "Send",
   "chat.joined": "{name} joined",
+  "chat.here": "{name} is here",
   "chat.left": "{name} left",
   "chat.locked": "The player is locked: only the host and people they choose can control it",
   "chat.unlocked": "The player is unlocked: anyone can control it",
@@ -275,6 +276,20 @@ const en = {
   "media.failed.mic": "Couldn't start the microphone.",
   "media.failed.camera": "Couldn't start the camera.",
   "media.failed.screen": "Couldn't start screen sharing.",
+  "mixer.title": "Sound mixer",
+  "mixer.open": "Sound mixer",
+  "mixer.short": "Sound",
+  "mixer.video": "Video",
+  "mixer.videoVolume": "Video volume",
+  "mixer.volumeOf": "{name}'s volume",
+  "mixer.mute": "Mute {name}",
+  "mixer.unmute": "Unmute {name}",
+  "mixer.muted": "Muted",
+  "mixer.micOff": "Mic off",
+  "mixer.iosVideo": "On iPhone and iPad, set the video's volume with the side buttons. You can still turn voices down here.",
+  "mixer.noVideo": "No video yet. Your level is kept for when one starts.",
+  "mixer.empty": "When someone joins, you can turn their voice up or down here.",
+  "mixer.private": "Only you hear this mix. Everyone sets their own.",
 } satisfies Record<string, Message>;
 
 export type Plural = { zero?: string; one?: string; two?: string; few?: string; many?: string; other: string };

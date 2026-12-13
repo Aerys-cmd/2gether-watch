@@ -52,6 +52,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `media_error` | `kind`, `reason` (denied / not_found / in_use / other) |
 | `chat_sent` | `peers`, `has_link` |
 | `reaction` | `emoji` |
+| `mixer_open` | `where` (stage / people / more) — opened the sound mixer |
+| `mixer_set` | `target` (video / voice), `change` (volume / mute) — first time per visit for each pair; never names who |
 | `ui_feature` | `feature` (cinema / fullscreen) |
 | `language_changed` | `from`, `to` (en / tr / es / pt / de / fr), `where` (home / room) — picked a language by hand |
 | `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |

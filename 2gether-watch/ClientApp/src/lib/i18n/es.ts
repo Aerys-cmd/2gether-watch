@@ -100,6 +100,7 @@ const es: Messages = {
   "chat.placeholder": "Escribe a todos…",
   "chat.send": "Enviar",
   "chat.joined": "{name} ha entrado",
+  "chat.here": "{name} está aquí",
   "chat.left": "{name} ha salido",
   "chat.locked": "El reproductor está bloqueado: solo el anfitrión y quienes elija pueden controlarlo",
   "chat.unlocked": "El reproductor está desbloqueado: cualquiera puede controlarlo",
@@ -256,6 +257,20 @@ const es: Messages = {
   "media.failed.mic": "No se pudo iniciar el micrófono.",
   "media.failed.camera": "No se pudo iniciar la cámara.",
   "media.failed.screen": "No se pudo empezar a compartir la pantalla.",
+  "mixer.title": "Mezclador de sonido",
+  "mixer.open": "Mezclador de sonido",
+  "mixer.short": "Sonido",
+  "mixer.video": "Vídeo",
+  "mixer.videoVolume": "Volumen del vídeo",
+  "mixer.volumeOf": "Volumen de {name}",
+  "mixer.mute": "Silenciar a {name}",
+  "mixer.unmute": "Activar el sonido de {name}",
+  "mixer.muted": "Silenciado",
+  "mixer.micOff": "Micro apagado",
+  "mixer.iosVideo": "En iPhone y iPad, ajusta el volumen del vídeo con los botones laterales. Las voces sí puedes bajarlas aquí.",
+  "mixer.noVideo": "Aún no hay vídeo. Tu nivel se guarda para cuando empiece.",
+  "mixer.empty": "Cuando alguien entre, podrás subir o bajar su voz aquí.",
+  "mixer.private": "Solo tú oyes esta mezcla. Cada uno ajusta la suya.",
 };
 
 export default es;
