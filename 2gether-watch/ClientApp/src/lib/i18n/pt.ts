@@ -144,6 +144,10 @@ const pt: Messages = {
   "invite.share": "Compartilhar link do convite",
   "invite.shareTitle": "Assista comigo",
   "invite.shareText": "Vem assistir comigo no 2gether.watch",
+  "invite.shareTextVideo": "Assista “{title}” comigo no 2gether.watch",
+  "invite.qr": "QR code",
+  "invite.qrHint": "Escaneie com a câmera do celular para entrar por ele.",
+  "invite.via": "Enviar pelo",
 
   "leaveDialog.title": "Sair da sala?",
   "leaveDialog.one": "{name} continua assistindo. ",

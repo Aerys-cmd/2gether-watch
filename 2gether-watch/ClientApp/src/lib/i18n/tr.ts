@@ -143,6 +143,10 @@ const tr: Messages = {
   "invite.share": "Davet linkini paylaş",
   "invite.shareTitle": "Benimle izle",
   "invite.shareText": "2gether.watch'ta bana katıl",
+  "invite.shareTextVideo": "“{title}” videosunu 2gether.watch'ta benimle izle",
+  "invite.qr": "QR kod",
+  "invite.qrHint": "Telefon kamerasıyla okut, o telefondan katıl.",
+  "invite.via": "Şununla gönder",
 
   "leaveDialog.title": "Odadan ayrılıyor musun?",
   "leaveDialog.one": "{name} izlemeye devam ediyor. ",

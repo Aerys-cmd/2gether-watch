@@ -179,6 +179,14 @@ public sealed class RoomMemory(TimeProvider time)
         }
     }
 
+    /// <summary>The video the room is on now (for the invite link's preview), or null.</summary>
+    public string? CurrentUrl(string roomId)
+    {
+        var now = time.GetUtcNow();
+        lock (_lock)
+            return _rooms.TryGetValue(roomId, out var e) && now - e.Touched <= Ttl ? e.Url : null;
+    }
+
     /// <summary>
     /// For everyone who joins: what the room has watched in the last day, as a relay from "server"
     /// ({"type":"history","items":[{"url","at"}]}, most recent first). Null when nothing yet.

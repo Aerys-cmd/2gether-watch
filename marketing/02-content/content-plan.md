@@ -8,26 +8,44 @@ Goal: more organic traffic. One post every 4 days, alternating Turkish and Engli
 - Front-matter: `title`, `description` (50-200 chars), `keyword`, `date` (publish day, UTC), `updated` (optional), `category` (`guide` | `compare` | `self-host`), `translation` (slug of the same post in the other language, optional), `image` (optional), `published`.
 - A post whose `date` is in the future is hidden from the index, sitemap, RSS and related links until that day, with no redeploy. Its own URL works for review but says noindex.
 - `BlogContentTests` fails CI on a bad front-matter, a one-way translation, or an internal `/blog/...` link to a missing post.
-- The room UI is English; Turkish posts name the English buttons (Start a room, Pick a video, Load, Add to queue, Invite).
+- The room UI is in Turkish too (since PR #64); Turkish posts name the Turkish buttons (Oda aç, Video seç, Aç, Sıraya ekle, Davet et) and link the homepage as `/tr`.
+- Only link from a post to posts whose `date` is on or before its own, so a live page never points at a hidden draft.
 
 ## Schedule
 
 | Date | Lang | Slug | Keyword | Type | Pair |
 |---|---|---|---|---|---|
 | 2026-12-16 | TR | arkadaslarla-online-film-izleme | arkadaşlarla online film izleme | guide | |
+| 2026-12-18 | EN | rave-alternative | rave alternative iphone | compare | rave-alternatifi |
 | 2026-12-20 | EN | virtual-movie-night | how to host a virtual movie night | guide | online-film-gecesi-nasil-yapilir |
+| 2026-12-22 | TR | rave-alternatifi | rave alternatifi | compare | rave-alternative |
 | 2026-12-24 | TR | uzak-mesafe-sevgiliyle-film-izleme | sevgiliyle uzaktan film izleme | guide | watch-movies-together-long-distance |
+| 2026-12-26 | EN | kast-alternative | kast alternative | compare | kast-alternatifi |
 | 2026-12-28 | EN | watch-youtube-together-without-discord | watch youtube together without discord | compare | discord-olmadan-birlikte-youtube-izleme |
+| 2026-12-30 | EN | discord-watch-together-time-limit | discord watch together time limit | compare | discord-watch-together-sure-siniri |
 | 2027-01-01 | TR | watch2gether-alternatifi | watch2gether alternatifi | compare | watch2gether-alternative |
+| 2027-01-03 | TR | kast-alternatifi | kast alternatifi | compare | kast-alternative |
 | 2027-01-05 | EN | watch-twitch-together | watch twitch together | guide | |
 | 2027-01-09 | TR | discord-olmadan-birlikte-youtube-izleme | discord olmadan birlikte youtube izleme | compare | watch-youtube-together-without-discord |
+| 2027-01-11 | TR | discord-watch-together-sure-siniri | discord watch together süre sınırı | compare | discord-watch-together-time-limit |
 | 2027-01-13 | EN | youtube-playlist-watch-party | watch youtube playlist together | guide | |
 | 2027-01-17 | TR | online-film-gecesi-nasil-yapilir | online film gecesi | guide | virtual-movie-night |
 
+### Competitor-alternative batch (added 2026-12-13)
+
+Six extra `compare` posts sit between the every-4-days posts, so Dec 18 – Jan 11 has a post every 2 days. Facts checked 2026-12-13, re-check before each goes live:
+- Rave: removed from the iPhone App Store Aug 2025; sued Apple in 5 countries May 2026; still on Android and Windows.
+- Kast: kast.gg shows "Kast is joining the Amaze family" (Amaze operating deal, Apr 2025), no way to start a party. Competitors (Kosmi) call it shut down; no official statement seen, so posts don't say "shut down".
+- Discord Watch Together: 180 min cap in a group, 30 min alone, then 10 min cool-down; per person, timer shared across servers (Discord help page).
+- Watch2Gether: free version shows banner ads; PLUS removes them for you, PRO for everyone in your rooms. It DOES have webcams (up to 10) and desktop screen share, so never claim it has no calls. The "ad-free w2g alternative" angle went into the existing `watch2gether-alternative` / `watch2gether-alternatifi` pages instead of a new page, to avoid two pages competing for the same keyword. The w2g rows in best-watch-party-apps, watch2gether-vs-teleparty and free-watch-party-app were corrected the same day.
+- Playlist links are not supported in the room yet (src.ytPlaylist); posts say "add videos one by one".
+
+Listing texts for AlternativeTo, Product Hunt, Reddit and Turkish forums: `marketing/03-listings/listings.md`.
+
 ## Next candidates (write from 2027-01-21, keep alternating)
 
-- TR: youtube-birlikte-izleme (pair of watch-youtube-together), ucretsiz-watch-party (pair of free-watch-party-app), teleparty-alternatifi, sesli-sohbetle-birlikte-muzik-dinleme (SoundCloud)
-- EN: listen-to-music-together-online (SoundCloud), rave-alternative, scener-alternative, watch-party-for-classes (host lock), metastream-alternative
+- TR: youtube-birlikte-izleme (pair of watch-youtube-together), ucretsiz-watch-party (pair of free-watch-party-app), teleparty-alternatifi, iphone-shareplay-alternatifi (Android'li arkadaşla), sesli-sohbetle-birlikte-muzik-dinleme (SoundCloud)
+- EN: listen-to-music-together-online (SoundCloud), scener-alternative, shareplay-with-android-friends, kosmi-alternative, watch-party-for-classes (host lock), metastream-alternative
 - Rule kept from phase 1: never imply Netflix/Disney+/Prime embedding or a native mobile app. Test a feature in a real browser before a post promotes it (Twitch was untested when its post was scheduled).
 
 ---

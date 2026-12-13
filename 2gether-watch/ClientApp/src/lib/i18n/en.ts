@@ -155,6 +155,10 @@ const en = {
   "invite.share": "Share invite link",
   "invite.shareTitle": "Watch with me",
   "invite.shareText": "Join me on 2gether.watch",
+  "invite.shareTextVideo": "Watch “{title}” with me on 2gether.watch",
+  "invite.qr": "QR code",
+  "invite.qrHint": "Scan it with a phone camera to join on that phone.",
+  "invite.via": "Send with",
 
   // Leave dialog
   "leaveDialog.title": "Leave the room?",

@@ -148,6 +148,21 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("invite: WhatsApp/Telegram links, QR code, and a preview card for link bots", async ({ browser, request }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const room = encodeURIComponent(url);
+    await expect(a.page.getByTestId("invite-whatsapp").first()).toHaveAttribute("href", new RegExp(`^https://wa\\.me/\\?text=.*${room}`));
+    await expect(a.page.getByTestId("invite-telegram").first()).toHaveAttribute("href", new RegExp(`^https://t\\.me/share/url\\?url=.*${room}`));
+    await a.page.getByTestId("invite-qr").first().click();
+    await expect(a.page.getByTestId("invite-qr-code").first().locator("svg path")).toHaveAttribute("d", /^M2 2h1v1h-1z/);
+
+    const html = await (await request.get(`${url}?l=tr`, { headers: { "User-Agent": "WhatsApp/2.24" } })).text();
+    expect(html).toContain('<meta property="og:title" content="Gel, birlikte izleyelim" />');
+    expect(html).toContain("/img/home/og-room.jpg");
+    await a.context.close();
+  });
+
   test("camera turns on for the other side without renegotiation glitches", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");

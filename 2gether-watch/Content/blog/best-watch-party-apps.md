@@ -12,11 +12,11 @@ There isn't one "best" watch party app — there's a best one for what you're ac
 
 ## The field
 
-- **Watch2Gether** — general-purpose sync rooms, wide video-source support, free with ads, account required for saved rooms and history, paid tier for HD sync and larger rooms. See our [full Watch2Gether comparison](/blog/watch2gether-alternative).
+- **Watch2Gether** — general-purpose sync rooms, wide video-source support, rooms for hundreds of people, webcams for up to 10, desktop screen share, free with banner ads (paid PLUS/PRO plans remove them), account needed for saved rooms. See our [full Watch2Gether comparison](/blog/watch2gether-alternative).
 - **Teleparty** (formerly Netflix Party) — Chrome extension that syncs playback inside supported streaming platforms with a chat sidebar. No calls, no screen share, no support for arbitrary video URLs. See our [full Teleparty comparison](/blog/teleparty-alternative).
 - **Scener** — browser extension for a "virtual theater" experience on Netflix, Disney+, Prime Video, and Max, with webcam tiles. Requires an account and extension; limited free tier.
-- **Rave** — mobile-first app with group video chat bubbles. Requires an account/phone number; media is routed through Rave's servers; freemium paywall for larger groups.
-- **Kast** — desktop app aimed at gamers and Discord-adjacent communities, strong screen-share UX. Requires a download and account; closed source.
+- **Rave** — mobile-first app with group video chat bubbles. Removed from the iPhone App Store in August 2025; still on Android and Windows. Requires an account/phone number; media is routed through Rave's servers; freemium paywall for larger groups.
+- **Kast** — desktop app aimed at gamers and Discord-adjacent communities, strong screen-share UX. Requires a download and account; closed source. Its site now shows a "joining Amaze" notice instead of the app.
 - **Metastream** — open source, Electron-based synced player. Free, no account, but no built-in calls or chat — most groups pair it with a separate Discord call.
 - **2gether Watch** — browser-based, no install, no account, synced YouTube, Vimeo, Twitch, SoundCloud and direct video links, a shared queue, built-in calls, chat, and screen sharing, up to 10 viewers, open source and self-hostable.
 
@@ -25,7 +25,7 @@ There isn't one "best" watch party app — there's a best one for what you're ac
 | | Account required | Built-in calls | Screen share | Install | Open source |
 |---|---|---|---|---|---|
 | 2gether Watch | No | Yes | Yes | No | Yes |
-| Watch2Gether | For saved rooms | No | No | No | No |
+| Watch2Gether | For saved rooms | Yes (up to 10 cams) | Yes (desktop) | No | No |
 | Teleparty | No | No | No | Extension | No |
 | Scener | Yes | Yes (webcams) | No | Extension | No |
 | Rave | Yes | Yes | No | App | No |

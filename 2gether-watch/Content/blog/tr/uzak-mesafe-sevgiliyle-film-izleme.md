@@ -18,10 +18,10 @@ Bu yazıda, haftalık film gecenizi tek bir linkle nasıl kuracağınızı soru 
 
 ## Nasıl kuruyoruz?
 
-1. Biriniz ana sayfada **Start a room** düğmesine basıp oda açar.
-2. **Invite** ile linki diğerine gönderir.
+1. Biriniz ana sayfada **Oda aç** düğmesine basıp oda açar.
+2. **Davet et** ile linki diğerine gönderir.
 3. İkiniz de odanın altındaki düğmelerden kamerayı ve mikrofonu açarsınız.
-4. **Pick a video** ile linki yapıştırıp **Load** dersiniz. Oynat, durdur, ileri sar: hepsi ikinizde aynı anda olur.
+4. **Video seç** ile linki yapıştırıp **Aç** dersiniz. Oynat, durdur, ileri sar: hepsi ikinizde aynı anda olur.
 
 Her hafta aynı linki kullanabilirsiniz. Oda, siz çıktıktan sonra bir gün boyunca son videoyu ve sırayı hatırlar; "yarın kaldığımız yerden devam" demek kolaylaşır.
 
@@ -43,7 +43,7 @@ Haftanın bir gününü sabitleyin ve linki takvim davetinin içine koyun. Hesap
 
 - Kulaklık takın. Hoparlörden gelen film sesi karşı tarafa yankı olarak gider.
 - İnterneti zayıf olan taraf kamerasını kapatabilir; video senkronu bundan etkilenmez.
-- O gece izledikleriniz odanın **Watched earlier** listesinde durur; bir videoya tek tıkla geri dönebilirsiniz.
+- O gece izledikleriniz odanın **Daha önce izlenenler** listesinde durur; bir videoya tek tıkla geri dönebilirsiniz.
 
 ## SSS
 
@@ -57,6 +57,6 @@ Evet, telefonun tarayıcısından linke tıklaman yeterli. Ekranını paylaşmak
 
 ### Arayüz Türkçe mi?
 
-Oda şimdilik İngilizce, ama düğmeler az: **Start a room** oda açar, **Pick a video** video seçtirir, **Load** yükler, **Invite** davet linkini verir.
+Evet, oda Türkçe dahil altı dilde ve düğmeler az: **Oda aç** odayı açar, **Video seç** video seçtirir, **Aç** videoyu yükler, **Davet et** davet linkini verir.
 
 Bu hafta denemek için [bir oda açın](/).
