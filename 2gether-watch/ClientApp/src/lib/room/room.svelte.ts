@@ -132,6 +132,8 @@ export class Room {
   private reactionSeq = 0;
   private readonly reactionLimit = new RateLimit(5, 2000);
   private everHadPeer = false;
+  /** Who was already in the room when we arrived: they are "here", not "joined". */
+  private foundOnArrival = new Set<string>();
   // Funnel bookkeeping for the end-of-visit summary.
   private readonly openedAt = Date.now();
   readonly role: "creator" | "guest";
@@ -526,6 +528,7 @@ export class Room {
       case "peers":
         // Fresh session (first join or after our own reconnect): everyone listed keeps their id.
         this.peers = this.peers.filter(p => p.ghost || msg.peerIds.includes(p.id));
+        if (!this.everHadPeer) this.foundOnArrival = new Set(msg.peerIds);
         for (const id of msg.peerIds) {
           this.upsertPeer(id);
           this.mesh?.connectTo(id);
@@ -608,7 +611,7 @@ export class Room {
     if (returning) {
       this.dropGhost(returning.id);
     } else if (!wasNamed) {
-      this.system(t("chat.joined", { name: peer.name }));
+      this.system(t(this.foundOnArrival.has(from) ? "chat.here" : "chat.joined", { name: peer.name }));
       if (!this.everHadPeer) {
         this.everHadPeer = true;
         track("first_peer_joined", { role: this.role, wait_s: Math.round((Date.now() - this.openedAt) / 1000) });

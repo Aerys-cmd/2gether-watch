@@ -13,7 +13,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | 1. Landing | `page_view` (content group `home`) | homepage |
 | 2. Room created | `room_created` | homepage "Start a room" |
 | 3. In the room | `room_open` (`role` = creator / guest) | room |
-| 4. Invite sent | `invite_opened`, `invite_copied`, `invite_shared` | room |
+| 4. Invite sent | `invite_opened`, `invite_copied`, `invite_shared`, `invite_qr_shown` | room |
 | 5. Friend arrived | `first_peer_joined` | room |
 | 6. Connected | `peer_connected` (or `peer_connect_failed`) | room |
 | 7. Video picked | `video_loaded` | room |
@@ -34,7 +34,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `name_set` | `from_prompt` (first-visit name card or later rename) |
 | `name_skipped` | (none) — closed the name card without a name |
 | `invite_opened` | `where`: phone / desktop |
-| `invite_copied`, `invite_shared` | (none) |
+| `invite_copied`, `invite_qr_shown` | (none) |
+| `invite_shared` | `via`: native / whatsapp / telegram |
 | `first_peer_joined` | `role`, `wait_s` (seconds alone before someone came) |
 | `peer_connected` | `route` (direct / relay / unknown), `turn_available`, `connect_s`, `late` (connected after being counted as failed) |
 | `peer_connect_failed` | `turn_available`, `peers` — a peer that hasn't connected 20 s after it said hello |
@@ -53,6 +54,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `media_error` | `kind`, `reason` (denied / not_found / in_use / other) |
 | `chat_sent` | `peers`, `has_link` |
 | `reaction` | `emoji` |
+| `mixer_open` | `where` (stage / people / more) — opened the sound mixer |
+| `mixer_set` | `target` (video / voice), `change` (volume / mute) — first time per visit for each pair; never names who |
 | `ui_feature` | `feature` (cinema / fullscreen) |
 | `language_changed` | `from`, `to` (en / tr / es / pt / de / fr), `where` (home / room) — picked a language by hand |
 | `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |

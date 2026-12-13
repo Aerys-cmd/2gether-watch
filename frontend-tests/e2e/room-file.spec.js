@@ -59,7 +59,7 @@ test.describe("play a file from your device", () => {
     expect(tracks).toEqual(["audio", "video"]);
     const doubled = await b.page.evaluate(() => {
       const film = document.querySelector('[data-testid="stage"] video').srcObject.getAudioTracks()[0].id;
-      return [...document.querySelectorAll("audio")].some(el => el.srcObject?.getTracks().some(t => t.id === film));
+      return [...document.querySelectorAll("audio")].some(el => !el.muted && el.srcObject?.getTracks().some(t => t.id === film));
     });
     expect(doubled).toBe(false);
 
