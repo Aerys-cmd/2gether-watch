@@ -5,6 +5,7 @@
   import { qrPath, telegramUrl, whatsappUrl } from "../lib/room/invite";
   import { formatWhen, googleCalendarUrl, icsText, suggestStart, toLocalInput } from "../lib/room/schedule";
   import { currentLang } from "../lib/i18n/index.svelte";
+  import { fold, fade, pop } from "../lib/ui/motion";
 
   let { url, title = null, variant = "full", waiting = true, startsAt = null, onPlan = null }:
     { url: string; title?: string | null; variant?: "full" | "inline"; waiting?: boolean;
@@ -139,7 +140,7 @@
     {#if !planOpen}
       <button class="plan-open" onclick={() => (planOpen = true)} data-testid="invite-plan"><Icon name="calendar" size={16} />{t("invite.plan")}</button>
     {:else}
-      <div class="plan" data-testid="invite-plan-box">
+      <div class="plan" transition:fold data-testid="invite-plan-box">
         <label>{t("invite.planWhen")}
           <input type="datetime-local" value={toLocalInput(startsAt ?? suggestStart(Date.now()))} min={toLocalInput(Date.now())}
             onchange={e => pick((e.currentTarget as HTMLInputElement).value)} data-testid="invite-plan-time" />
@@ -158,13 +159,13 @@
   {/if}
 
   {#if qrOpen}
-    <figure class="qr" data-testid="invite-qr-code">
+    <figure class="qr" transition:fold data-testid="invite-qr-code">
       {#if qr}
-        <svg viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label={t("invite.qr")} shape-rendering="crispEdges">
+        <svg in:pop={{ scale: 0.85 }} viewBox="0 0 {qr.size} {qr.size}" role="img" aria-label={t("invite.qr")} shape-rendering="crispEdges">
           <rect width={qr.size} height={qr.size} fill="#fff" /><path d={qr.d} fill="#000" />
         </svg>
       {:else}
-        <span class="qr-wait"></span>
+        <span class="qr-wait" in:fade></span>
       {/if}
       <figcaption>{t("invite.qrHint")}</figcaption>
     </figure>
@@ -191,6 +192,9 @@
   }
   .wtext { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
   .wtext strong { font-size: 15px; color: var(--text); font-weight: 600; }
+  /* Sonar ring: someone could walk in any moment. */
+  .beacon::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ping 2.4s var(--ease-out) infinite; }
+  @keyframes ping { 0% { transform: scale(0.6); opacity: 0.7; } 70%, 100% { transform: scale(1.5); opacity: 0; } }
   .beacon { position: relative; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; border: 2px solid rgba(242, 169, 59, 0.35); }
   .beacon span { position: absolute; inset: 8px; border-radius: 50%; background: var(--accent); animation: breathe 2.4s ease-in-out infinite; }
   @keyframes breathe { 50% { transform: scale(0.7); opacity: 0.6; } }
@@ -207,6 +211,9 @@
   .plan label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
   .plan input { height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--field); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; color-scheme: dark; }
   .plan-set { margin: 0; font-size: 13px; color: var(--text); }
+  .qr-wait { animation: shimmer 1.2s ease-in-out infinite; }
+  @keyframes shimmer { 50% { opacity: 0.5; } }
+  .plan-open { transition: color var(--t-fast); }
   .qr { margin: 0; display: flex; align-items: center; gap: 14px; }
   .qr svg, .qr-wait { width: 132px; height: 132px; flex-shrink: 0; border-radius: 8px; background: #fff; }
   .qr figcaption { font-size: 13px; line-height: 1.45; color: var(--text-2); }

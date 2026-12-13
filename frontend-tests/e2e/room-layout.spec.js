@@ -12,7 +12,7 @@ const clip = fs.readFileSync(path.join(__dirname, "..", "fixtures", "clip.webm")
 const roomUrl = () => `/room/e2e-layout-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function join(browser, url, name, options = {}) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ["camera", "microphone"], ...options });
+  const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 1440, height: 900 }, permissions: ["camera", "microphone"], ...options });
   const page = await context.newPage();
   await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
   await page.route(CLIP_URL, r => r.fulfill({ status: 200, contentType: "video/webm", headers: { "Accept-Ranges": "bytes" }, body: clip }));
@@ -203,7 +203,7 @@ test.describe("room layout", () => {
   test("on an iPhone (no page full screen) the full screen button fills the screen with the video, chat one tap away", async ({ browser }) => {
     const url = roomUrl();
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 13"];
-    const context = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, permissions: ["camera", "microphone"] });
+    const context = await browser.newContext({ reducedMotion: "reduce", viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, permissions: ["camera", "microphone"] });
     const page = await context.newPage();
     // iPhone Safari: no Element.requestFullscreen, document.fullscreenEnabled is false.
     await page.addInitScript(() => {

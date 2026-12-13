@@ -16,6 +16,9 @@ module.exports = defineConfig({
   use: {
     baseURL: "http://127.0.0.1:5188",
     headless: true,
+    // The UI animates; tests ask for reduced motion so transitions finish at once (no half-faded elements).
+    // Contexts made with browser.newContext() don't inherit this: pass reducedMotion there too.
+    reducedMotion: "reduce",
     launchOptions: {
       args: launchArgs
     }

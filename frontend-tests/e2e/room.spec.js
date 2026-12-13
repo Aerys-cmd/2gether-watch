@@ -28,7 +28,7 @@ function serveClip(route) {
 const roomUrl = () => `/room/e2e-room-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function join(browser, url, name, contextOptions = {}) {
-  const context = await browser.newContext({ permissions: ["camera", "microphone"], ...contextOptions });
+  const context = await browser.newContext({ reducedMotion: "reduce", permissions: ["camera", "microphone"], ...contextOptions });
   const page = await context.newPage();
   openPages.add(page);
   page.on("close", () => openPages.delete(page));
@@ -156,7 +156,7 @@ test.describe("room (/room)", () => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");
     // Ayşe sits behind a network that allows no direct connection (relay only, and no relay).
-    const bContext = await browser.newContext({ permissions: ["camera", "microphone"] });
+    const bContext = await browser.newContext({ reducedMotion: "reduce", permissions: ["camera", "microphone"] });
     const bPage = await bContext.newPage();
     await bPage.addInitScript(() => {
       localStorage.setItem("2gw_username", "Ayşe");
@@ -329,7 +329,7 @@ test.describe("room (/room)", () => {
   test("someone who hasn't clicked yet still starts with the room, muted, and one click brings sound", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");
-    const bContext = await browser.newContext();
+    const bContext = await browser.newContext({ reducedMotion: "reduce", reducedMotion: "reduce" });
     const bPage = await bContext.newPage();
     await bPage.addInitScript(realAutoplayPolicy);
     await bPage.addInitScript(() => localStorage.setItem("2gw_username", "Ayşe"));
@@ -579,7 +579,7 @@ test.describe("room (/room)", () => {
   test("funnel events: creator role, first peer and a visit summary", async ({ browser }) => {
     const url = roomUrl();
     const id = url.split("/").pop();
-    const context = await browser.newContext();
+    const context = await browser.newContext({ reducedMotion: "reduce", reducedMotion: "reduce" });
     const page = await context.newPage();
     await page.addInitScript(roomId => {
       window.__events = [];
@@ -600,7 +600,7 @@ test.describe("room (/room)", () => {
 
   test("detailed events: returning visitor, video source, watch time together, no names", async ({ browser }) => {
     const url = roomUrl();
-    const context = await browser.newContext();
+    const context = await browser.newContext({ reducedMotion: "reduce", reducedMotion: "reduce" });
     await context.addInitScript(() => {
       window.__events = [];
       window.__props = [];

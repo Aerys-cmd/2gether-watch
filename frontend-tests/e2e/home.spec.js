@@ -94,7 +94,7 @@ test.describe("homepage", () => {
   });
 
   test("a YouTube link shows its thumbnail, and Paste fills the field from the clipboard", async ({ browser }) => {
-    const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+    const context = await browser.newContext({ reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
     const page = await context.newPage();
     await page.route("https://i.ytimg.com/**", route => route.fulfill({ status: 404 }));
     await page.goto("/");
@@ -113,6 +113,7 @@ test.describe("homepage", () => {
   });
 
   test("the promises and the demo are in the page's language", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" }); // the demo only plays by itself with motion allowed
     await page.goto("/tr");
     await expect(page.getByTestId("home-promises")).toContainText("Üyelik yok");
     await expect(page.getByTestId("home-promises")).toContainText("Reklam yok");
@@ -149,7 +150,7 @@ test.describe("homepage", () => {
   });
 
   test("iPhone visitors see how to add it to the home screen", async ({ browser }) => {
-    const context = await browser.newContext({ ...devices["iPhone 13"] });
+    const context = await browser.newContext({ reducedMotion: "reduce", ...devices["iPhone 13"] });
     const page = await context.newPage();
     await page.goto("/tr");
     const box = page.getByTestId("home-install");
@@ -158,7 +159,7 @@ test.describe("homepage", () => {
     await context.close();
 
     // A computer without an install prompt doesn't get the box at all.
-    const desk = await browser.newPage();
+    const desk = await browser.newPage({ reducedMotion: "reduce" });
     await desk.goto("/");
     await expect(desk.getByTestId("home-install")).toBeHidden();
     await desk.close();

@@ -4,6 +4,7 @@
   import type { ChatItem } from "../lib/room/room.svelte";
   import { isLikelyVideo, splitLinks } from "../lib/chat/links";
   import type { VideoSource } from "../lib/player/source";
+  import { rise } from "../lib/ui/motion";
 
   let { items, onSend, alone = false, colorOf, onPlayLink = null, onQueueLink = null, heading = true }:
     { items: ChatItem[]; onSend: (text: string) => void; alone?: boolean; colorOf: (from: string) => string;
@@ -41,9 +42,9 @@
     {/if}
     {#each items as item (item.id)}
       {#if item.kind === "system"}
-        <div class="sys">{item.text} · {fmt.format(item.ts)}</div>
+        <div class="sys" in:rise={{ y: 6 }}>{item.text} · {fmt.format(item.ts)}</div>
       {:else}
-        <div class="msg">
+        <div class="msg" class:mine={item.from === "self"} in:rise={{ y: 10, x: item.from === "self" ? 0 : -6 }}>
           <div class="meta"><span class="who" style:color={colorOf(item.from)}>{item.from === "self" ? t("you") : item.name}</span><span class="time">{fmt.format(item.ts)}</span></div>
           <div class="text">{#each splitLinks(item.text) as part, k (k)}{#if part.kind === "text"}{part.text}{:else}<a href={part.href} target="_blank" rel="noopener noreferrer nofollow ugc">{part.text}</a>{#if part.video && isLikelyVideo(part.video) && (onPlayLink || onQueueLink)}{@const v = part.video}<span class="linkacts">{#if onPlayLink}<button type="button" onclick={() => onPlayLink?.(v)} data-testid="chat-play"><Icon name="play" size={11} />{t("chat.play")}</button>{/if}{#if onQueueLink}<button type="button" onclick={() => onQueueLink?.(v)} data-testid="chat-queue"><Icon name="plus" size={12} />{t("chat.queue")}</button>{/if}</span>{/if}{/if}{/each}</div>
         </div>
@@ -74,10 +75,17 @@
     display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line-2, var(--line));
     background: var(--raise); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
   }
+  .linkacts button { transition: border-color var(--t-fast), transform var(--t-fast) var(--ease-out); }
   .linkacts button:hover { border-color: var(--accent); }
+  .linkacts button:active { transform: scale(0.95); }
   .compose { display: flex; gap: 8px; flex-shrink: 0; }
   .compose .field { flex-grow: 1; }
+  .send:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+  .send:active:not(:disabled) { transform: scale(0.92); }
+  .send:not(:disabled) :global(svg) { animation: send-ready 0.28s var(--ease-spring); }
+  @keyframes send-ready { from { transform: translateX(-4px) scale(0.8); } }
   .send {
+    transition: background-color var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out);
     width: 44px; height: 44px; border-radius: var(--radius); border: 0; background: var(--raise); color: var(--accent);
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   }

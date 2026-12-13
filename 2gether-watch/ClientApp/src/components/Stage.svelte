@@ -9,6 +9,7 @@
   import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
   import { mixer } from "../lib/audio/mixer.svelte";
+  import { fade, pop, rise } from "../lib/ui/motion";
 
   let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, startsAt = null, onMixer = null, ducked = false }:
     { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
@@ -161,7 +162,7 @@
   <video class="surface" class:hidden={!sync.source || (sync.source.kind !== "html5" && sync.source.kind !== "file")} bind:this={videoEl} playsinline preload="metadata"></video>
 
   {#if !sync.source}
-    <div class="empty">
+    <div class="empty" out:fade={{ duration: 200 }}>
       <!-- On the empty stage the countdown sits above the picker, not over it. -->
       {#if startsAt}<StartsAt at={startsAt} inline />{/if}
       {@render empty()}
@@ -171,32 +172,32 @@
     <button class="hit" bind:this={hitEl} aria-label={sync.playing ? t("pause") : t("play")} onclick={onSurfaceClick}></button>
 
     {#if sync.status === "loading"}
-      <div class="center"><span class="spinner"></span><strong>{file && !file.self ? t("file.waiting", { name: file.name }) : t("stage.loading")}</strong></div>
+      <div class="center" transition:fade><span class="spinner"></span><strong>{file && !file.self ? t("file.waiting", { name: file.name }) : t("stage.loading")}</strong></div>
     {:else if sync.status === "error"}
-      <div class="center card" role="alert">
+      <div class="center card" role="alert" in:fade>
         <span class="bad"><Icon name="alert" size={24} /></span>
         <strong>{t("stage.cantPlay")}</strong>
         <span class="sub">{sync.error}</span>
       </div>
     {:else if sync.status === "buffering" && sync.playing}
-      <div class="center"><span class="spinner"></span><span class="sub">{t("stage.buffering")}</span></div>
+      <div class="center" transition:fade={{ delay: 150 }}><span class="spinner"></span><span class="sub">{t("stage.buffering")}</span></div>
     {/if}
 
     {#if sync.autoMuted && sync.playing}
-      <button class="unmute" onclick={() => room.engine.userGesture()} data-testid="unmute">
+      <button class="unmute" transition:pop={{ scale: 0.7 }} onclick={() => room.engine.userGesture()} data-testid="unmute">
         <Icon name="mute" size={16} />{t("stage.unmute")}
       </button>
     {/if}
 
     <!-- The unmute pill owns the top of the video; two pills there collide on a phone. -->
     {#if chip && controlsVisible && !(sync.autoMuted && sync.playing)}
-      <div class="chip"><Icon name={chip.icon} size={phone ? 12 : 14} />{chip.text}</div>
+      <div class="chip" transition:fade><Icon name={chip.icon} size={phone ? 12 : 14} />{chip.text}</div>
     {:else if file && controlsVisible && sync.status !== "error"}
-      <div class="chip" data-testid="file-chip"><Icon name="film" size={phone ? 12 : 14} />{file.text}</div>
+      <div class="chip" transition:fade data-testid="file-chip"><Icon name="film" size={phone ? 12 : 14} />{file.text}</div>
     {/if}
 
     {#if phone && !sync.playing && sync.status !== "error"}
-      <button class="bigplay" aria-label={t("play")} onclick={togglePlay}><Icon name="play" size={24} /></button>
+      <button class="bigplay" transition:pop={{ scale: 0.6 }} aria-label={t("play")} onclick={togglePlay}><Icon name="play" size={24} /></button>
     {/if}
 
     <div class="controls" class:visible={controlsVisible || !sync.playing}>
@@ -223,7 +224,7 @@
         <div class="reactwrap">
           <button class="ctl" aria-label={t("stage.react")} title={t("stage.react")} aria-expanded={reactOpen} onclick={() => { reactOpen = !reactOpen; poke(); }} data-testid="react"><Icon name="smile" size={phone ? 18 : 20} /></button>
           {#if reactOpen}
-            <div class="palette" role="group" aria-label={t("stage.reactions")}>
+            <div class="palette" transition:pop={{ scale: 0.7, duration: 260 }} role="group" aria-label={t("stage.reactions")}>
               {#each REACTIONS as emoji (emoji)}
                 <button aria-label={t("stage.reactWith", { emoji })} onclick={() => { room.react(emoji); poke(); }} data-testid="react-{emoji}">{emoji}</button>
               {/each}
@@ -259,7 +260,7 @@
   {/if}
 
   {#if screenActive}
-    <div class="screen">
+    <div class="screen" transition:fade={{ duration: 260 }}>
       {#if screenPeer}
         <TrackVideo track={screenPeer.tracks.screen} fit="contain" label={t("stage.screenOf", { name: screenPeer.name })} />
         <div class="chip"><Icon name="screen" size={14} />{t("stage.sharing", { name: screenPeer.name })}</div>
@@ -338,16 +339,25 @@
     display: flex; flex-direction: column; gap: 2px; opacity: 0; transition: opacity 0.25s;
   }
   .controls.visible, .controls:focus-within { opacity: 1; }
+  /* The bar settles up into place as it shows, and drops away as it hides. */
+  .controls .row, .controls .seek { transition: transform 0.3s var(--ease-out); transform: translateY(6px); }
+  .controls.visible .row, .controls.visible .seek, .controls:focus-within .row, .controls:focus-within .seek { transform: none; }
   .phone .controls { padding: 28px 4px 0 12px; }
   .row { display: flex; align-items: center; gap: 4px; }
   .grow { flex-grow: 1; }
   .ctl { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+  .ctl, .bigplay, .unmute { transition: background-color var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out); }
   .ctl:hover { background: rgba(255, 255, 255, 0.08); }
+  .ctl:active { transform: scale(0.9); }
+  .bigplay:active { transform: scale(0.92); }
+  .ctl :global(svg) { transition: transform var(--t-med) var(--ease-spring); }
+  .ctl:hover :global(svg) { transform: scale(1.08); }
   .time { font-size: 13px; font-variant-numeric: tabular-nums; padding: 0 4px; }
   .phone .time { font-size: 12px; }
   .dim { color: var(--text-2); }
   .live { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; letter-spacing: .04em; }
-  .live .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a5a; }
+  .live .dot { width: 8px; height: 8px; border-radius: 50%; background: #ff5a5a; animation: live 1.6s ease-in-out infinite; }
+  @keyframes live { 50% { opacity: 0.4; } }
   .seek { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; margin: 0; cursor: pointer; }
   .seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }
   .seek::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--accent) var(--pct), rgba(237, 230, 218, 0.35) var(--pct)); }
@@ -355,11 +365,16 @@
   .seek::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--text); border: 0; }
   .reactwrap { position: relative; }
   .palette {
+    transform-origin: 28px 100%;
     position: absolute; bottom: 52px; left: -8px; z-index: 6; display: flex; gap: 2px; padding: 6px; border-radius: 999px;
     background: rgba(14, 13, 11, 0.92); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
   }
+  .palette button { animation: enter-up 0.3s var(--ease-out) backwards; }
+  .palette button:nth-child(2) { animation-delay: 25ms; } .palette button:nth-child(3) { animation-delay: 50ms; }
+  .palette button:nth-child(4) { animation-delay: 75ms; } .palette button:nth-child(5) { animation-delay: 100ms; }
+  .palette button:nth-child(6) { animation-delay: 125ms; } .palette button:nth-child(n + 7) { animation-delay: 150ms; }
   .palette button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; transition: transform .1s; }
-  .palette button:hover { background: rgba(255, 255, 255, 0.08); transform: scale(1.15); }
+  .palette button:hover { background: rgba(255, 255, 255, 0.08); transform: scale(1.2) translateY(-2px); }
   .palette button:active { transform: scale(0.95); }
   .phone .palette { bottom: 46px; }
   .phone .palette button { width: 36px; height: 36px; font-size: 20px; }

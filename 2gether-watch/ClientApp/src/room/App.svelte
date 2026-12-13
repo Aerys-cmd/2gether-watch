@@ -33,6 +33,7 @@
   import type { Peer } from "../lib/room/room.svelte";
   import Splitter from "../components/Splitter.svelte";
   import FloatingPanel from "../components/FloatingPanel.svelte";
+  import { fade, fold, pop, reducedMotion, rise } from "../lib/ui/motion";
   import { clampBox, clampSide, loadPrefs, peopleColumns, savePrefs, SIDE_DEFAULT, SIDE_MAX, SIDE_MIN, type Box } from "../lib/ui/layout";
 
   let { roomId }: { roomId: string } = $props();
@@ -198,6 +199,19 @@
   $effect(() => { if (chatVisible) seenChat = othersSaid; });
   const unread = $derived(chatVisible ? 0 : Math.max(0, othersSaid - seenChat));
 
+  // The video eases into its new frame when the layout around it changes (cinema, phone full screen,
+  // chat shown or hidden), instead of jumping. Transform/opacity on the wrapper only: the player keeps playing.
+  const layoutKey = $derived(`${cinema}|${phoneFull}|${chatHidden}|${tall}`);
+  let lastLayout = "";
+  $effect(() => {
+    const k = layoutKey;
+    if (lastLayout && k !== lastLayout && wrapEl?.animate && !reducedMotion()) {
+      wrapEl.animate([{ transform: "scale(0.985)", opacity: 0.6 }, { transform: "none", opacity: 1 }],
+        { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    }
+    lastLayout = k;
+  });
+
   function setSide(w: number) { prefs.sideWidth = clampSide(w, viewportW); }
   function toggleChat() {
     if (cinema) floatChatOpen = !floatChatOpen;
@@ -335,7 +349,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#if left}
-  <div class="endcard">
+  <div class="endcard stagger">
     <h1>{t("left.title")}</h1>
     <p>{t("left.text")}</p>
     <div class="row">
@@ -344,13 +358,13 @@
     </div>
   </div>
 {:else if room.status.kind === "kicked"}
-  <div class="endcard" data-testid="kicked">
+  <div class="endcard stagger" data-testid="kicked">
     <h1>{t("kicked.title")}</h1>
     <p>{t("kicked.text")}</p>
     <a class="btn primary" href={homeHref}>{t("newRoom")}</a>
   </div>
 {:else if room.status.kind === "full"}
-  <div class="endcard">
+  <div class="endcard stagger">
     <h1>{t("full.title")}</h1>
     <p>{t("full.text")}</p>
     <a class="btn primary" href={homeHref}>{t("newRoom")}</a>
@@ -380,7 +394,7 @@
 
   <main class="main">
     {#if phoneInviteMode}
-      <div class="phone-invite">
+      <div class="phone-invite stagger">
         <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} />
         <div class="divider-h"></div>
         <div class="what">
@@ -419,10 +433,10 @@
               </FloatingPanel>
             {/if}
             <div class="float-dock">
-              {#if !floatCamsOpen}<button class="dock-btn" onclick={() => (floatCamsOpen = true)}><Icon name="users" size={16} />{t("people")}</button>{/if}
+              {#if !floatCamsOpen}<button class="dock-btn" in:pop onclick={() => (floatCamsOpen = true)}><Icon name="users" size={16} />{t("people")}</button>{/if}
               {#if !floatChatOpen}
-                <button class="dock-btn" onclick={() => (floatChatOpen = true)} data-testid="open-float-chat">
-                  <Icon name="chat" size={16} />{t("chat")}{#if unread}<span class="badge" aria-label={t("unread.badge", { n: unread })}>{unread}</span>{/if}
+                <button class="dock-btn" in:pop onclick={() => (floatChatOpen = true)} data-testid="open-float-chat">
+                  <Icon name="chat" size={16} />{t("chat")}{#if unread}{#key unread}<span class="badge" in:pop={{ scale: 0.4 }} aria-label={t("unread.badge", { n: unread })}>{unread}</span>{/key}{/if}
                 </button>
               {/if}
               <button class="dock-btn" onclick={toggleCinema} title={t("exitCinemaTitle")}><Icon name="x" size={16} />{t("exitCinema")}</button>
@@ -433,33 +447,33 @@
                 aria-label={room.local.mic ? t("mic.off") : t("mic.on")} data-testid="pf-mic"><Icon name={room.local.mic ? "mic" : "micoff"} size={18} /></button>
               <button class="pf-btn" class:on={phoneChatOpen} aria-pressed={phoneChatOpen} aria-label={t("chat")}
                 onclick={() => (phoneChatOpen = !phoneChatOpen)} data-testid="pf-chat">
-                <Icon name="chat" size={18} />{#if unread}<span class="badge pf-badge" aria-label={t("unread.badge", { n: unread })}>{unread}</span>{/if}
+                <Icon name="chat" size={18} />{#if unread}{#key unread}<span class="badge pf-badge" in:pop={{ scale: 0.4 }} aria-label={t("unread.badge", { n: unread })}>{unread}</span>{/key}{/if}
               </button>
             </div>
             {#if bubble}
               {#key bubble.id}
-                <button class="pf-bubble" onclick={() => (phoneChatOpen = true)} data-testid="pf-bubble">
+                <button class="pf-bubble" out:fade={{ duration: 200 }} onclick={() => (phoneChatOpen = true)} data-testid="pf-bubble">
                   <strong style:color={bubble.color}>{bubble.name}</strong> <span>{bubble.text}</span>
                 </button>
               {/key}
             {/if}
             {#if rotateHint && portrait}
-              <div class="pf-hint" role="status" data-testid="rotate-hint"><Icon name="refresh" size={16} />{t("stage.rotateHint")}</div>
+              <div class="pf-hint" transition:rise={{ y: 10 }} role="status" data-testid="rotate-hint"><Icon name="refresh" size={16} />{t("stage.rotateHint")}</div>
             {/if}
             {#if phoneChatOpen}
-              <div class="pf-chat" data-testid="pf-chat-panel">
+              <div class="pf-chat" transition:rise={{ y: portrait ? 60 : 0, x: portrait ? 0 : 60, duration: 280 }} data-testid="pf-chat-panel">
                 <div class="pf-chat-head"><strong>{t("chat")}</strong>
                   <button class="pf-btn" aria-label={t("close")} onclick={() => (phoneChatOpen = false)}><Icon name="x" size={18} /></button></div>
                 <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {alone} {colorOf} heading={false} />
               </div>
             {/if}
           {:else if chatHidden && unread && !phone}
-            <button class="unread-pill" onclick={toggleChat} data-testid="unread"><Icon name="chat" size={16} />{t("unread.pill", { n: unread })}</button>
+            <button class="unread-pill" transition:pop={{ scale: 0.8 }} onclick={toggleChat} data-testid="unread"><Icon name="chat" size={16} />{t("unread.pill", { n: unread })}</button>
           {/if}
         {/snippet}
         {#snippet empty()}
           {#if alone && !phone}
-            <div class="desk-empty">
+            <div class="desk-empty stagger">
               <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} />
               <div class="divider-h"></div>
               <div class="what">
@@ -522,7 +536,7 @@
 
   {#if !phone && !chatHidden && !cinema}
     {#if !tall}<Splitter width={sideWidth} min={SIDE_MIN} max={Math.max(SIDE_MIN, Math.min(SIDE_MAX, viewportW - 420))} onChange={setSide} onReset={() => setSide(SIDE_DEFAULT)} />{/if}
-    <aside class="side" bind:clientHeight={sideHeight}>
+    <aside class="side" in:rise={{ x: 24, y: 0, duration: 280 }} bind:clientHeight={sideHeight}>
       <div class="side-sects">
       <section class="sect people" class:collapsed={!prefs.peopleOpen} data-testid="people">
         <h2>
@@ -535,7 +549,7 @@
           </span>
         </h2>
         {#if prefs.peopleOpen}
-        <div class="grid sect-body" style:--cols={peopleColumns(panelWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
+        <div class="grid sect-body" transition:fold style:--cols={peopleColumns(panelWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
           <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} />
           {#each tiles as p (p.id)}
             <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
@@ -544,24 +558,24 @@
         {/if}
       </section>
       {#if room.sync.source || room.queue.length}
-        <section class="sect upnext" class:collapsed={!prefs.queueOpen} data-testid="upnext">
+        <section class="sect upnext" in:rise={{ y: -6 }} class:collapsed={!prefs.queueOpen} data-testid="upnext">
           <h2>
             <button class="collapse" aria-expanded={prefs.queueOpen} onclick={() => (prefs.queueOpen = !prefs.queueOpen)} data-testid="queue-toggle">
               <span class="chev" class:shut={!prefs.queueOpen}><Icon name="chevron" size={16} /></span>{t("upNext")}{room.queue.length ? ` · ${room.queue.length}` : ""}
             </button>
             {#if !prefs.queueOpen && room.queue[0]}<span class="peek" title={room.queue[0].title}>{room.queue[0].title}</span>{/if}
           </h2>
-          {#if prefs.queueOpen}<div class="sect-body"><Queue {...queueProps} /></div>{/if}
+          {#if prefs.queueOpen}<div class="sect-body" transition:fold><Queue {...queueProps} /></div>{/if}
         </section>
       {/if}
       {#if earlier.length}
-        <section class="sect earlier" class:collapsed={!prefs.historyOpen} data-testid="earlier">
+        <section class="sect earlier" in:rise={{ y: -6 }} class:collapsed={!prefs.historyOpen} data-testid="earlier">
           <h2>
             <button class="collapse" aria-expanded={prefs.historyOpen} onclick={() => (prefs.historyOpen = !prefs.historyOpen)} data-testid="history-toggle">
               <span class="chev" class:shut={!prefs.historyOpen}><Icon name="chevron" size={16} /></span>{t("watchedEarlier")} · {earlier.length}
             </button>
           </h2>
-          {#if prefs.historyOpen}<div class="sect-body"><History {...historyProps} /></div>{/if}
+          {#if prefs.historyOpen}<div class="sect-body" transition:fold><History {...historyProps} /></div>{/if}
         </section>
       {/if}
       </div>
@@ -591,7 +605,7 @@
 
 {#if room.askName && room.selfId && !left && !phoneInviteMode}
   <!-- Over the side panel on a computer (never over the mic/camera buttons or the video controls). -->
-  <div class="name-card" class:phone class:land={phone && landscape} role="dialog"
+  <div class="name-card" in:rise={{ y: 14, delay: 250, duration: 320 }} out:fade={{ duration: 150 }} class:phone class:land={phone && landscape} role="dialog"
     style:width={!phone && !chatHidden && !cinema ? `${Math.max(260, Math.min(380, sideWidth - 32))}px` : null} aria-label={t("name.dialog")} data-testid="name-card">
     <NameEditor name="" label={t("name.ask")} placeholder={room.name} saveLabel={t("name.joinAs")} autofocus={!phone}
       onSave={n => { if (n.trim()) room.rename(n); else { track("name_skipped"); room.askName = false; } }} />
@@ -605,7 +619,7 @@
 </Sheet>
 
 {#if room.mediaError}
-  <div class="toast" role="alert">
+  <div class="toast" transition:rise={{ y: 16, duration: 260 }} role="alert">
     <Icon name="alert" size={18} /><span>{room.mediaError}</span>
     <button aria-label={t("dismiss")} onclick={() => (room.mediaError = null)}><Icon name="x" size={18} /></button>
   </div>
@@ -685,11 +699,17 @@
   .head-acts { margin-left: auto; display: flex; gap: 6px; }
   .head-act.solid { border-style: solid; border-color: var(--line-2); }
   .head-act:hover { color: var(--text); border-color: var(--text-2); }
+  /* Small buttons around the room: colours ease, a press gives a little. */
+  .head-act, .collapse, .dock-btn, .unread-pill, .mini, .pf-btn, .footer button, .invite-tile-phone button, .later {
+    transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out);
+  }
+  .head-act:active, .dock-btn:active, .unread-pill:active, .mini:active, .pf-btn:active, .footer button:active, .invite-tile-phone button:active { transform: scale(0.94); }
+  .invite-tile-phone button:hover { border-color: var(--accent); color: var(--accent); }
   .peek { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--text-2); }
   .chatbox { flex: 1 1 0; min-height: 200px; padding: 16px 20px; }
   .collapse { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: inherit; font: inherit; padding: 4px 6px 4px 0; border-radius: 6px; cursor: pointer; }
   .collapse:hover { color: var(--text); }
-  .chev { display: flex; transition: transform .15s; }
+  .chev { display: flex; transition: transform var(--t-med) var(--ease-out); }
   .chev.shut { transform: rotate(-90deg); }
   .grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 8px; }
   .stage-wrap { position: relative; }

@@ -31,6 +31,9 @@
   }
   dialog[open] { display: flex; }
   dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+  dialog[open] { animation: card-in 0.24s var(--ease-out); }
+  dialog[open]::backdrop { animation: fade-in 0.2s ease-out; }
+  @keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
   h2 { margin: 0; font-size: 17px; font-weight: 600; }
   p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text-2); }
   .actions { display: flex; gap: 8px; justify-content: flex-end; }

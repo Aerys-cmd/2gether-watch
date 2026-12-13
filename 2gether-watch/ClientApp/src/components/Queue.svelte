@@ -2,6 +2,7 @@
   import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import type { QueueItem } from "../lib/player/queue";
+  import { flip, rise, fade } from "../lib/ui/motion";
 
   let { items, onPlay, onRemove, onMove, readonly = false }:
     { items: QueueItem[]; onPlay: (id: string) => void; onRemove: (id: string) => void; onMove: (id: string, to: number) => void;
@@ -28,7 +29,7 @@
   <ol class="queue" data-testid="queue">
     {#each items as item, i (item.id)}
       {@const th = thumb(item.url)}
-      <li class:dragging={dragging === item.id} class:over={over === i && dragging !== item.id} draggable={!readonly}
+      <li animate:flip in:rise={{ y: 0, x: 12 }} out:fade={{ duration: 140 }} class:dragging={dragging === item.id} class:over={over === i && dragging !== item.id} draggable={!readonly}
         ondragstart={e => { dragging = item.id; e.dataTransfer?.setData("text/plain", item.id); }}
         ondragover={e => { e.preventDefault(); over = i; }} ondragleave={() => { if (over === i) over = null; }}
         ondrop={e => { e.preventDefault(); drop(i); }} ondragend={() => { dragging = null; over = null; }}
@@ -55,6 +56,7 @@
 <style>
   .empty { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
   .queue { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  li { transition: background-color var(--t-fast), border-color var(--t-fast), opacity var(--t-fast); }
   li { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 10px; cursor: grab; border: 1px solid transparent; }
   li:hover { background: var(--raise); }
   li.dragging { opacity: .4; }
@@ -68,6 +70,7 @@
   /* Actions float over the end of the row on hover/focus, so titles get the full width otherwise. */
   .acts { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: flex; padding: 2px; border-radius: 9px; background: var(--raise); box-shadow: -12px 0 12px var(--raise); opacity: 0; transition: opacity .12s; }
   li:hover .acts, li:focus-within .acts { opacity: 1; }
+  .acts button { transition: background-color var(--t-fast), color var(--t-fast); }
   .acts button { width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
   .acts button:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: var(--text); }
   .acts button:disabled { opacity: .3; }
