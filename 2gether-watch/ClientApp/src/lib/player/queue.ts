@@ -45,6 +45,7 @@ export function sanitizeItems(raw: unknown): QueueItem[] | null {
 export function fallbackTitle(s: VideoSource): string {
   if (s.kind === "youtube") return `YouTube video ${s.id}`;
   if (s.kind === "vimeo") return `Vimeo video ${s.id}`;
+  if (s.kind === "file") return s.name;
   if (s.kind === "twitch") return s.channel ? `${s.channel} on Twitch` : `Twitch video ${s.video}`;
   try {
     const u = new URL(s.url);

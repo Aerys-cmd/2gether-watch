@@ -122,12 +122,21 @@
     return false;
   }
 
+  // A file streamed from someone's device: say whose, and remind the sharer to keep the tab open.
+  const file = $derived.by(() => {
+    const src = sync.source;
+    if (src?.kind !== "file") return null;
+    const self = src.owner === room.clientId;
+    const name = self ? t("you") : room.peers.find(p => p.clientId === src.owner)?.name ?? t("someone");
+    return { self, name, text: self ? t("file.youShare", { file: src.name }) : t("file.sharedBy", { name, file: src.name }) };
+  });
+
   const chip = $derived.by(() => {
     const a = sync.lastAction;
     if (!a || a.by === "self") return null;
     if (a.action === "pause" && !sync.playing) return { icon: "pause", text: t("chip.paused", { name: a.name, time: fmt(a.time) }) };
     if (a.action === "load" && a.by === "server") return { icon: "refresh", text: t("chip.resume", { time: fmt(a.time) }) };
-    if (a.action === "load") return { icon: "film", text: t("chip.picked", { name: a.name }) };
+    if (a.action === "load") return { icon: "film", text: file ? file.text : t("chip.picked", { name: a.name }) };
     if (a.action === "seek") return { icon: "refresh", text: t("chip.jumped", { name: a.name, time: fmt(a.time) }) };
     if (a.action === "play") return { icon: "play", text: t("chip.played", { name: a.name }) };
     return null;
@@ -142,8 +151,8 @@
 <div class="stage" class:phone class:cinema bind:this={stageEl} onpointermove={poke} role="region" aria-label={t("video")} data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
   <div class="surface" class:hidden={!sync.source || sync.source.kind !== "youtube"}><div class="yt" bind:this={ytEl}></div></div>
-  <div class="surface" class:hidden={!sync.source || sync.source.kind === "youtube" || sync.source.kind === "html5"}><div class="embed" bind:this={embedEl}></div></div>
-  <video class="surface" class:hidden={!sync.source || sync.source.kind !== "html5"} bind:this={videoEl} playsinline preload="metadata"></video>
+  <div class="surface" class:hidden={!sync.source || sync.source.kind === "youtube" || sync.source.kind === "html5" || sync.source.kind === "file"}><div class="embed" bind:this={embedEl}></div></div>
+  <video class="surface" class:hidden={!sync.source || (sync.source.kind !== "html5" && sync.source.kind !== "file")} bind:this={videoEl} playsinline preload="metadata"></video>
 
   {#if !sync.source}
     <div class="empty">{@render empty()}</div>
@@ -152,7 +161,7 @@
     <button class="hit" bind:this={hitEl} aria-label={sync.playing ? t("pause") : t("play")} onclick={onSurfaceClick}></button>
 
     {#if sync.status === "loading"}
-      <div class="center"><span class="spinner"></span><strong>{t("stage.loading")}</strong></div>
+      <div class="center"><span class="spinner"></span><strong>{file && !file.self ? t("file.waiting", { name: file.name }) : t("stage.loading")}</strong></div>
     {:else if sync.status === "error"}
       <div class="center card" role="alert">
         <span class="bad"><Icon name="alert" size={24} /></span>
@@ -172,6 +181,8 @@
     <!-- The unmute pill owns the top of the video; two pills there collide on a phone. -->
     {#if chip && controlsVisible && !(sync.autoMuted && sync.playing)}
       <div class="chip"><Icon name={chip.icon} size={phone ? 12 : 14} />{chip.text}</div>
+    {:else if file && controlsVisible && sync.status !== "error"}
+      <div class="chip" data-testid="file-chip"><Icon name="film" size={phone ? 12 : 14} />{file.text}</div>
     {/if}
 
     {#if phone && !sync.playing && sync.status !== "error"}

@@ -17,5 +17,6 @@ export function createAdapter(source: VideoSource, events: AdapterEvents): Playe
     case "twitch": return new TwitchAdapter(source, hosts.embed, events);
     case "soundcloud": return new SoundCloudAdapter(source, hosts.embed, events);
     case "html5": return new Html5Adapter(source, hosts.video, events);
+    case "file": throw new Error("shared files are played by the Room");
   }
 }

@@ -50,6 +50,21 @@ public class RoomMemoryTests
     }
 
     [Fact]
+    public void ForgetsTheVideo_WhenSomeonePlaysALocalFile()
+    {
+        var (m, _) = Create();
+        Observe(m, $$"""{"type":"sync","action":"load","url":"{{Yt}}","time":0,"playing":false,"rev":1,"rid":"a"}""");
+        Observe(m, """{"type":"sync","action":"load","url":"local:abc12345?by=c1&d=60&n=holiday.mp4","time":0,"playing":false,"rev":2,"rid":"a"}""");
+        Observe(m, """{"type":"sync","action":"play","time":10,"rev":3,"rid":"a"}""");
+        m.RoomEmptied("r1");
+
+        var recalled = m.Recall("r1").Select(s => JsonDocument.Parse(s).RootElement).ToList();
+        Assert.DoesNotContain(recalled, e => e.GetProperty("type").GetString() == "sync");
+        Assert.DoesNotContain("holiday", m.History("r1"));
+        Assert.Contains("youtube", m.History("r1"));
+    }
+
+    [Fact]
     public void FollowsHeartbeats_PauseAndSeek()
     {
         var (m, _) = Create();
