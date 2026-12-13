@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
 import { loadScript } from "./script";
 import type { VideoSource } from "./source";
@@ -51,8 +52,8 @@ export class SoundCloudAdapter implements PlayerAdapter {
       w.bind(E.PLAY ?? "play", () => { this.playing = true; this.onPlay?.(); events.onStatus("ready"); });
       w.bind(E.PAUSE ?? "pause", () => { this.playing = false; });
       w.bind(E.FINISH ?? "finish", () => { this.playing = false; events.onEnded(); });
-      w.bind(E.ERROR ?? "error", () => events.onStatus("error", "This SoundCloud track can't be played here."));
-    }).catch(() => events.onStatus("error", "SoundCloud didn't load. Check your connection or ad blocker."));
+      w.bind(E.ERROR ?? "error", () => events.onStatus("error", t("err.scTrack")));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "SoundCloud" })));
   }
 
   private whenReady(fn: () => void): void { if (this.ready) fn(); else this.pending.push(fn); }

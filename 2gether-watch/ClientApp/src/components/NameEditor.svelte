@@ -1,5 +1,6 @@
 <script lang="ts">
-  let { name, onSave, label = "Your name", autofocus = false, placeholder = "", saveLabel = "Save" }:
+  import { t } from "../lib/i18n/index.svelte";
+  let { name, onSave, label = t("name.label"), autofocus = false, placeholder = "", saveLabel = t("name.save") }:
     { name: string; onSave: (n: string) => void; label?: string; autofocus?: boolean; placeholder?: string; saveLabel?: string } = $props();
   // svelte-ignore state_referenced_locally
   let value = $state(name);

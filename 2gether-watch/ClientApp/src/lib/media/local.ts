@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import type { LaneTracks } from "../rtc/peer-link";
 import { emptyLanes } from "../rtc/peer-link";
 
@@ -10,13 +11,12 @@ export class MediaError extends Error {
   constructor(message: string, readonly reason: MediaFailure = "other") { super(message); }
 }
 
-function explain(err: unknown, what: string): MediaError {
+function explain(err: unknown, what: MediaKind): MediaError {
   const name = (err as DOMException)?.name;
-  if (name === "NotAllowedError" || name === "SecurityError")
-    return new MediaError(`${what} is blocked. Allow it from the icon in your browser's address bar.`, "denied");
-  if (name === "NotFoundError" || name === "OverconstrainedError") return new MediaError(`No ${what.toLowerCase()} found on this device.`, "not_found");
-  if (name === "NotReadableError") return new MediaError(`${what} is in use by another app.`, "in_use");
-  return new MediaError(`Couldn't start the ${what.toLowerCase()}.`);
+  if (name === "NotAllowedError" || name === "SecurityError") return new MediaError(t(`media.blocked.${what}`), "denied");
+  if (name === "NotFoundError" || name === "OverconstrainedError") return new MediaError(t(`media.notFound.${what}`), "not_found");
+  if (name === "NotReadableError") return new MediaError(t(`media.inUse.${what}`), "in_use");
+  return new MediaError(t(`media.failed.${what}`));
 }
 
 export const canShareScreen = (): boolean => typeof navigator.mediaDevices?.getDisplayMedia === "function";
@@ -46,7 +46,7 @@ export class LocalMedia {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (err) {
-      throw explain(err, "Microphone");
+      throw explain(err, "mic");
     }
     this.set({ mic: stream.getAudioTracks()[0] ?? null });
     this.micOn = true;
@@ -64,7 +64,7 @@ export class LocalMedia {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24 } } });
     } catch (err) {
-      throw explain(err, "Camera");
+      throw explain(err, "camera");
     }
     const track = stream.getVideoTracks()[0] ?? null;
     if (track) track.onended = () => { if (this.tracks.camera === track) { this.set({ camera: null }); this.emit(); } };
@@ -82,7 +82,7 @@ export class LocalMedia {
       stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 } }, audio: true });
     } catch (err) {
       if ((err as DOMException)?.name === "NotAllowedError") return; // user cancelled the picker
-      throw explain(err, "Screen sharing");
+      throw explain(err, "screen");
     }
     const video = stream.getVideoTracks()[0] ?? null;
     if (video) {

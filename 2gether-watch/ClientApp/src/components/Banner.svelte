@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import type { RoomStatus } from "../lib/room/room.svelte";
 
@@ -8,24 +9,24 @@
 {#if status.kind === "peer-reconnecting"}
   <div class="banner" role="status" data-testid="banner">
     <span class="ico warn"><Icon name="refresh" size={18} /></span>
-    <span class="text">Reconnecting to {status.names.join(", ")}… {status.names.length === 1 ? "everyone else is fine." : ""}</span>
+    <span class="text">{t("banner.peerReconnecting", { names: status.names.join(", ") })} {status.names.length === 1 ? t("banner.othersFine") : ""}</span>
   </div>
 {:else if status.kind === "reconnecting"}
   <div class="banner" role="status" data-testid="banner">
     <span class="ico warn"><Icon name="refresh" size={18} /></span>
-    <span class="text">Connection dropped. Reconnecting, no need to reload…</span>
+    <span class="text">{t("banner.reconnecting")}</span>
   </div>
 {:else if status.kind === "offline"}
   <div class="banner" role="alert" data-testid="banner">
     <span class="ico bad"><Icon name="refresh" size={18} /></span>
-    <span class="text">You're offline. Trying again (attempt {status.attempt})…</span>
-    <button class="btn small" onclick={onRetry}>Retry now</button>
+    <span class="text">{t("banner.offline", { n: status.attempt })}</span>
+    <button class="btn small" onclick={onRetry}>{t("banner.retry")}</button>
   </div>
 {:else if status.kind === "blocked"}
   <div class="banner" role="alert" data-testid="banner">
     <span class="ico warn"><Icon name="alert" size={18} /></span>
-    <span class="text">The room is playing. Your browser needs one tap to join in.</span>
-    <button class="btn small primary" onclick={onResync}>Resync</button>
+    <span class="text">{t("banner.blocked")}</span>
+    <button class="btn small primary" onclick={onResync}>{t("banner.resync")}</button>
   </div>
 {/if}
 

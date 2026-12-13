@@ -1,3 +1,4 @@
+import { t, type MessageKey } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
 import type { VideoSource } from "./source";
 
@@ -29,12 +30,12 @@ function loadApi(): Promise<YTNamespace> {
   return apiPromise;
 }
 
-const ERRORS: Record<number, string> = {
-  2: "That YouTube link is invalid.",
-  5: "This video can't play in an embedded player.",
-  100: "This video was removed or is private.",
-  101: "The owner doesn't allow this video to be played on other sites.",
-  150: "The owner doesn't allow this video to be played on other sites.",
+const ERRORS: Record<number, MessageKey> = {
+  2: "err.yt.invalid",
+  5: "err.yt.embed",
+  100: "err.yt.removed",
+  101: "err.yt.owner",
+  150: "err.yt.owner",
 };
 
 export class YouTubeAdapter implements PlayerAdapter {
@@ -69,10 +70,10 @@ export class YouTubeAdapter implements PlayerAdapter {
             else if (data === YT.PlayerState.PLAYING || data === YT.PlayerState.PAUSED) events.onStatus("ready");
             else if (data === YT.PlayerState.ENDED) events.onEnded();
           },
-          onError: ({ data }: { data: number }) => events.onStatus("error", ERRORS[data] ?? "This video can't be played here."),
+          onError: ({ data }: { data: number }) => events.onStatus("error", t(ERRORS[data] ?? "err.cantPlayHere")),
         },
       });
-    }).catch(() => events.onStatus("error", "YouTube didn't load. Check your connection or ad blocker."));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "YouTube" })));
   }
 
   private whenReady(fn: () => void): void {

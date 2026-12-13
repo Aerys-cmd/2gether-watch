@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
   import { ago, type HistoryItem } from "../lib/player/history";
 
@@ -24,22 +25,22 @@
 </script>
 
 {#if shown.length === 0}
-  <p class="empty">Videos you watch here show up in this list for a day, so you can go back to one.</p>
+  <p class="empty">{t("history.empty")}</p>
 {:else}
   <ul class="history" data-testid="history">
     {#each shown as item (item.url)}
-      {@const t = thumb(item.url)}
+      {@const th = thumb(item.url)}
       <li data-testid="history-item">
-        <div class="thumb">{#if t}<img src={t} alt="" loading="lazy" />{:else}<Icon name="film" size={18} />{/if}</div>
+        <div class="thumb">{#if th}<img src={th} alt="" loading="lazy" />{:else}<Icon name="film" size={18} />{/if}</div>
         <div class="meta">
           <span class="title" title={item.title}>{item.title}</span>
-          <span class="when">{item.at ? ago(item.at, now) : "earlier"}</span>
+          <span class="when">{item.at ? ago(item.at, now) : t("history.earlier")}</span>
         </div>
         {#if !readonly}
         <div class="acts">
-          <button aria-label="Watch “{item.title}” again" title="Watch again" onclick={() => onPlay(item.url)} data-testid="history-play"><Icon name="play" size={14} /></button>
+          <button aria-label={t("history.againLabel", { title: item.title })} title={t("history.again")} onclick={() => onPlay(item.url)} data-testid="history-play"><Icon name="play" size={14} /></button>
           {#if onQueue}
-            <button aria-label="Add “{item.title}” to the queue" title="Add to queue" onclick={() => onQueue?.(item.url)} data-testid="history-queue"><Icon name="plus" size={15} /></button>
+            <button aria-label={t("history.queueLabel", { title: item.title })} title={t("history.queue")} onclick={() => onQueue?.(item.url)} data-testid="history-queue"><Icon name="plus" size={15} /></button>
           {/if}
         </div>
         {/if}

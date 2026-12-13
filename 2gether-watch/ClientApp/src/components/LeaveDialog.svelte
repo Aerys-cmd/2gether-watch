@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   let { open = $bindable(false), others, onLeave }: { open?: boolean; others: string[]; onLeave: () => void } = $props();
   let dialog: HTMLDialogElement | undefined = $state();
 
@@ -9,17 +10,17 @@
   });
 
   const keepWatching = $derived(
-    others.length === 0 ? "" : others.length === 1 ? `${others[0]} keeps watching. ` : `${others.length} others keep watching. `,
+    others.length === 0 ? "" : others.length === 1 ? t("leaveDialog.one", { name: others[0]! }) : t("leaveDialog.many", { n: others.length }),
   );
 </script>
 
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby="leave-title">
-  <h2 id="leave-title">Leave the room?</h2>
-  <p>{keepWatching}You can come back with the same link.</p>
+  <h2 id="leave-title">{t("leaveDialog.title")}</h2>
+  <p>{keepWatching}{t("leaveDialog.back")}</p>
   <div class="actions">
     <!-- svelte-ignore a11y_autofocus -->
-    <button class="btn" onclick={() => (open = false)} autofocus>Stay</button>
-    <button class="btn leave" onclick={onLeave} data-testid="confirm-leave">Leave</button>
+    <button class="btn" onclick={() => (open = false)} autofocus>{t("leaveDialog.stay")}</button>
+    <button class="btn leave" onclick={onLeave} data-testid="confirm-leave">{t("leave")}</button>
   </div>
 </dialog>
 

@@ -1,19 +1,20 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import type { RoomStatus } from "../lib/room/room.svelte";
 
   let { status, compact = false }: { status: RoomStatus; compact?: boolean } = $props();
 
   const view = $derived.by((): { label: string; tone: "ok" | "warn" | "bad" | "idle" } => {
     switch (status.kind) {
-      case "connecting": return { label: "Connecting…", tone: "idle" };
-      case "alone": return { label: "Connected", tone: "ok" };
-      case "ok": return { label: compact ? `In sync · ${status.watching}` : `In sync · ${status.watching} watching`, tone: "ok" };
-      case "peer-reconnecting": return { label: compact ? "Reconnecting…" : `Reconnecting to ${status.names[0]}…`, tone: "warn" };
-      case "reconnecting": return { label: "Reconnecting…", tone: "warn" };
-      case "offline": return { label: "Offline", tone: "bad" };
-      case "blocked": return { label: "Out of sync", tone: "warn" };
-      case "full": return { label: "Room full", tone: "bad" };
-      case "kicked": return { label: "Removed", tone: "bad" };
+      case "connecting": return { label: t("status.connecting"), tone: "idle" };
+      case "alone": return { label: t("status.connected"), tone: "ok" };
+      case "ok": return { label: compact ? t("status.inSync", { n: status.watching }) : t("status.inSyncWatching", { n: status.watching }), tone: "ok" };
+      case "peer-reconnecting": return { label: compact ? t("status.reconnecting") : t("status.reconnectingTo", { name: status.names[0] ?? "" }), tone: "warn" };
+      case "reconnecting": return { label: t("status.reconnecting"), tone: "warn" };
+      case "offline": return { label: t("status.offline"), tone: "bad" };
+      case "blocked": return { label: t("status.outOfSync"), tone: "warn" };
+      case "full": return { label: t("status.full"), tone: "bad" };
+      case "kicked": return { label: t("status.removed"), tone: "bad" };
     }
   });
 </script>

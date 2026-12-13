@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
 import type { VideoSource } from "./source";
 
@@ -8,7 +9,7 @@ export class Html5Adapter implements PlayerAdapter {
     video.onwaiting = () => events.onStatus("buffering");
     video.onplaying = () => events.onStatus("ready");
     video.onended = () => events.onEnded();
-    video.onerror = () => events.onStatus("error", "This video can't be played. The link may be broken or not a video file.");
+    video.onerror = () => events.onStatus("error", t("err.html5"));
     video.src = source.url;
     video.load();
   }

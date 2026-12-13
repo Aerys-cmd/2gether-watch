@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
 import { loadScript } from "./script";
 import type { VideoSource } from "./source";
@@ -51,8 +52,8 @@ export class TwitchAdapter implements PlayerAdapter {
       });
       p.addEventListener(T.PLAYING ?? "playing", () => events.onStatus("ready"));
       p.addEventListener(T.ENDED ?? "ended", () => events.onEnded());
-      p.addEventListener(T.OFFLINE ?? "offline", () => events.onStatus("error", "This Twitch channel is offline right now."));
-    }).catch(() => events.onStatus("error", "Twitch didn't load. Check your connection or ad blocker."));
+      p.addEventListener(T.OFFLINE ?? "offline", () => events.onStatus("error", t("err.twitchOffline")));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "Twitch" })));
   }
 
   private whenReady(fn: () => void): void { if (this.ready) fn(); else this.pending.push(fn); }

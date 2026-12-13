@@ -52,23 +52,26 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `chat_sent` | `peers`, `has_link` |
 | `reaction` | `emoji` |
 | `ui_feature` | `feature` (cinema / fullscreen) |
+| `language_changed` | `from`, `to` (en / tr / es / pt / de / fr), `where` (home / room) — picked a language by hand |
 | `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |
 | `room_leave` | `peers` — pressed Leave |
 | `room_session` | `role`, `duration_s`, `max_peers`, `had_video`, `reconnects`, `turn_available`, `together_s`, `watch_s`, `videos`, `chats`, `reactions`, `returning` |
 
 **User properties:** `room_visits` (1 / 2-3 / 4-9 / 10+ room visits in this browser) and `watched_together`
-(yes / no). Kept in `localStorage` `2gw_stats`; GA only gets the bucket.
+(yes / no). Kept in `localStorage` `2gw_stats`; GA only gets the bucket. `ui_lang` (en / tr / es / pt / de / fr) is
+the language the page was shown in: homepage and blog from `<html lang>`, the room from its own choice (saved choice
+`2gw_lang`, else the browser language). GA's built-in *Language* dimension is the browser setting, not what we showed.
 
 **Page config:** every page view has `content_group` = home / room / blog / other, so all `/room/{id}` pages
-add up to one row. Add `?ga_debug=1` to any URL to see that tab's events live in GA **Admin → DebugView**.
+add up to one row. Localized paths (`/tr`, `/es/…`, `/tr/blog`) count in the same group as the English page. Add `?ga_debug=1` to any URL to see that tab's events live in GA **Admin → DebugView**.
 
 ## One-time setup in GA (Admin)
 
 Event parameters don't appear in standard reports until they are registered.
 
 1. **Admin → Custom definitions → Create custom dimension** (scope *Event*):
-   `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`.
-   Scope *User*: `room_visits`, `watched_together`.
+   `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`, `to`.
+   Scope *User*: `room_visits`, `watched_together`, `ui_lang`.
 2. **Custom metrics** (scope *Event*, unit *Standard*, or *Seconds* where it says `_s`):
    `together_s`, `watch_s`, `duration_s`, `wait_s`, `connect_s`, `offline_s`, `max_peers`, `videos`, `chats`, `secs_on_page`.
 3. **Admin → Events → Mark as key event:** `room_created`, `first_peer_joined`, `watch_together`.

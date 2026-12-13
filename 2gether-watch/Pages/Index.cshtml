@@ -1,40 +1,78 @@
-@page
+@page "/{lang:regex(^(tr|es|pt|de|fr)$)?}"
 @model IndexModel
+@using _2gether_watch.Localization
 @using Microsoft.Extensions.Options
 @inject IOptions<SaySiftOptions> SaySiftOptions
 @{
     Layout = null;
+    var t = Model.T;
+    var lang = Model.Lang;
+    var url = Model.HomeUrl(lang);
+    // Plain-text answers feed the FAQ JSON-LD; the page links the "open source" words to GitHub.
+    string FaqHtml(string answer) => System.Net.WebUtility.HtmlEncode(answer).Replace(System.Net.WebUtility.HtmlEncode(t.OpenSource),
+        $"<a href=\"https://github.com/Aerys-cmd/2gether-watch\">{System.Net.WebUtility.HtmlEncode(t.OpenSource)}</a>");
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@lang.Code">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>2gether Watch — Watch Videos Together in Perfect Sync</title>
+    @* First visit to "/" in a browser set to a language we speak: go to that version. Only on "/", only
+       without a saved choice (the language links save one), and never for crawlers, so every version stays indexable. *@
+    @if (lang.Code == "en")
+    {
+        <script>
+            (function () {
+                try {
+                    if (location.pathname !== "/" || /bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent)) return;
+                    var supported = ["en", "tr", "es", "pt", "de", "fr"], saved = localStorage.getItem("2gw_lang"), pick = null;
+                    if (supported.indexOf(saved) >= 0) pick = saved;
+                    else {
+                        var prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""];
+                        for (var i = 0; i < prefs.length && !pick; i++) {
+                            var base = String(prefs[i]).toLowerCase().split(/[-_]/)[0];
+                            if (supported.indexOf(base) >= 0) pick = base;
+                        }
+                    }
+                    if (pick && pick !== "en") location.replace("/" + pick + location.search + location.hash);
+                } catch (e) { }
+            })();
+        </script>
+    }
+    <title>@t.Title</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta name="theme-color" content="#0e0d0b" />
-    <meta name="title" content="2gether Watch — Watch Videos Together in Perfect Sync" />
-    <meta name="description" content="Watch videos together in perfect sync from anywhere. Free watch party app with calls, live chat, and screen sharing. No sign-up required." />
-    <meta name="keywords" content="watch together, watch party, video sync, watch videos together, online watch party, video chat, screen sharing, WebRTC, sync video, YouTube watch party, group video watching, free watch party" />
+    <meta name="title" content="@t.Title" />
+    <meta name="description" content="@t.Description" />
+    <meta name="keywords" content="@t.Keywords" />
     <meta name="author" content="2gether Watch" />
     <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="@Model.BaseUrl/" />
+    <link rel="canonical" href="@url" />
+    @foreach (var l in SiteLanguage.All)
+    {
+        <link rel="alternate" hreflang="@l.HrefLang" href="@Model.HomeUrl(l)" />
+    }
+    <link rel="alternate" hreflang="x-default" href="@Model.HomeUrl(SiteLanguage.En)" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="@Model.BaseUrl/" />
-    <meta property="og:title" content="2gether Watch — Watch Videos Together in Perfect Sync" />
-    <meta property="og:description" content="Watch videos together in perfect sync from anywhere. Free watch party app with audio/video calls, live chat, and screen sharing. No sign-up required." />
+    <meta property="og:url" content="@url" />
+    <meta property="og:title" content="@t.Title" />
+    <meta property="og:description" content="@t.Description" />
     <meta property="og:image" content="@Model.BaseUrl/img/home/og-room.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="A 2gether Watch room: three friends watching the same video with chat on the side" />
+    <meta property="og:image:alt" content="@t.OgImageAlt" />
     <meta property="og:site_name" content="2gether Watch" />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content="@lang.OgLocale" />
+    @foreach (var l in SiteLanguage.All.Where(l => l != lang))
+    {
+        <meta property="og:locale:alternate" content="@l.OgLocale" />
+    }
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="@Model.BaseUrl/" />
-    <meta name="twitter:title" content="2gether Watch — Watch Videos Together in Perfect Sync" />
-    <meta name="twitter:description" content="Watch videos together in perfect sync from anywhere. Free watch party app with audio/video calls, live chat, and screen sharing. No sign-up required." />
+    <meta name="twitter:url" content="@url" />
+    <meta name="twitter:title" content="@t.Title" />
+    <meta name="twitter:description" content="@t.Description" />
     <meta name="twitter:image" content="@Model.BaseUrl/img/home/og-room.jpg" />
 
     <script type="application/ld+json">
@@ -43,8 +81,9 @@
       "@@type": "WebApplication",
       "name": "2gether Watch",
       "alternateName": "2gether-watch",
-      "url": "@Model.BaseUrl",
-      "description": "Watch videos together in perfect sync from anywhere. Free watch party app with audio/video calls, live chat, and screen sharing powered by WebRTC.",
+      "url": "@url",
+      "inLanguage": "@lang.Locale",
+      "description": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(t.Description)),
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Any",
       "offers": {
@@ -70,12 +109,13 @@
     {
       "@@context": "https://schema.org",
       "@@type": "FAQPage",
-      "mainEntity": [
-        { "@@type": "Question", "name": "Is it really free?", "acceptedAnswer": { "@@type": "Answer", "text": "Yes. No sign-up, no ads, no paid plan. The code is open source." } },
-        { "@@type": "Question", "name": "What can we watch?", "acceptedAnswer": { "@@type": "Answer", "text": "YouTube, Vimeo, Twitch, SoundCloud or a direct video link. For everything else, share your screen from a computer." } },
-        { "@@type": "Question", "name": "Does it work on phones?", "acceptedAnswer": { "@@type": "Answer", "text": "Yes, in the browser. Screen sharing needs a computer." } },
-        { "@@type": "Question", "name": "Who can see our room?", "acceptedAnswer": { "@@type": "Answer", "text": "Only people with the link. Video and voice are encrypted and never pass through our server." } }
-      ]
+      "inLanguage": "@lang.Locale",
+      "mainEntity": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Enumerable.Range(0, t.Faq.Length / 2).Select(i => new Dictionary<string, object>
+      {
+          ["@type"] = "Question",
+          ["name"] = t.Faq[2 * i],
+          ["acceptedAnswer"] = new Dictionary<string, string> { ["@type"] = "Answer", ["text"] = t.Faq[2 * i + 1] },
+      })))
     }
     </script>
     <script type="application/ld+json">
@@ -92,36 +132,46 @@
     <partial name="_Analytics" />
 </head>
 <body>
-    <a class="skip" href="#start">Skip to start a room</a>
+    <a class="skip" href="#start">@t.Skip</a>
     <header class="nav">
         <div class="wrap">
-            <a class="logo" href="/">2gether<span>.</span>watch</a>
+            <a class="logo" href="@lang.HomePath">2gether<span>.</span>watch</a>
             <div class="grow"></div>
-            <a class="link" href="#how">How it works</a>
-            <a class="link" href="/blog">Blog</a>
-            <a class="btn-ghost" href="#join">Join a room</a>
+            <a class="link" href="#how">@t.NavHow</a>
+            <a class="link" href="@lang.BlogPath">Blog</a>
+            <label class="langpick" title="@t.Language">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                <span class="sr-only">@t.Language</span>
+                <select id="langSelect" data-testid="home-lang">
+                    @foreach (var l in SiteLanguage.All)
+                    {
+                        <option value="@l.Code" data-href="@l.HomePath" lang="@l.Code" selected="@(l == lang)">@l.Code.ToUpperInvariant()</option>
+                    }
+                </select>
+            </label>
+            <a class="btn-ghost" href="#join">@t.NavJoin</a>
         </div>
     </header>
 
     <main class="wrap">
         <div id="roomFullBanner" class="banner" role="status" hidden>
-            <span>That room is full (10 people). Start your own, or try another link.</span>
-            <button type="button" aria-label="Dismiss" data-dismiss><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+            <span>@t.RoomFull</span>
+            <button type="button" aria-label="@t.Dismiss" data-dismiss><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
 
         <section class="hero">
             <div class="hero-copy">
-                <h1>Watch together.<br><em>Same second.</em><br>Any distance.</h1>
-                <p class="lede">Start a room, send one link, press play. Everyone sees the same frame, hears each other and chats on the side.</p>
+                <h1>@Html.Raw(t.HeroHtml)</h1>
+                <p class="lede">@t.Lede</p>
                 <form id="start" class="start" novalidate>
                     <label>
-                        <span>Paste a YouTube link · optional</span>
+                        <span>@t.StartLabel</span>
                         <input id="videoInput" class="field" type="url" inputmode="url" autocomplete="off" spellcheck="false"
                                placeholder="youtube.com/watch?v=…" aria-describedby="videoErr" data-testid="home-video" />
                     </label>
                     <p id="videoErr" class="err" role="alert"></p>
-                    <button id="btnCreate" class="btn-primary" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>Start a room</button>
-                    <p class="fine">Free · no sign-up · you get a link to send</p>
+                    <button id="btnCreate" class="btn-primary" type="submit"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>@t.StartButton</button>
+                    <p class="fine">@t.StartFine</p>
                 </form>
             </div>
             <figure class="shot">
@@ -130,57 +180,58 @@
                     <img class="shot-desk" src="/img/home/room-desktop-960.webp"
                          srcset="/img/home/room-desktop-960.webp 960w, /img/home/room-desktop-1440.webp 1440w"
                          sizes="640px" width="1440" height="860" fetchpriority="high"
-                         alt="A 2gether Watch room on a laptop: the video is paused at 0:58 for three friends, Deniz, Ayşe and Mert, who chat on the side." />
+                         alt="@t.ShotDesktopAlt" />
                 </picture>
                 <img class="shot-phone" src="/img/home/room-phone-390.webp"
                      srcset="/img/home/room-phone-390.webp 390w, /img/home/room-phone-780.webp 780w"
                      sizes="180px" width="390" height="664" loading="lazy"
-                     alt="The same room on Ayşe's phone, at the same second." />
-                <figcaption>A real room. Film: <a href="https://peach.blender.org/">Big Buck Bunny</a> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</figcaption>
+                     alt="@t.ShotPhoneAlt" />
+                <figcaption>@t.ShotCaption @t.Film: <a href="https://peach.blender.org/">Big Buck Bunny</a> © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</figcaption>
             </figure>
         </section>
 
         <section id="how" class="sec how">
-            <h2>Three steps, under a minute</h2>
+            <h2>@t.HowTitle</h2>
             <ol class="steps">
-                <li><span class="num" aria-hidden="true">1</span><h3>Start a room</h3><p>One tap. No account, no download. Paste a video now or later.</p></li>
-                <li><span class="num" aria-hidden="true">2</span><h3>Send the link</h3><p>WhatsApp, Telegram, anywhere. Your friend opens it and they're in.</p></li>
-                <li><span class="num" aria-hidden="true">3</span><h3>Press play</h3><p>Pause for snacks, rewind the good part. It happens for everyone.</p></li>
+                @for (var i = 0; i < 3; i++)
+                {
+                    <li><span class="num" aria-hidden="true">@(i + 1)</span><h3>@t.Steps[2 * i]</h3><p>@t.Steps[2 * i + 1]</p></li>
+                }
             </ol>
         </section>
 
         <section class="sec split">
-            <h2>Built for the couch you can't share</h2>
+            <h2>@t.FeaturesTitle</h2>
             <ul class="feats">
-                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><div><h3>Play, pause, skip: together</h3><p>Anyone can control the video and everyone follows. Late arrivals jump to the right spot.</p></div></li>
-                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><div><h3>Faces and voices</h3><p>Turn on camera or mic when you want. Off by default, nothing asked on arrival.</p></div></li>
-                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div><h3>Chat on the side</h3><p>Talk without talking over the film.</p></div></li>
-                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><div><h3>Share any screen</h3><p>Netflix tab, slides, a game: share it from a computer.</p></div></li>
-                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><div><h3>Survives bad Wi-Fi</h3><p>Drops reconnect by themselves. Nobody has to reload.</p></div></li>
-                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><div><h3>No accounts</h3><p>One link. Up to 10 people. Nothing to install.</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg><div><h3>@t.Features[0]</h3><p>@t.Features[1]</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg><div><h3>@t.Features[2]</h3><p>@t.Features[3]</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div><h3>@t.Features[4]</h3><p>@t.Features[5]</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><div><h3>@t.Features[6]</h3><p>@t.Features[7]</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg><div><h3>@t.Features[8]</h3><p>@t.Features[9]</p></div></li>
+                    <li><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg><div><h3>@t.Features[10]</h3><p>@t.Features[11]</p></div></li>
             </ul>
         </section>
 
         <section class="sec split">
-            <h2>Questions</h2>
+            <h2>@t.FaqTitle</h2>
             <dl class="faq">
-                    <div><dt>Is it really free?</dt><dd>Yes. No sign-up, no ads, no paid plan. The code is <a href="https://github.com/Aerys-cmd/2gether-watch">open source</a>.</dd></div>
-                    <div><dt>What can we watch?</dt><dd>YouTube, Vimeo, Twitch, SoundCloud or a direct video link. For everything else, share your screen from a computer.</dd></div>
-                    <div><dt>Does it work on phones?</dt><dd>Yes, in the browser. Screen sharing needs a computer.</dd></div>
-                    <div><dt>Who can see our room?</dt><dd>Only people with the link. Video and voice are encrypted and never pass through our server.</dd></div>
+                @for (var i = 0; i < t.Faq.Length / 2; i++)
+                {
+                    <div><dt>@t.Faq[2 * i]</dt><dd>@Html.Raw(FaqHtml(t.Faq[2 * i + 1]))</dd></div>
+                }
             </dl>
         </section>
 
         <section id="join" class="join">
             <div class="join-copy">
-                <h2>Got a room link or code?</h2>
-                <p>Paste it here to jump in.</p>
+                <h2>@t.JoinTitle</h2>
+                <p>@t.JoinText</p>
             </div>
             <form id="joinForm" novalidate>
                 <div class="row">
                     <input id="roomIdInput" class="field" type="text" autocomplete="off" spellcheck="false" maxlength="300"
-                           placeholder="2gether.watch/room/… or code" aria-label="Room link or code" aria-describedby="joinErr" data-testid="home-join" />
-                    <button id="btnJoin" class="btn-raise" type="submit">Join</button>
+                           placeholder="@t.JoinPlaceholder" aria-label="@t.JoinLabel" aria-describedby="joinErr" data-testid="home-join" />
+                    <button id="btnJoin" class="btn-raise" type="submit">@t.JoinButton</button>
                 </div>
                 <p id="joinErr" class="err" role="alert"></p>
             </form>
@@ -188,13 +239,39 @@
     </main>
 
     <footer class="foot">
-        <a href="/blog">Blog</a>
-        <a href="/Privacy">Privacy</a>
-        <a href="https://github.com/Aerys-cmd/2gether-watch">Open source on GitHub</a>
+        <a href="@lang.BlogPath">Blog</a>
+        <a href="/Privacy">@t.Privacy</a>
+        <a href="https://github.com/Aerys-cmd/2gether-watch">@t.GitHub</a>
         <span>© 2gether.watch</span>
+        <nav class="langs" aria-label="@t.Language">
+            @foreach (var l in SiteLanguage.All)
+            {
+                <a href="@l.HomePath" hreflang="@l.HrefLang" lang="@l.Code" data-lang="@l.Code" aria-current="@(l == lang ? "page" : null)">@l.Name</a>
+            }
+        </nav>
     </footer>
 
     <script>
+        const TEXT = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { badVideo = t.BadVideo, badRoom = t.BadRoom, emptyRoom = t.EmptyRoom }));
+
+        // Language choice: remembered on this device (the room uses it too), so "/" stops redirecting.
+        function rememberLang(code, from) {
+            try { localStorage.setItem("2gw_lang", code); } catch { }
+            if (code !== from) track("language_changed", { from, to: code, where: "home" });
+        }
+        const pageLang = document.documentElement.lang;
+        document.querySelectorAll("[data-lang]").forEach(a => a.addEventListener("click", () => rememberLang(a.dataset.lang, pageLang)));
+        document.getElementById("langSelect").addEventListener("change", e => {
+            const opt = e.target.selectedOptions[0];
+            rememberLang(opt.value, pageLang);
+            location.href = opt.dataset.href + location.search;
+        });
+
+        // The room opens in the language of the page it was started from (unless one was picked already).
+        function keepLang() {
+            try { if (!localStorage.getItem("2gw_lang")) localStorage.setItem("2gw_lang", pageLang); } catch { }
+        }
+
         // Room-full redirect banner
         const banner = document.getElementById("roomFullBanner");
         if (new URLSearchParams(location.search).get("roomFull") === "1") banner.hidden = false;
@@ -226,7 +303,7 @@
             e.preventDefault();
             const video = videoInput.value.trim();
             if (video && !looksLikeVideoLink(video)) {
-                videoErr.textContent = "That doesn't look like a video link. Paste a YouTube link, or leave it empty.";
+                videoErr.textContent = TEXT.badVideo;
                 track("home_form_error", { form: "start" });
                 videoInput.setAttribute("aria-invalid", "true");
                 videoInput.focus();
@@ -235,6 +312,7 @@
             const id = generateRoomId();
             try { sessionStorage.setItem("2gw_created", id); } catch { }
             track("room_created", { with_video: !!video, secs_on_page: Math.round((Date.now() - openedAt) / 1000) });
+            keepLang();
             location.href = "/room/" + id + (video ? "?v=" + encodeURIComponent(video) : "");
         });
 
@@ -256,14 +334,15 @@
             const id = raw ? roomIdFrom(raw) : null;
             if (!id) {
                 joinErr.textContent = raw
-                    ? "That isn't a room link or code. Codes use letters, numbers, - and _."
-                    : "Paste the room link your friend sent, or its code.";
+                    ? TEXT.badRoom
+                    : TEXT.emptyRoom;
                 joinInput.setAttribute("aria-invalid", "true");
                 joinInput.focus();
                 track("home_form_error", { form: "join" });
                 return;
             }
             track("room_join_by_id");
+            keepLang();
             location.href = "/room/" + id;
         });
     </script>

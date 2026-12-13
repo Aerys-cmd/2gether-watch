@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   /** Drag handle between the video and the side panel (the panel sits on the right). */
   let { width, min, max, onChange, onReset }:
     { width: number; min: number; max: number; onChange: (w: number) => void; onReset: () => void } = $props();
@@ -29,8 +30,8 @@
 
 <!-- A focusable separator is the ARIA pattern for a resizable splitter (window splitter). -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<div class="splitter" class:dragging role="separator" aria-orientation="vertical" aria-label="Resize side panel"
-  aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} tabindex="0" title="Drag to resize · double-click to reset"
+<div class="splitter" class:dragging role="separator" aria-orientation="vertical" aria-label={t("splitter.label")}
+  aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} tabindex="0" title={t("splitter.title")}
   onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key} ondblclick={onReset}
   data-testid="splitter"></div>
 

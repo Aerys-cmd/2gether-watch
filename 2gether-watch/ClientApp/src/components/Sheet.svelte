@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/i18n/index.svelte";
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
 
@@ -15,7 +16,7 @@
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-label={title}
   onclick={e => { if (e.target === dialog) open = false; }}>
   <div class="inner">
-    <div class="head"><h2>{title}</h2><button class="x" aria-label="Close" onclick={() => (open = false)}><Icon name="x" /></button></div>
+    <div class="head"><h2>{title}</h2><button class="x" aria-label={t("close")} onclick={() => (open = false)}><Icon name="x" /></button></div>
     {#if open}{@render children()}{/if}
   </div>
 </dialog>
