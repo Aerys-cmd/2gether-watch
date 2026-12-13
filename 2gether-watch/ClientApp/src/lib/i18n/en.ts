@@ -198,6 +198,7 @@ const en = {
   "stage.cinema": "Cinema mode (T)",
   "stage.fullscreen": "Full screen (F)",
   "stage.exitFullscreen": "Exit full screen (F)",
+  "stage.rotateHint": "Turn your phone sideways for a bigger picture",
   "stage.screenOf": "{name}'s screen",
   "stage.sharing": "{name} is sharing their screen",
   "stage.youShare": "You're sharing your screen",

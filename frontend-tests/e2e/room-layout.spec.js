@@ -200,6 +200,55 @@ test.describe("room layout", () => {
     await a.context.close();
   });
 
+  test("on an iPhone (no page full screen) the full screen button fills the screen with the video, chat one tap away", async ({ browser }) => {
+    const url = roomUrl();
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 13"];
+    const context = await browser.newContext({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, permissions: ["camera", "microphone"] });
+    const page = await context.newPage();
+    // iPhone Safari: no Element.requestFullscreen, document.fullscreenEnabled is false.
+    await page.addInitScript(() => {
+      localStorage.setItem("2gw_username", "Recep");
+      delete Element.prototype.requestFullscreen;
+      Object.defineProperty(Document.prototype, "fullscreenEnabled", { get: () => false });
+    });
+    await page.route(CLIP_URL, r => r.fulfill({ status: 200, contentType: "video/webm", headers: { "Accept-Ranges": "bytes" }, body: clip }));
+    await page.goto(url);
+    await page.waitForFunction(() => !!window.room2?.selfId);
+    const b = await join(browser, url, "Ayşe");
+    await page.waitForFunction(() => window.room2.present.length === 1);
+    await b.page.getByTestId("video-url").fill(CLIP_URL);
+    await b.page.getByTestId("video-url").press("Enter");
+    await page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    await page.getByTestId("fullscreen").click();
+    await expect(page.getByTestId("room")).toHaveClass(/pfull/);
+    const stage = await page.getByTestId("stage").boundingBox();
+    expect(stage).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+    await expect(page.getByTestId("rotate-hint")).toBeVisible();
+
+    // A message pops up over the video; the chat opens over it and can answer.
+    await b.page.getByTestId("chat-input").fill("Popcorn hazır");
+    await b.page.getByTestId("chat-input").press("Enter");
+    await expect(page.getByTestId("pf-bubble")).toContainText("Popcorn hazır");
+    await page.getByTestId("pf-chat").click();
+    await expect(page.getByTestId("pf-chat-panel")).toBeVisible();
+    await page.getByTestId("pf-chat-panel").getByTestId("chat-input").fill("Başlıyoruz");
+    await page.getByTestId("pf-chat-panel").getByTestId("chat-input").press("Enter");
+    await b.page.waitForFunction(() => window.room2.chat.some(c => c.text === "Başlıyoruz"));
+
+    // Sideways: video still fills it all. Then the same button brings the room back.
+    await page.setViewportSize({ width: viewport.height, height: viewport.width });
+    const side = await page.getByTestId("stage").boundingBox();
+    expect(side).toMatchObject({ width: viewport.height, height: viewport.width });
+    await page.getByTestId("pf-chat-panel").getByRole("button", { name: "Close" }).click();
+    await expect(page.getByTestId("pf-chat-panel")).toHaveCount(0);
+    await page.getByTestId("fullscreen").click();
+    await expect(page.getByTestId("room")).not.toHaveClass(/pfull/);
+    await expect(page.getByTestId("room")).toHaveClass(/land/);
+    await context.close();
+    await b.context.close();
+  });
+
   // Every screen shape: the page itself never scrolls, and the video is never squeezed.
   const noPageScroll = page => page.evaluate(() => {
     const d = document.documentElement;
