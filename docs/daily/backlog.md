@@ -19,7 +19,7 @@ would clearly help more people.
 
 | # | Item | Why | Status |
 |---|------|-----|--------|
-| 1 | **Subtitles**: load an `.srt` / `.vtt` / `.ass` file (or paste a subtitle URL) and show it over the video for everyone in sync. Parse locally, send the cues over the relay (stay under the 64 KB WS message cap: chunk or compress), show them on our own overlay so it works for YouTube iframe, HTML5 and file playback. Per-person on/off + size. | SyncUp has it; top request for films. | in PR (file upload, sync, on/off, size) |
+| 1 | **Subtitles**: load an `.srt` / `.vtt` / `.ass` file (or paste a subtitle URL) and show it over the video for everyone in sync. Parse locally, send the cues over the relay (stay under the 64 KB WS message cap: chunk or compress), show them on our own overlay so it works for YouTube iframe, HTML5 and file playback. Per-person on/off + size. | SyncUp has it; top request for films. | in PR #78 (file upload, sync, on/off, size) |
 | 1b | **Subtitles, part 2**: paste a subtitle URL (needs CORS or a small server fetch), a timing offset (±0.5 s steps) for files that are a bit off, and keep the room's subtitles in `RoomMemory` so they survive everyone leaving. | Rest of item 1. | todo |
 | 2 | **YouTube playlists into the queue**: a `list=` link adds the playlist's videos to the queue (today: error `src.ytPlaylist`). Use the iframe API's `getPlaylist()` from a hidden player, no API key. Cap at ~50. | Fewer copy-pastes; music nights. | todo |
 | 3 | **Queue voting**: anyone can upvote a queued item; the queue orders by votes, then by time added. Host lock still applies. Votes ride the existing `queue` relay message. | SyncUp has it; groups argue about what's next. | todo |
