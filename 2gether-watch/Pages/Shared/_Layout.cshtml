@@ -4,7 +4,7 @@
     var title = ViewData["Title"] as string ?? "2gether Watch";
     var bodyClass = ViewData["BodyClass"] as string ?? "min-h-screen bg-slate-950 text-slate-100";
     var viewport = ViewData["Viewport"] as string ?? "width=device-width, initial-scale=1.0";
-    var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var baseUrl = Context.Request.PublicBaseUrl();
 }
 <!DOCTYPE html>
 <html lang="en">

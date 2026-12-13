@@ -3,6 +3,7 @@ title: Watch Party Apps With No Sign-Up
 description: Which watch party apps actually require no account, and which ones just don't require one for the first five minutes? A straight answer.
 keyword: watch party no sign up
 date: 2026-07-25
+category: compare
 published: true
 ---
 

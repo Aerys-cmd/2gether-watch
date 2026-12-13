@@ -1,42 +1,86 @@
 @page "/blog"
 @model _2gether_watch.Pages.Blog.IndexModel
 @{
-    ViewData["Title"] = "Watch Party & Sync Guides - 2gether Watch Blog";
-    ViewData["BodyClass"] = "min-h-screen bg-slate-950 text-slate-100";
+    Layout = "_BlogLayout";
+    var t = Model.T;
+    ViewData["Title"] = t.IndexTitle;
+    ViewData["BlogText"] = t;
+    ViewData["IsIndex"] = true;
+    if (Model.HasOtherLanguage) ViewData["OtherLanguageHref"] = t.Lang == "en" ? "/tr/blog" : "/blog";
+    var canonical = Model.BaseUrl + t.BlogPath;
+    var featured = Model.Category is null ? Model.Posts.FirstOrDefault() : null;
+    var rest = featured is null ? Model.Posts : Model.Posts.Skip(1);
 }
 
 @section Head {
-    <meta name="description" content="Guides on watch parties, video sync, screen sharing, and watching movies or YouTube together online with 2gether Watch — a free, no-signup app." />
-    <link rel="canonical" href="@Model.BaseUrl/blog" />
+    <meta name="description" content="@t.IndexDescription" />
+    <link rel="canonical" href="@canonical" />
+    @if (Model.Posts.Count == 0 || Model.Category is not null)
+    {
+        <meta name="robots" content="noindex, follow" />
+    }
+    @if (Model.HasOtherLanguage)
+    {
+        <link rel="alternate" hreflang="en" href="@Model.BaseUrl/blog" />
+        <link rel="alternate" hreflang="tr" href="@Model.BaseUrl/tr/blog" />
+        <link rel="alternate" hreflang="x-default" href="@Model.BaseUrl/blog" />
+    }
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Watch Party & Sync Guides - 2gether Watch Blog" />
-    <meta property="og:description" content="Guides on watch parties, video sync, screen sharing, and watching movies or YouTube together online with 2gether Watch — a free, no-signup app." />
-    <meta property="og:url" content="@Model.BaseUrl/blog" />
+    <meta property="og:title" content="@t.IndexTitle" />
+    <meta property="og:description" content="@t.IndexDescription" />
+    <meta property="og:url" content="@canonical" />
+    <meta property="og:image" content="@Model.BaseUrl/img/home/og-room.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
 }
 
-<main class="mx-auto max-w-3xl px-5 py-10 sm:py-14">
-    <a href="/" class="inline-flex items-center text-sm text-slate-400 hover:text-white transition-colors">← Back to 2gether Watch</a>
-
-    <header class="mt-8 space-y-3">
-        <p class="text-xs uppercase tracking-wider text-slate-500">Blog</p>
-        <h1 class="text-3xl font-semibold text-white">2gether Watch Blog</h1>
+<main class="wrap blog">
+    <header class="blog-head">
+        <p class="eyebrow">Blog</p>
+        <h1>@t.IndexHeading</h1>
+        <p class="lede">@t.IndexLede</p>
+        @if (Model.Categories.Count > 1)
+        {
+            <nav class="chips" aria-label="@t.All">
+                <a class="chip" href="@t.BlogPath" aria-current="@(Model.Category is null ? "page" : null)">@t.All</a>
+                @foreach (var c in Model.Categories)
+                {
+                    <a class="chip" href="@t.BlogPath?c=@c" aria-current="@(Model.Category == c ? "page" : null)">@t.Category(c)</a>
+                }
+            </nav>
+        }
     </header>
 
-    <div class="mt-8 space-y-6">
-        @if (Model.Posts.Count == 0)
+    @if (Model.Posts.Count == 0)
+    {
+        <p class="empty">@t.NoPosts</p>
+    }
+
+    @if (featured is not null)
+    {
+        <article class="featured">
+            <a class="featured-shot" href="@featured.Path" tabindex="-1" aria-hidden="true">
+                <img src="@(featured.Image ?? "/img/home/room-desktop-960.webp")" alt="" width="960" height="600" />
+            </a>
+            <div class="featured-copy">
+                <p class="meta"><span class="cat">@t.Latest · @t.Category(featured.Category)</span></p>
+                <h2><a href="@featured.Path">@featured.Title</a></h2>
+                <p class="desc">@featured.Description</p>
+                <p class="meta"><time datetime="@featured.Date.ToString("yyyy-MM-dd")">@t.FormatDate(featured.Date)</time> · @featured.ReadingMinutes @t.MinRead</p>
+            </div>
+        </article>
+    }
+
+    <ul class="cards">
+        @foreach (var post in rest)
         {
-            <p class="text-slate-400">No posts yet — check back soon.</p>
+            <li class="card">
+                <p class="meta"><span class="cat">@t.Category(post.Category)</span></p>
+                <h2><a href="@post.Path">@post.Title</a></h2>
+                <p class="desc">@post.Description</p>
+                <p class="meta"><time datetime="@post.Date.ToString("yyyy-MM-dd")">@t.FormatDate(post.Date)</time> · @post.ReadingMinutes @t.MinRead</p>
+            </li>
         }
-        else
-        {
-            @foreach (var post in Model.Posts)
-            {
-                <article class="border-b border-slate-700/60 pb-6">
-                    <a href="/blog/@post.Slug" class="text-xl font-semibold text-white hover:text-indigo-500 transition-colors">@post.Title</a>
-                    <p class="mt-1 text-xs text-slate-500">@post.Date.ToString("MMMM d, yyyy")</p>
-                    <p class="mt-2 text-slate-400 leading-7">@post.Description</p>
-                </article>
-            }
-        }
-    </div>
+    </ul>
+
+    <partial name="_StartRoomCta" model="t" />
 </main>

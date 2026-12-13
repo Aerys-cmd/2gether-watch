@@ -10,6 +10,6 @@ public class IndexModel : PageModel
     {
         // Generate base URL from current request for canonical and social meta tags
         var request = HttpContext.Request;
-        BaseUrl = $"{request.Scheme}://{request.Host}";
+        BaseUrl = request.PublicBaseUrl();
     }
 }

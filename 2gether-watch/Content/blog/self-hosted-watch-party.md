@@ -3,6 +3,7 @@ title: "Self-Hosted Watch Party: Run Your Own With Docker"
 description: How to self-host 2gether Watch with Docker Compose, and why you'd want to run your own watch party server instead of using a third-party one.
 keyword: self hosted watch party
 date: 2026-08-01
+category: self-host
 published: true
 ---
 

@@ -1,34 +1,116 @@
 @page "/blog/{slug}"
 @model _2gether_watch.Pages.Blog.PostModel
 @{
-    ViewData["Title"] = Model.Post.Title;
-    ViewData["BodyClass"] = "min-h-screen bg-slate-950 text-slate-100";
+    Layout = "_BlogLayout";
+    var t = Model.T;
+    var post = Model.Post;
+    ViewData["Title"] = $"{post.Title} — 2gether Watch";
+    ViewData["BlogText"] = t;
+    if (Model.Translation is not null) ViewData["OtherLanguageHref"] = Model.Translation.Path;
+    var url = Model.BaseUrl + post.Path;
 }
 
 @section Head {
-    <meta name="description" content="@Model.Post.Description" />
-    <link rel="canonical" href="@Model.BaseUrl/blog/@Model.Post.Slug" />
+    <meta name="description" content="@post.Description" />
+    <link rel="canonical" href="@url" />
+    @if (!Model.IsLive)
+    {
+        <meta name="robots" content="noindex, nofollow" />
+    }
+    @if (Model.Translation is { } other)
+    {
+        <link rel="alternate" hreflang="@post.Lang" href="@url" />
+        <link rel="alternate" hreflang="@other.Lang" href="@Model.BaseUrl@other.Path" />
+        <link rel="alternate" hreflang="x-default" href="@Model.BaseUrl@(post.Lang == "en" ? post.Path : other.Path)" />
+    }
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="@Model.Post.Title" />
-    <meta property="og:description" content="@Model.Post.Description" />
-    <meta property="og:url" content="@Model.BaseUrl/blog/@Model.Post.Slug" />
-
+    <meta property="og:title" content="@post.Title" />
+    <meta property="og:description" content="@post.Description" />
+    <meta property="og:url" content="@url" />
+    <meta property="og:image" content="@Model.ImageUrl" />
+    <meta property="article:published_time" content="@post.Date.ToString("yyyy-MM-dd")" />
+    <meta property="article:modified_time" content="@post.Updated.ToString("yyyy-MM-dd")" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="@post.Title" />
+    <meta name="twitter:description" content="@post.Description" />
+    <meta name="twitter:image" content="@Model.ImageUrl" />
     <script type="application/ld+json">@Html.Raw(Model.JsonLd)</script>
 }
 
-<main class="mx-auto max-w-3xl px-5 py-10 sm:py-14">
-    <a href="/blog" class="inline-flex items-center text-sm text-slate-400 hover:text-white transition-colors">← Back to Blog</a>
+<main class="wrap blog">
+    @if (!Model.IsLive)
+    {
+        <p class="banner" role="status"><span>@t.ScheduledNote @t.FormatDate(post.Date)</span></p>
+    }
 
-    <article class="mt-8">
-        <header class="space-y-3">
-            <p class="text-xs uppercase tracking-wider text-slate-500">@Model.Post.Date.ToString("MMMM d, yyyy")</p>
-            <h1 class="text-3xl font-semibold text-white">@Model.Post.Title</h1>
-        </header>
+    <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="@t.BlogPath">Blog</a>
+        <span aria-hidden="true">/</span>
+        <a href="@t.BlogPath?c=@post.Category">@t.Category(post.Category)</a>
+    </nav>
 
-        <div class="prose prose-invert prose-slate max-w-none mt-8 leading-7 text-slate-300
-                    prose-headings:text-white prose-a:text-indigo-500 prose-strong:text-white
-                    prose-code:text-slate-200">
-            @Html.Raw(Model.Post.Body)
-        </div>
-    </article>
+    <div class="post-grid">
+        <article class="post">
+            <header class="post-head">
+                <h1>@post.Title</h1>
+                <p class="lede">@post.Description</p>
+                <p class="meta">
+                    <time datetime="@post.Date.ToString("yyyy-MM-dd")">@t.FormatDate(post.Date)</time>
+                    @if (post.Updated > post.Date)
+                    {
+                        <span> · @t.Updated <time datetime="@post.Updated.ToString("yyyy-MM-dd")">@t.FormatDate(post.Updated)</time></span>
+                    }
+                    <span> · @post.ReadingMinutes @t.MinRead</span>
+                    @if (Model.Translation is { } tr)
+                    {
+                        <span> · <a href="@tr.Path" hreflang="@tr.Lang">@t.ReadIn</a></span>
+                    }
+                </p>
+            </header>
+
+            <div class="prose">
+                @Html.Raw(post.Body)
+            </div>
+        </article>
+
+        <aside class="post-side">
+            @if (post.Headings.Count > 2)
+            {
+                <nav class="toc" aria-labelledby="toc-title">
+                    <p id="toc-title" class="eyebrow">@t.OnThisPage</p>
+                    <ol>
+                        @foreach (var h in post.Headings)
+                        {
+                            <li><a href="#@h.Id">@h.Text</a></li>
+                        }
+                    </ol>
+                </nav>
+            }
+            <div class="side-cta">
+                <p class="side-cta-title">@t.CtaTitle</p>
+                <p>@t.CtaText</p>
+                <a class="btn-primary" href="/#start" data-start-room>@t.StartRoom</a>
+            </div>
+        </aside>
+    </div>
+
+    <partial name="_StartRoomCta" model="t" />
+
+    @if (Model.Related.Count > 0)
+    {
+        <section class="related" aria-labelledby="related-title">
+            <h2 id="related-title">@t.Related</h2>
+            <ul class="cards">
+                @foreach (var r in Model.Related)
+                {
+                    <li class="card">
+                        <p class="meta"><span class="cat">@t.Category(r.Category)</span></p>
+                        <h3><a href="@r.Path">@r.Title</a></h3>
+                        <p class="desc">@r.Description</p>
+                        <p class="meta">@r.ReadingMinutes @t.MinRead</p>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
 </main>

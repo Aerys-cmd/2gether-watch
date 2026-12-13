@@ -1,0 +1,18 @@
+@model _2gether_watch.Blog.BlogText
+@* Same start flow as the homepage: creates /room/{id}?v=<link>; blog.js handles it. *@
+<section class="cta" aria-labelledby="cta-title">
+    <div class="cta-copy">
+        <h2 id="cta-title">@Model.CtaTitle</h2>
+        <p>@Model.CtaText</p>
+    </div>
+    <form class="cta-form" data-start-form data-bad-link="@Model.BadLink" novalidate>
+        <label>
+            @Model.CtaField
+            <input class="field" type="url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000"
+                   placeholder="https://youtube.com/watch?v=…" name="v" />
+        </label>
+        <p class="err" role="alert"></p>
+        <button class="btn-primary" type="submit">@Model.CtaButton</button>
+        <p class="fine">@Model.CtaFine</p>
+    </form>
+</section>

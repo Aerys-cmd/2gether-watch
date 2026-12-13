@@ -6,5 +6,5 @@ public class PrivacyModel : PageModel
 {
     public string BaseUrl { get; private set; } = string.Empty;
 
-    public void OnGet() => BaseUrl = $"{Request.Scheme}://{Request.Host}";
+    public void OnGet() => BaseUrl = Request.PublicBaseUrl();
 }

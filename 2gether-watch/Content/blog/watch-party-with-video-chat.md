@@ -3,6 +3,8 @@ title: Watch Party Apps With Video Chat Built In
 description: Sync alone gets everyone watching the same thing at the same time — video chat is what makes it feel like you're watching together.
 keyword: watch party with video chat
 date: 2026-08-18
+updated: 2026-12-13
+category: guide
 published: true
 ---
 
@@ -12,7 +14,7 @@ A lot of watch-party tools stop at sync and text chat. That covers "watching the
 
 ## What's in the room
 
-- **Video sync** — YouTube and direct video URLs, in lockstep across everyone present.
+- **Video sync** — YouTube, Vimeo, Twitch, SoundCloud and direct video links, in lockstep across everyone present, with a shared queue for what's next.
 - **Live text chat** — for when a call isn't the vibe, or as a sidebar alongside one.
 - **Audio/video calls** — optional webcam and microphone, toggled from the room's footer controls.
 - **Screen sharing** — share your screen instead of a video link.

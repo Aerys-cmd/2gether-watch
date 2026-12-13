@@ -3,6 +3,9 @@ title: Watching Movies Together in a Long-Distance Relationship
 description: A synced video room with a video call built in makes long-distance movie nights feel like actually sitting next to each other.
 keyword: watch movies together long distance relationship
 date: 2026-08-14
+updated: 2026-12-13
+category: guide
+translation: uzak-mesafe-sevgiliyle-film-izleme
 published: true
 ---
 
@@ -20,7 +23,7 @@ Long-distance movie nights usually mean running two apps at once — a video cal
 
 1. One person [creates a room](/) and sends the link.
 2. Both of you toggle your cameras and microphones on from the footer controls.
-3. Paste the YouTube link or direct video URL and load it.
+3. Paste the YouTube, Vimeo or Twitch link (or a direct video URL) and load it. Add a few more to the queue so the next one starts on its own.
 4. Watch, talk, react in real time — the call runs peer-to-peer alongside the synced video, in the same tab.
 
 Since there's no account on either end, there's nothing to keep re-logging into every week — the routine is just "open the link."
