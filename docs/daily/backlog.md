@@ -1,0 +1,37 @@
+# Daily feature backlog
+
+The daily routine (see `docs/daily/routine.md`) reads this file every run, picks **one**
+item, builds it, and updates its line in the same PR. Recep can reorder, add or strike
+items by editing this file on `main`; the routine follows whatever is here.
+
+Status values: `todo`, `in PR #N`, `done (PR #N)`, `dropped (reason)`, `blocked (reason)`.
+Order is priority: the first `todo` that is feasible today wins, unless a smaller item
+would clearly help more people.
+
+## Rules for every item
+
+- No paid infrastructure, no accounts/sign-up, no ads, no browser extension (Netflix etc.),
+  no virtual browser, no public room lists.
+- Works in all 6 languages (`i18n.test.ts` must pass), on phone and desktop.
+- Nothing about names, chat text or video links goes to analytics.
+
+## Items
+
+| # | Item | Why | Status |
+|---|------|-----|--------|
+| 1 | **Subtitles**: load an `.srt` / `.vtt` / `.ass` file (or paste a subtitle URL) and show it over the video for everyone in sync. Parse locally, send the cues over the relay (stay under the 64 KB WS message cap: chunk or compress), show them on our own overlay so it works for YouTube iframe, HTML5 and file playback. Per-person on/off + size. | SyncUp has it; top request for films. | todo |
+| 2 | **YouTube playlists into the queue**: a `list=` link adds the playlist's videos to the queue (today: error `src.ytPlaylist`). Use the iframe API's `getPlaylist()` from a hidden player, no API key. Cap at ~50. | Fewer copy-pastes; music nights. | todo |
+| 3 | **Queue voting**: anyone can upvote a queued item; the queue orders by votes, then by time added. Host lock still applies. Votes ride the existing `queue` relay message. | SyncUp has it; groups argue about what's next. | todo |
+| 4 | **Kick.com live streams**: `kick.com/<channel>` plays via `player.kick.com/<channel>`; live only, so sync = same channel, no seek (like Twitch live). | SyncUp has it; streamer audience. | todo |
+| 5 | **Dailymotion**: play `dailymotion.com/video/<id>` / `dai.ly/<id>` with the Dailymotion player API (today: error `src.dailymotion`). | Popular in TR/FR. | todo |
+| 6 | **Picture-in-picture** for the video (HTML5/file) and a floating PiP of the people tiles where the browser has Document PiP (Chrome). | Watch while chatting in another tab. | todo |
+| 7 | **Keyboard shortcuts**: space play/pause, ←/→ seek 5 s, M mute mic, F fullscreen, `?` shows the list. Ignore when typing in chat. | Desktop power users. | todo |
+| 8 | **Spotify (feasibility first)**: Spotify embeds play 30 s previews unless each listener is logged in to Premium in that browser. Investigate the iFrame API; build only if full tracks sync for logged-in users and others see a clear message. Otherwise mark `dropped`. | SyncUp lists it. | todo |
+| 9 | **SoundCloud sets / playlists into the queue** (today: error `src.scPlaylist`) via the widget's `getSounds()`. | Same as #2 for music. | todo |
+| — | YouTube Music links | Already accepted (`music.youtube.com` in `source.ts`). | done |
+| — | Discord Activity | Recep wants to wait; **not for the routine**. | blocked (Recep's call) |
+
+## Ideas the routine found
+
+The routine may add rows here when it finds a real gap (a bug, a competitor feature,
+an open finding in tests). It does not build its own idea on the same day it adds it.
