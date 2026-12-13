@@ -455,7 +455,9 @@
 <RemoteAudio tracks={remoteAudio} />
 
 {#if room.askName && room.selfId && !left && !phoneInviteMode}
-  <div class="name-card" role="dialog" aria-label={t("name.dialog")} data-testid="name-card">
+  <!-- Over the side panel on a computer (never over the mic/camera buttons or the video controls). -->
+  <div class="name-card" class:phone class:land={phone && landscape} role="dialog"
+    style:width={!phone && !chatHidden && !cinema ? `${Math.max(260, Math.min(380, sideWidth - 32))}px` : null} aria-label={t("name.dialog")} data-testid="name-card">
     <NameEditor name="" label={t("name.ask")} placeholder={room.name} saveLabel={t("name.joinAs")} autofocus={!phone}
       onSave={n => { if (n.trim()) room.rename(n); else { track("name_skipped"); room.askName = false; } }} />
     <button class="later" onclick={() => (room.askName = false)} data-testid="name-later">{t("name.stay", { name: room.name })}</button>
@@ -620,13 +622,14 @@
   .land .footer button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .name-card {
-    position: fixed; left: 24px; bottom: 24px; z-index: 40; width: min(380px, calc(100vw - 32px)); padding: 16px;
+    position: fixed; right: 16px; top: 76px; z-index: 40; width: min(380px, calc(100vw - 32px)); padding: 16px;
     display: flex; flex-direction: column; gap: 8px; border-radius: 14px; border: 1px solid var(--line);
     background: var(--raise); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   }
   .later { align-self: flex-start; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
   .later:hover { color: var(--text); }
-  @media (max-width: 899px) { .name-card { left: 16px; right: 16px; width: auto; bottom: 88px; } }
+  .name-card.phone { top: auto; left: 16px; right: 16px; width: auto; bottom: 88px; }
+  .name-card.land { left: auto; right: 8px; width: clamp(224px, calc(36vw - 16px), 324px); bottom: 64px; }
   .toast {
     position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 20; width: min(480px, calc(100vw - 24px));
     display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px;
