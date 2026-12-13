@@ -28,6 +28,7 @@
   import { sourceFromUrl } from "../lib/player/source";
   import { fallbackTitle } from "../lib/player/queue";
   import { inviteLink } from "../lib/room/invite";
+  import { readAt, withAt, withoutAt } from "../lib/room/schedule";
   import type { VideoSource } from "../lib/player/source";
   import type { Peer } from "../lib/room/room.svelte";
   import Splitter from "../components/Splitter.svelte";
@@ -39,7 +40,18 @@
   // svelte-ignore state_referenced_locally
   const room = new Room(roomId, { createAdapter, videoElement: () => hosts.video });
   // Carries the inviter's language so the link's preview card speaks it (see Room.cshtml).
-  const inviteUrl = $derived(inviteLink(location.origin, location.pathname, currentLang()));
+  // A planned watch party: the time rides in the link (?at=&tz=), so it survives reloads and shares.
+  let startsAt = $state(readAt(location.search, Date.now()));
+  const inviteUrl = $derived.by(() => {
+    const base = inviteLink(location.origin, location.pathname, currentLang());
+    return startsAt ? withAt(base, startsAt, new Date(startsAt).getTimezoneOffset()) : base;
+  });
+  function plan(at: number | null) {
+    startsAt = at;
+    const here = new URL(location.href);
+    const next = at ? withAt(here.href, at, new Date(at).getTimezoneOffset()) : withoutAt(here.href);
+    history.replaceState(history.state, "", next);
+  }
   // The current video's real title (not "YouTube video abc…"), for the invite message.
   const videoTitle = $derived.by(() => {
     const s = room.sync.source;
@@ -369,7 +381,7 @@
   <main class="main">
     {#if phoneInviteMode}
       <div class="phone-invite">
-        <InviteCard url={inviteUrl} title={videoTitle} />
+        <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} />
         <div class="divider-h"></div>
         <div class="what">
           <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
@@ -380,7 +392,7 @@
     {/if}
 
     <div class="stage-wrap" class:gone={phoneInviteMode} bind:this={wrapEl}>
-      <Stage bind:this={stage} {room} {phone} ducked={talking} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} onMixer={() => openMixer("stage")} chatHidden={!chatVisible} onToggleChat={toggleChat}
+      <Stage bind:this={stage} {room} {phone} {startsAt} ducked={talking} onNext={room.queue.length && room.canControl ? () => room.playNext() : null} onMixer={() => openMixer("stage")} chatHidden={!chatVisible} onToggleChat={toggleChat}
         {cinema} onToggleCinema={phone ? null : toggleCinema} onToggleFullscreen={phone ? togglePhoneFull : toggleFullscreen} fullscreen={phone ? phoneFull : fullscreen}>
         {#snippet overlay()}
           {#if cinema}
@@ -448,7 +460,7 @@
         {#snippet empty()}
           {#if alone && !phone}
             <div class="desk-empty">
-              <InviteCard url={inviteUrl} title={videoTitle} />
+              <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} />
               <div class="divider-h"></div>
               <div class="what">
                 <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
@@ -500,7 +512,7 @@
       </div>
       <div class="panel">
         {#if alone}
-          <InviteCard url={inviteUrl} title={videoTitle} variant="inline" />
+          <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} variant="inline" />
         {:else}
           <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {colorOf} />
         {/if}
@@ -602,7 +614,7 @@
 <LeaveDialog bind:open={leaveOpen} others={room.present.map(p => p.name)} onLeave={leave} />
 
 <Sheet bind:open={inviteOpen} title={t("invite.sheetTitle")}>
-  <InviteCard url={inviteUrl} title={videoTitle} variant="inline" waiting={false} />
+  <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} variant="inline" waiting={false} />
 </Sheet>
 
 <Sheet bind:open={videoOpen} title={room.sync.source ? t("changeVideo") : t("pickVideo")}>

@@ -200,6 +200,32 @@ test.describe("room (/room)", () => {
     await a.context.close();
   });
 
+  test("plan for later: the link carries the time, friends see a countdown, calendars get the event", async ({ browser, request }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    await a.page.getByTestId("invite-plan").first().click();
+    const at = new Date(Date.now() + 26 * 3600_000);
+    at.setMinutes(0, 0, 0);
+    const p = n => String(n).padStart(2, "0");
+    const local = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}T${p(at.getHours())}:00`;
+    await a.page.getByTestId("invite-plan-time").first().fill(local);
+    await a.page.getByTestId("invite-plan-time").first().dispatchEvent("change");
+
+    const secs = Math.round(at.getTime() / 1000);
+    await expect(a.page.getByTestId("invite-url").first()).toHaveValue(new RegExp(`at=${secs}`));
+    expect(a.page.url()).toContain(`at=${secs}`); // the host's own reload keeps the plan
+    await expect(a.page.getByTestId("invite-gcal").first()).toHaveAttribute("href", /calendar\.google\.com.*dates=/);
+    await expect(a.page.getByTestId("starts-at")).toContainText("Watch party starts");
+
+    const b = await join(browser, `${url}?at=${secs}&tz=0`, "Ayşe");
+    await expect(b.page.getByTestId("starts-at")).toContainText(/in 1 d \d+ h/);
+
+    const html = await (await request.get(`${url}?at=${secs}&tz=0`, { headers: { "User-Agent": "TelegramBot (like TwitterBot)" } })).text();
+    expect(html).toMatch(/og:title" content="Watch with me, \w{3} \d{1,2} \w{3} \d{2}:00"/);
+    await a.context.close();
+    await b.context.close();
+  });
+
   test("camera turns on for the other side without renegotiation glitches", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");

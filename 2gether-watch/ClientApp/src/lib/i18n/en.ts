@@ -162,6 +162,18 @@ const en = {
   "invite.qr": "QR code",
   "invite.qrHint": "Scan it with a phone camera to join on that phone.",
   "invite.via": "Send with",
+  "invite.plan": "Plan for later",
+  "invite.planWhen": "Start time",
+  "invite.planSet": "The link now says {when}.",
+  "invite.planClear": "Remove time",
+  "invite.ics": "Calendar file (.ics)",
+  "invite.shareTextAt": "Let's watch together on 2gether.watch, {when}",
+  "invite.calendarTitle": "Watch party on 2gether Watch",
+  "schedule.startsIn": "Watch party starts {when}, in {left}",
+  "schedule.hm": "{h} h {m} min",
+  "schedule.dh": "{d} d {h} h",
+  "schedule.m": "{m} min",
+  "schedule.now": "The watch party starts now",
 
   // Leave dialog
   "leaveDialog.title": "Leave the room?",
