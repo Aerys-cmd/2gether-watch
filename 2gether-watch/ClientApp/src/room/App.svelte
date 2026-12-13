@@ -58,12 +58,17 @@
   // "Back to home" lands on the homepage in the room's language.
   const homeHref = $derived(currentLang() === "en" ? "/" : `/${currentLang()}`);
 
-  const mq = matchMedia("(max-width: 899px)");
+  // Phones, including big ones turned sideways (wider than 900 px but short, with a touch screen).
+  const mq = matchMedia("(max-width: 899px), (max-height: 500px) and (pointer: coarse)");
   let phone = $state(mq.matches);
+  // A phone on its side: the video takes the full height, people and chat sit in a column beside it.
+  const landMq = matchMedia("(orientation: landscape) and (max-height: 600px)");
+  let landscape = $state(landMq.matches);
   // Layout the person arranged last time (side panel width, collapsed sections, floating boxes).
   const prefs = $state(loadPrefs());
   $effect(() => savePrefs($state.snapshot(prefs)));
   let viewportW = $state(window.innerWidth);
+  let viewportH = $state(window.innerHeight);
   let sideHeight = $state(Infinity);
   const sideWidth = $derived(clampSide(prefs.sideWidth, viewportW));
   const chatHidden = $derived(prefs.chatHidden);
@@ -89,7 +94,9 @@
   onMount(() => {
     const onMq = () => { phone = mq.matches; if (phone) cinema = false; };
     mq.addEventListener("change", onMq);
-    const onResize = () => (viewportW = window.innerWidth);
+    const onLand = () => (landscape = landMq.matches);
+    landMq.addEventListener("change", onLand);
+    const onResize = () => { viewportW = window.innerWidth; viewportH = window.innerHeight; };
     window.addEventListener("resize", onResize);
     const onFs = () => {
       fullscreen = document.fullscreenElement === roomEl && !!roomEl;
@@ -145,6 +152,10 @@
   const chatBox = $derived(clampBox(prefs.chatBox ?? { x: bounds.w - 356, y: Math.max(60, bounds.h - 480), w: 340, h: 380 }, bounds));
 
   // Chat messages from others that arrived while the chat was out of sight.
+  // A screen taller than wide (a portrait tablet or monitor): the video keeps its 16:9 at the top and
+  // people, queue and chat fill the space under it, instead of a tall black box beside a narrow column.
+  const tall = $derived(!phone && !cinema && !chatHidden && viewportH > viewportW * 1.05);
+  const panelWidth = $derived(tall ? Math.round(viewportW / 2) : sideWidth);
   const chatVisible = $derived(phone || (cinema ? floatChatOpen : !chatHidden));
   const othersSaid = $derived(room.chat.filter(c => c.kind === "message" && c.from !== "self").length);
   $effect(() => { if (chatVisible) seenChat = othersSaid; });
@@ -260,7 +271,7 @@
     <a class="btn primary" href={homeHref}>{t("newRoom")}</a>
   </div>
 {:else}
-<div class="room" class:phone class:cinema class:nochat={chatHidden && !phone} bind:this={roomEl} style:--side="{sideWidth}px" data-testid="room">
+<div class="room" class:phone class:land={phone && landscape && !phoneInviteMode} class:cinema class:tall class:nochat={chatHidden && !phone} bind:this={roomEl} style:--side="{sideWidth}px" data-testid="room">
   <header class="top" class:gone={cinema}>
     {#if phone}
       <div class="brand"><a class="logo" href={homeHref} style:font-size="17px">2gether<span>.</span>watch</a><div class="roomname">{roomId}</div></div>
@@ -399,8 +410,9 @@
   </main>
 
   {#if !phone && !chatHidden && !cinema}
-    <Splitter width={sideWidth} min={SIDE_MIN} max={Math.max(SIDE_MIN, Math.min(SIDE_MAX, viewportW - 420))} onChange={setSide} onReset={() => setSide(SIDE_DEFAULT)} />
+    {#if !tall}<Splitter width={sideWidth} min={SIDE_MIN} max={Math.max(SIDE_MIN, Math.min(SIDE_MAX, viewportW - 420))} onChange={setSide} onReset={() => setSide(SIDE_DEFAULT)} />{/if}
     <aside class="side" bind:clientHeight={sideHeight}>
+      <div class="side-sects">
       <section class="sect people" class:collapsed={!prefs.peopleOpen} data-testid="people">
         <h2>
           <button class="collapse" aria-expanded={prefs.peopleOpen} onclick={() => (prefs.peopleOpen = !prefs.peopleOpen)} data-testid="people-toggle">
@@ -409,7 +421,7 @@
           <button class="head-act" onclick={openInvite} data-testid="people-invite"><Icon name="plus" size={14} />{t("invite")}</button>
         </h2>
         {#if prefs.peopleOpen}
-        <div class="grid sect-body" style:--cols={peopleColumns(sideWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
+        <div class="grid sect-body" style:--cols={peopleColumns(panelWidth, room.peers.length + 1, sideHeight * 0.46 - 56)}>
           <Tile name={room.name} self {...selfRole} onRename={openRename} camera={room.local.tracks.camera} mic={room.local.mic} />
           {#each tiles as p (p.id)}
             <Tile name={p.name} {...roleOf(p)} camera={p.tracks.camera && p.camera ? p.tracks.camera : null} mic={p.mic} reconnecting={p.ghost || p.link === "reconnecting"} />
@@ -438,6 +450,7 @@
           {#if prefs.historyOpen}<div class="sect-body"><History {...historyProps} /></div>{/if}
         </section>
       {/if}
+      </div>
       <section class="chatbox">
         <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {alone} {colorOf} />
       </section>
@@ -463,7 +476,9 @@
 <RemoteAudio tracks={remoteAudio} />
 
 {#if room.askName && room.selfId && !left && !phoneInviteMode}
-  <div class="name-card" role="dialog" aria-label={t("name.dialog")} data-testid="name-card">
+  <!-- Over the side panel on a computer (never over the mic/camera buttons or the video controls). -->
+  <div class="name-card" class:phone class:land={phone && landscape} role="dialog"
+    style:width={!phone && !chatHidden && !cinema ? `${Math.max(260, Math.min(380, sideWidth - 32))}px` : null} aria-label={t("name.dialog")} data-testid="name-card">
     <NameEditor name="" label={t("name.ask")} placeholder={room.name} saveLabel={t("name.joinAs")} autofocus={!phone}
       onSave={n => { if (n.trim()) room.rename(n); else { track("name_skipped"); room.askName = false; } }} />
     <button class="later" onclick={() => (room.askName = false)} data-testid="name-later">{t("name.stay", { name: room.name })}</button>
@@ -525,6 +540,7 @@
   .room.cinema { grid-template-rows: minmax(0, 1fr); }
   .cinema .main { padding: 0; gap: 0; }
   .cinema .stage-wrap { position: relative; }
+  .top :global(.pill) { flex-shrink: 0; }
   .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line); min-width: 0; }
   .divider { width: 1px; height: 24px; background: #2e2922; }
   .roomname { font-size: 14px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -579,18 +595,31 @@
   .hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
   .wide { width: 100%; height: 48px; }
 
+  @media (pointer: coarse) {
+    .head-act { height: 34px; }
+    .collapse { min-height: 36px; }
+  }
+
+  /* ── Tall screens (portrait tablet or monitor) ───────────────────────────── */
+  .side-sects { display: contents; }
+  .room.tall { grid-template-columns: minmax(0, 1fr); grid-template-rows: 64px auto minmax(0, 1fr); }
+  .tall .stage-wrap { flex-grow: 0; aspect-ratio: 16 / 9; }
+  .tall .side { flex-direction: row; border-left: 0; border-top: 1px solid var(--line); }
+  .tall .side-sects { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; }
+  .tall .chatbox { flex: 1 1 0; min-width: 0; border-left: 1px solid var(--line); }
+
   /* ── Phone ─────────────────────────────────────────────────────────────── */
   .room.phone { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr) auto; }
   .phone .top { padding: 0 16px; gap: 10px; border-bottom: 0; justify-content: space-between; }
   .brand { display: flex; flex-direction: column; min-width: 0; }
   .brand .roomname { font-size: 12px; }
   .phone .main { padding: 0; gap: 0; }
-  .phone .stage-wrap { flex-grow: 0; aspect-ratio: 16 / 9; }
-  .phone-invite { flex-grow: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .phone .stage-wrap { flex-grow: 0; flex-shrink: 0; aspect-ratio: 16 / 9; }
+  .phone-invite { position: relative; flex-grow: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
   .strip { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); overflow-x: auto; flex-shrink: 0; scrollbar-width: none; }
   .invite-tile-phone { width: 78px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
   .invite-tile-phone button { height: 58px; border-radius: 8px; border: 1px dashed var(--field); background: transparent; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
-  .panel { flex-grow: 1; min-height: 0; padding: 14px 16px 12px; overflow-y: auto; }
+  .panel { position: relative; flex-grow: 1; min-height: 0; padding: 14px 16px 12px; overflow-y: auto; }
   .footer {
     display: flex; justify-content: space-between; padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line); background: var(--bg);
@@ -601,14 +630,27 @@
   }
   .footer button.off { background: var(--off-bg); color: var(--off-fg); }
 
+  /* ── Phone on its side ─────────────────────────────────────────────────── */
+  .room.land { grid-template-columns: minmax(0, 1fr) clamp(240px, 36vw, 340px); grid-template-rows: 48px auto minmax(0, 1fr) auto; }
+  .land .top { grid-column: 2; grid-row: 1; padding: 0 12px; border-left: 1px solid var(--line); }
+  .land .main { display: contents; }
+  .land .stage-wrap { grid-column: 1; grid-row: 1 / -1; aspect-ratio: auto; min-height: 0; }
+  .land .strip { grid-column: 2; grid-row: 2; padding: 8px 12px; border-left: 1px solid var(--line); }
+  .land .panel { grid-column: 2; grid-row: 3; padding: 8px 12px; border-left: 1px solid var(--line); }
+  .land .footer { grid-column: 2; grid-row: 4; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border-left: 1px solid var(--line); }
+  .land .footer button { flex: 1 1 0; min-width: 0; width: auto; height: 48px; }
+  .land .brand .logo { font-size: 15px !important; }
+  .land .footer button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   .name-card {
-    position: fixed; left: 24px; bottom: 24px; z-index: 40; width: min(380px, calc(100vw - 32px)); padding: 16px;
+    position: fixed; right: 16px; top: 76px; z-index: 40; width: min(380px, calc(100vw - 32px)); padding: 16px;
     display: flex; flex-direction: column; gap: 8px; border-radius: 14px; border: 1px solid var(--line);
     background: var(--raise); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   }
   .later { align-self: flex-start; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
   .later:hover { color: var(--text); }
-  @media (max-width: 899px) { .name-card { left: 16px; right: 16px; width: auto; bottom: 88px; } }
+  .name-card.phone { top: auto; left: 16px; right: 16px; width: auto; bottom: 88px; }
+  .name-card.land { left: auto; right: 8px; width: clamp(224px, calc(36vw - 16px), 324px); bottom: 64px; }
   .toast {
     position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 20; width: min(480px, calc(100vw - 24px));
     display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px;
@@ -622,10 +664,5 @@
   .endcard p { margin: 0 0 8px; color: var(--text-2); max-width: 420px; line-height: 1.5; }
   .endcard .row { display: flex; gap: 8px; }
 
-  @media (min-width: 900px) {
-    :global(dialog[aria-label="Invite people"]), :global(dialog[aria-label="Change video"]), :global(dialog[aria-label="Pick a video"]), :global(dialog[aria-label="More"]) {
-      margin: auto; width: 460px; border: 1px solid var(--line-2); border-radius: 14px;
-    }
-  }
   .locked-hint { display: flex; align-items: center; gap: 8px; }
 </style>

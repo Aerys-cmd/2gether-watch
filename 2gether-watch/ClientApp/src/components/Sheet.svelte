@@ -25,6 +25,11 @@
   dialog {
     margin: auto 0 0; width: 100%; max-width: 100%; padding: 0; border: 0; border-top: 1px solid var(--line-2);
     border-radius: 18px 18px 0 0; background: var(--raise); color: var(--text);
+    max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+  }
+  /* Wide screens get a centred card instead of a bottom sheet. */
+  @media (min-width: 900px) {
+    dialog { margin: auto; width: 460px; max-height: calc(100dvh - 32px); border: 1px solid var(--line-2); border-radius: 14px; }
   }
   dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   .inner { padding: 8px 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }

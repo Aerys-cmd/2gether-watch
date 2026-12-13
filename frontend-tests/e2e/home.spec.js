@@ -73,4 +73,21 @@ test.describe("homepage", () => {
     await banner.getByRole("button", { name: "Dismiss" }).click();
     await expect(banner).toBeHidden();
   });
+
+  test("an unknown address gets a real 404 page in the visitor's language", async ({ page }) => {
+    let res = await page.goto("/no-such-page");
+    expect(res.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+    await expect(page.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
+
+    res = await page.goto("/tr/blog/boyle-bir-yazi-yok");
+    expect(res.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sayfa bulunamadı");
+    await expect(page.getByRole("link", { name: "Ana sayfaya dön" })).toHaveAttribute("href", "/tr");
+
+    // APIs keep their bare status code.
+    const api = await page.request.get("/api/no-such-endpoint");
+    expect(api.status()).toBe(404);
+    expect(await api.text()).toBe("");
+  });
 });
