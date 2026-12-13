@@ -101,6 +101,9 @@ test.describe("room (/room)", () => {
     await expect(status(a.page)).toHaveAttribute("data-status", "ok");
     await expect(status(b.page)).toHaveAttribute("data-status", "ok");
     await expect(a.page.getByTestId("chat-list")).toContainText("Ayşe joined");
+    // The newcomer finds Deniz already there: "is here", not "joined".
+    await expect(b.page.getByTestId("chat-list")).toContainText("Deniz is here");
+    await expect(b.page.getByTestId("chat-list")).not.toContainText("Deniz joined");
     await allConnected(a.page, 1);
     await expect(a.page.locator('[data-testid="tile"][data-name="Ayşe"]')).toBeVisible();
 
@@ -110,6 +113,21 @@ test.describe("room (/room)", () => {
 
     await a.context.close();
     await b.context.close();
+  });
+
+  test("invite: WhatsApp/Telegram links, QR code, and a preview card for link bots", async ({ browser, request }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const room = encodeURIComponent(url);
+    await expect(a.page.getByTestId("invite-whatsapp").first()).toHaveAttribute("href", new RegExp(`^https://wa\\.me/\\?text=.*${room}`));
+    await expect(a.page.getByTestId("invite-telegram").first()).toHaveAttribute("href", new RegExp(`^https://t\\.me/share/url\\?url=.*${room}`));
+    await a.page.getByTestId("invite-qr").first().click();
+    await expect(a.page.getByTestId("invite-qr-code").first().locator("svg path")).toHaveAttribute("d", /^M2 2h1v1h-1z/);
+
+    const html = await (await request.get(`${url}?l=tr`, { headers: { "User-Agent": "WhatsApp/2.24" } })).text();
+    expect(html).toContain('<meta property="og:title" content="Gel, birlikte izleyelim" />');
+    expect(html).toContain("/img/home/og-room.jpg");
+    await a.context.close();
   });
 
   test("camera turns on for the other side without renegotiation glitches", async ({ browser }) => {
@@ -124,6 +142,46 @@ test.describe("room (/room)", () => {
     }, null, { timeout: 10_000 });
     await a.page.getByTestId("camera").click();
     await b.page.waitForFunction(() => window.room2.peers[0]?.camera === false);
+    await a.context.close();
+    await b.context.close();
+  });
+
+  test("the sound mixer sets the video and each voice for this listener only, and remembers them", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    await allConnected(a.page, 1);
+    await b.page.evaluate(() => window.room2.toggleMic());
+    // Fixed lanes: every peer has a mic and a screen-sound element; the mic comes first.
+    await a.page.waitForFunction(() => document.querySelectorAll("[data-testid=remote-audio]").length === 2, null, { timeout: 10_000 });
+
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    await a.page.getByTestId("people-mixer").click();
+    const mixer = a.page.getByTestId("mixer");
+    await expect(mixer.getByTestId("mix-person")).toHaveAttribute("data-name", "Ayşe");
+    await mixer.getByTestId("mix-video").fill("40");
+    await mixer.getByTestId("mix-person-volume").fill("25");
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("video").volume)).toBeCloseTo(0.4, 2);
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("[data-testid=remote-audio]").volume)).toBeCloseTo(0.25, 2);
+
+    await mixer.getByTestId("mix-person-mute").click();
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("[data-testid=remote-audio]").muted)).toBe(true);
+    // The speaker button on the video and the mixer share one mute.
+    await mixer.getByTestId("mix-video-mute").click();
+    await expect.poll(() => a.page.evaluate(() => document.querySelector("video").muted)).toBe(true);
+
+    // Only Deniz's ears changed.
+    expect(await b.page.evaluate(() => document.querySelector("[data-testid=remote-audio]")?.volume ?? 1)).toBe(1);
+
+    // A reload keeps the mix.
+    await a.page.reload();
+    await allConnected(a.page, 1);
+    await a.page.getByTestId("people-mixer").click();
+    await expect(a.page.getByTestId("mix-person-mute")).toHaveAttribute("aria-pressed", "true");
+    await expect(a.page.getByTestId("mix-person-volume")).toHaveValue("25");
     await a.context.close();
     await b.context.close();
   });
@@ -194,6 +252,8 @@ test.describe("room (/room)", () => {
     expect(await bPage.evaluate(() => window.room2.sync.blocked)).toBe(false);
     expect(await bPage.evaluate(() => document.querySelector("video").muted)).toBe(true);
     await expect(bPage.getByTestId("unmute")).toBeVisible();
+    // Nothing else sits in the unmute pill's place (they overlapped on phones).
+    await expect(bPage.getByTestId("stage").locator(".chip")).toHaveCount(0);
 
     // B's first click lands on the video itself: sound comes on, nobody gets paused.
     await bPage.getByTestId("stage").click({ position: { x: 40, y: 200 } });

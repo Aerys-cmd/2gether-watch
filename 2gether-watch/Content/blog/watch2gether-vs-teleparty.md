@@ -23,15 +23,15 @@ Neither one includes built-in video calls or screen sharing. If you want to actu
 
 ## The third option
 
-[2gether Watch](/) sits closer to Watch2Gether's model — no extension, works with YouTube, Vimeo, Twitch, SoundCloud and direct video links — but drops the account requirement entirely and adds calls and screen sharing in the same room.
+[2gether Watch](/) sits closer to Watch2Gether's model — no extension, works with YouTube, Vimeo, Twitch, SoundCloud and direct video links — but drops the account requirement and the ads entirely, and runs calls peer-to-peer.
 
 | | 2gether Watch | Watch2Gether | Teleparty |
 |---|---|---|---|
 | Account required | No | For saved rooms | No |
-| Video sources | YouTube, direct URLs | Wide source support | Supported streaming platforms only |
-| Calls built in | Yes | No | No |
-| Screen share built in | Yes | No | No |
+| Video sources | YouTube, Vimeo, Twitch, SoundCloud, direct URLs | Wide source support | Supported streaming platforms only |
+| Calls built in | Yes, peer-to-peer | Yes (up to 10 cams) | No |
+| Screen share built in | Yes | Yes (desktop) | No |
 | Extension required | No | No | Yes |
 | Ads | None | Yes (free tier) | None |
 
-If you've been choosing between Watch2Gether and Teleparty and neither one quite fits, it's worth trying a room that doesn't ask you to choose between "no account" and "calls built in." [Create a room](/) and see how it compares for your actual use case.
+If you've been choosing between Watch2Gether and Teleparty and neither one quite fits, it's worth trying a room that doesn't ask you to choose between "no account", "no ads" and "calls built in." [Create a room](/) and see how it compares for your actual use case.
