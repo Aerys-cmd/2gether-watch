@@ -101,6 +101,7 @@ const pt: Messages = {
   "chat.placeholder": "Mande uma mensagem para todos…",
   "chat.send": "Enviar",
   "chat.joined": "{name} entrou",
+  "chat.here": "{name} está aqui",
   "chat.left": "{name} saiu",
   "chat.locked": "O player foi bloqueado: só o anfitrião e quem ele escolher podem controlar",
   "chat.unlocked": "O player foi desbloqueado: qualquer pessoa pode controlar",

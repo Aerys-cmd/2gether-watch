@@ -101,6 +101,9 @@ test.describe("room (/room)", () => {
     await expect(status(a.page)).toHaveAttribute("data-status", "ok");
     await expect(status(b.page)).toHaveAttribute("data-status", "ok");
     await expect(a.page.getByTestId("chat-list")).toContainText("Ayşe joined");
+    // The newcomer finds Deniz already there: "is here", not "joined".
+    await expect(b.page.getByTestId("chat-list")).toContainText("Deniz is here");
+    await expect(b.page.getByTestId("chat-list")).not.toContainText("Deniz joined");
     await allConnected(a.page, 1);
     await expect(a.page.locator('[data-testid="tile"][data-name="Ayşe"]')).toBeVisible();
 
@@ -209,6 +212,8 @@ test.describe("room (/room)", () => {
     expect(await bPage.evaluate(() => window.room2.sync.blocked)).toBe(false);
     expect(await bPage.evaluate(() => document.querySelector("video").muted)).toBe(true);
     await expect(bPage.getByTestId("unmute")).toBeVisible();
+    // Nothing else sits in the unmute pill's place (they overlapped on phones).
+    await expect(bPage.getByTestId("stage").locator(".chip")).toHaveCount(0);
 
     // B's first click lands on the video itself: sound comes on, nobody gets paused.
     await bPage.getByTestId("stage").click({ position: { x: 40, y: 200 } });

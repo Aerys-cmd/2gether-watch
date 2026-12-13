@@ -109,6 +109,7 @@ const en = {
   "chat.placeholder": "Message everyone…",
   "chat.send": "Send",
   "chat.joined": "{name} joined",
+  "chat.here": "{name} is here",
   "chat.left": "{name} left",
   "chat.locked": "The player is locked: only the host and people they choose can control it",
   "chat.unlocked": "The player is unlocked: anyone can control it",

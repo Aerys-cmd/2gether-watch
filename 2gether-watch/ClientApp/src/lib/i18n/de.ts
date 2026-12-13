@@ -100,6 +100,7 @@ const de: Messages = {
   "chat.placeholder": "Nachricht an alle…",
   "chat.send": "Senden",
   "chat.joined": "{name} ist beigetreten",
+  "chat.here": "{name} ist da",
   "chat.left": "{name} ist gegangen",
   "chat.locked": "Der Player ist gesperrt: nur der Gastgeber und ausgewählte Leute können ihn steuern",
   "chat.unlocked": "Der Player ist entsperrt: alle können ihn steuern",

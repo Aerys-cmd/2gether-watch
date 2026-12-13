@@ -100,6 +100,7 @@ const es: Messages = {
   "chat.placeholder": "Escribe a todos…",
   "chat.send": "Enviar",
   "chat.joined": "{name} ha entrado",
+  "chat.here": "{name} está aquí",
   "chat.left": "{name} ha salido",
   "chat.locked": "El reproductor está bloqueado: solo el anfitrión y quienes elija pueden controlarlo",
   "chat.unlocked": "El reproductor está desbloqueado: cualquiera puede controlarlo",
