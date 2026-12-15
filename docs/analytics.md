@@ -57,6 +57,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `subtitles_loaded` | `format` (srt / vtt / ass), `kind` (the video's source kind), `peers` — someone added a subtitle file for everyone (no file name, no text) |
 | `subtitles_failed` | `reason` (no_video / too_big / unreadable) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
+| `playlist_add` | `count` (videos taken from the list, up to 50), `played` (yes: the first one started playing), `via` (picker / homepage) — a YouTube playlist link went into the queue (no list id) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind` |
 | `autoplay_blocked` | `kind` — the browser asked for a tap before playing |

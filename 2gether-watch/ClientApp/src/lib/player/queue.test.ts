@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QueueEngine, fetchTitle, sanitizeItems, type QueueMessage } from "./queue";
+import { MAX_QUEUE, QueueEngine, fetchTitle, fetchTitles, sanitizeItems, type QueueMessage } from "./queue";
 import type { VideoSource } from "./source";
 
 const yt = (id: string): VideoSource => ({ kind: "youtube", id, url: `https://www.youtube.com/watch?v=${id}` });
@@ -113,5 +113,52 @@ describe("fetchTitle", () => {
     expect(seen[1]).toMatch(/^https:\/\/soundcloud\.com\/oembed\?/);
     expect(await fetchTitle({ kind: "twitch", channel: "somechan", video: null, url: "https://www.twitch.tv/somechan" }, ok)).toBe("somechan on Twitch");
     expect(seen).toHaveLength(2);
+  });
+});
+
+describe("QueueEngine.addMany", () => {
+  it("adds every video in one change and one message", () => {
+    const { q, sent } = setup();
+    q.add(A, "First", "Ada");
+    const n = q.addMany([{ source: B, title: "Bee" }, { source: C, title: "  " }], "Ada");
+    expect(n).toBe(2);
+    expect(q.items.map(i => i.title)).toEqual(["First", "Bee", "YouTube video ccccccccccc"]);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]!.msg.items).toHaveLength(3);
+    expect(new Set(q.items.map(i => i.id)).size).toBe(3);
+    // A peer accepts what we sent.
+    expect(sanitizeItems(sent[1]!.msg.items)).toHaveLength(3);
+  });
+
+  it("stops at the queue's limit and sends nothing when nothing fits", () => {
+    const { q, sent } = setup();
+    const many = Array.from({ length: MAX_QUEUE + 5 }, (_, i) => ({ source: yt(`v${String(i).padStart(10, "0")}`), title: `#${i}` }));
+    expect(q.addMany(many, "Ada")).toBe(MAX_QUEUE);
+    expect(q.length).toBe(MAX_QUEUE);
+    expect(q.addMany([{ source: A, title: "A" }], "Ada")).toBe(0);
+    expect(sent).toHaveLength(1);
+  });
+});
+
+describe("fetchTitles", () => {
+  it("keeps the order and limits how many requests run at once", async () => {
+    let running = 0, peak = 0;
+    const fetcher = (async (url: string) => {
+      running++; peak = Math.max(peak, running);
+      await new Promise(r => setTimeout(r, 5));
+      running--;
+      const id = /v%3D([\w-]{11})/.exec(url)![1];
+      return new Response(JSON.stringify({ title: `T-${id}` }));
+    }) as unknown as typeof fetch;
+    const sources = Array.from({ length: 10 }, (_, i) => yt(`x${String(i).padStart(10, "0")}`));
+    const titles = await fetchTitles(sources, fetcher, 3);
+    expect(titles).toEqual(sources.map(s => `T-${(s as { id: string }).id}`));
+    expect(peak).toBe(3);
+  });
+
+  it("falls back to a plain title when a lookup fails", async () => {
+    const fetcher = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
+    expect(await fetchTitles([A], fetcher)).toEqual(["YouTube video aaaaaaaaaaa"]);
+    expect(await fetchTitles([], fetcher)).toEqual([]);
   });
 });
