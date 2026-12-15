@@ -16,7 +16,7 @@
     let frame = 0;
     const step = () => {
       const p = room.engine.player;
-      text = p && room.sync.source?.url === track.url ? cueTextAt(track.cues, p.currentTime()) : "";
+      text = p && room.sync.source?.url === track.url ? cueTextAt(track.cues, p.currentTime() - (track.offset ?? 0)) : "";
       frame = requestAnimationFrame(step);
     };
     step();

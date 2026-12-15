@@ -56,6 +56,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `file_share_failed` | `reason` (unsupported — no `captureStream`, e.g. iOS Safari / cant_play — the browser can't decode it) |
 | `subtitles_loaded` | `format` (srt / vtt / ass), `kind` (the video's source kind), `peers` — someone added a subtitle file for everyone (no file name, no text) |
 | `subtitles_failed` | `reason` (no_video / too_big / unreadable) |
+| `subtitles_shifted` | `direction` (earlier / later / reset), `seconds` (the timing fix it ended on, absolute) — someone fixed the subtitle timing for everyone; one event per burst of presses (3 s quiet) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind` |
@@ -85,11 +86,11 @@ add up to one row. Localized paths (`/tr`, `/es/…`, `/tr/blog`) count in the s
 Event parameters don't appear in standard reports until they are registered.
 
 1. **Admin → Custom definitions → Create custom dimension** (scope *Event*):
-   `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`, `to`, `platform`, `outcome`.
+   `role`, `via`, `kind`, `route`, `reason`, `feature`, `where`, `form`, `returning`, `with_video`, `has_link`, `minutes`, `to`, `platform`, `outcome`, `direction`.
    Scope *User*: `room_visits`, `watched_together`, `ui_lang`.
 2. **Custom metrics** (scope *Event*, unit *Standard*, or *Seconds* where it says `_s`):
    `together_s`, `watch_s`, `duration_s`, `wait_s`, `connect_s`, `offline_s`, `max_peers`, `videos`, `chats`, `secs_on_page`,
-   `length_min`, `size_mb`.
+   `length_min`, `size_mb`, `seconds`.
 3. **Admin → Events → Mark as key event:** `room_created`, `first_peer_joined`, `watch_together`.
 4. **Explore → Funnel exploration**, open funnel, steps:
    `room_created` → `invite_copied` *or* `invite_shared` → `first_peer_joined` → `video_loaded` → `watch_together` (minutes = 5).

@@ -21,12 +21,25 @@ export interface SubtitleTrack {
   /** Who loaded them. */
   by: string;
   cues: Cue[];
+  /** Timing fix for the whole room, in seconds: positive shows every line that much later. */
+  offset?: number;
 }
 
 /** Largest file we read; a two-hour film is ~100 KB. */
 export const MAX_SUBTITLE_BYTES = 2_000_000;
 export const MAX_CUES = 6000;
 const MAX_CUE_CHARS = 400;
+/** One press of "earlier" / "later". */
+export const OFFSET_STEP = 0.5;
+/** A file more than this far off is the wrong file, not a timing problem. */
+export const MAX_OFFSET = 600;
+
+/** A timing fix kept to tenths of a second and within ±{@link MAX_OFFSET}; 0 for junk. */
+export function clampOffset(v: unknown): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, n)) * 10) / 10;
+}
 /** Payload budget per relay message (bytes of JSON), leaving room for the envelope. */
 export const PART_BYTES = 48_000;
 
@@ -167,6 +180,12 @@ export interface SubsMessage {
   parts?: number;
   /** [start ms, end ms, text] */
   cues?: [number, number, string][];
+  /** Timing fix in seconds, and its own revision (so a later fix wins without resending cues). */
+  offset?: number;
+  orev?: number;
+  orid?: string;
+  /** Only the timing changed for the track `rev`/`rid`. */
+  shift?: boolean;
 }
 
 export const isSubsMessage = (p: { type: string }): p is SubsMessage => p.type === "subs";
@@ -174,8 +193,11 @@ export const isSubsMessage = (p: { type: string }): p is SubsMessage => p.type =
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
 /** The track as one or more relay messages, each under {@link PART_BYTES}. */
-export function encodeTrack(track: SubtitleTrack, rev: number, rid: string, live = false, partBytes = PART_BYTES): SubsMessage[] {
-  const base = { type: "subs" as const, rev, rid, ...(live ? { live } : {}), url: track.url, name: track.name.slice(0, 120), by: track.by.slice(0, 40) };
+export function encodeTrack(track: SubtitleTrack, rev: number, rid: string, live = false, partBytes = PART_BYTES, shift?: Rev): SubsMessage[] {
+  const base = {
+    type: "subs" as const, rev, rid, ...(live ? { live } : {}), url: track.url, name: track.name.slice(0, 120), by: track.by.slice(0, 40),
+    ...(shift && track.offset ? { offset: track.offset, orev: shift.n, orid: shift.by } : {}),
+  };
   const overhead = bytes(JSON.stringify({ ...base, part: 9999, parts: 9999, cues: [] })) + 64;
   const groups: [number, number, string][][] = [[]];
   let size = overhead;
@@ -199,7 +221,9 @@ const newer = (a: Rev, b: Rev) => a.n > b.n || (a.n === b.n && a.by > b.by);
 export class SubtitleState {
   track: SubtitleTrack | null = null;
   rev: Rev = { n: 0, by: "" };
-  private pending: { rev: Rev; parts: (SubsMessage["cues"] | undefined)[]; head: SubsMessage } | null = null;
+  /** Revision of the current track's timing fix. */
+  orev: Rev = { n: 0, by: "" };
+  private pending: { rev: Rev; parts: (SubsMessage["cues"] | undefined)[]; head: SubsMessage; shift?: { orev: Rev; offset: number } } | null = null;
   readonly tag: string;
 
   constructor(tag = Math.random().toString(36).slice(2, 10)) { this.tag = tag; }
@@ -207,24 +231,56 @@ export class SubtitleState {
   /** We loaded (or removed, with null) subtitles: returns the messages to broadcast. */
   set(track: SubtitleTrack | null): SubsMessage[] {
     this.rev = { n: this.rev.n + 1, by: this.tag };
-    this.track = track;
+    this.track = track ? { ...track, offset: 0 } : null;
+    this.orev = { n: 0, by: "" };
     this.pending = null;
     return track ? encodeTrack(track, this.rev.n, this.tag, true) : [{ type: "subs", rev: this.rev.n, rid: this.tag, clear: true }];
   }
 
   /** What to send a newcomer, if we have anything. */
   state(): SubsMessage[] {
-    return this.track ? encodeTrack(this.track, this.rev.n, this.rev.by) : [];
+    return this.track ? encodeTrack(this.track, this.rev.n, this.rev.by, false, PART_BYTES, this.orev) : [];
+  }
+
+  /** We moved the lines `delta` seconds later (negative: earlier): the message to broadcast, if anything changed. */
+  shift(delta: number): SubsMessage[] {
+    if (!this.track) return [];
+    const offset = clampOffset((this.track.offset ?? 0) + delta);
+    if (offset === (this.track.offset ?? 0)) return [];
+    this.orev = { n: this.orev.n + 1, by: this.tag };
+    this.track = { ...this.track, offset };
+    return [{ type: "subs", rev: this.rev.n, rid: this.rev.by, shift: true, offset, orev: this.orev.n, orid: this.tag }];
+  }
+
+  /** The timing fix carried by a message, when it has a valid one. */
+  private static shiftOf(msg: SubsMessage): { orev: Rev; offset: number } | null {
+    if (!Number.isFinite(msg.orev) || typeof msg.orid !== "string") return null;
+    return { orev: { n: msg.orev!, by: msg.orid.slice(0, 32) }, offset: clampOffset(msg.offset) };
   }
 
   /** A message from a peer. True when the room's subtitles changed (a multi-part track: once its last part is in). */
   receive(msg: SubsMessage): boolean {
     if (!Number.isFinite(msg.rev) || typeof msg.rid !== "string") return false;
     const rev = { n: msg.rev, by: msg.rid.slice(0, 32) };
+    if (msg.shift) {
+      // A timing fix for the track we have (or are still putting together); anything else is stale.
+      const fix = SubtitleState.shiftOf(msg);
+      if (!fix) return false;
+      const same = (r: Rev) => r.n === rev.n && r.by === rev.by;
+      if (this.pending && same(this.pending.rev)) {
+        if (!this.pending.shift || newer(fix.orev, this.pending.shift.orev)) this.pending.shift = fix;
+        return false;
+      }
+      if (!this.track || !same(this.rev) || !newer(fix.orev, this.orev)) return false;
+      this.orev = fix.orev;
+      this.track = { ...this.track, offset: fix.offset };
+      return true;
+    }
     if (!newer(rev, this.rev)) return false;
     if (msg.clear) {
       this.rev = rev;
       this.track = null;
+      this.orev = { n: 0, by: "" };
       this.pending = null;
       return true;
     }
@@ -242,13 +298,18 @@ export class SubtitleState {
       if (Number.isFinite(start) && Number.isFinite(end) && end > start) cues.push({ start, end, text: r[2].slice(0, MAX_CUE_CHARS) });
     }
     const head = this.pending.head;
+    // The newer of the timing in the track itself and a fix that came in while it was arriving.
+    let fix = SubtitleState.shiftOf(head) ?? { orev: { n: 0, by: "" }, offset: 0 };
+    if (this.pending.shift && newer(this.pending.shift.orev, fix.orev)) fix = this.pending.shift;
     this.pending = null;
     this.rev = rev;
+    this.orev = fix.orev;
     this.track = {
       url: head.url!.slice(0, 2048),
       name: typeof head.name === "string" ? head.name.slice(0, 120) : "",
       by: typeof head.by === "string" ? head.by.slice(0, 40) : "",
       cues: finish(cues),
+      offset: fix.offset,
     };
     return true;
   }
