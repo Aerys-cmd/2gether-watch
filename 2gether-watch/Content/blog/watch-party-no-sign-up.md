@@ -4,6 +4,7 @@ description: Which watch party apps actually require no account, and which ones 
 keyword: watch party no sign up
 date: 2026-07-25
 category: compare
+image: /img/blog/watch-party-no-sign-up.jpg
 published: true
 ---
 

@@ -6,6 +6,7 @@ date: 2026-08-14
 updated: 2026-12-13
 category: guide
 translation: uzak-mesafe-sevgiliyle-film-izleme
+image: /img/blog/watch-movies-together-long-distance.jpg
 published: true
 ---
 

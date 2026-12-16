@@ -59,7 +59,14 @@
     {
         <article class="featured">
             <a class="featured-shot" href="@featured.Path" tabindex="-1" aria-hidden="true">
-                <img src="@(featured.Image ?? "/img/home/room-desktop-960.webp")" alt="" width="960" height="600" />
+                @if (featured.Image is { } fimg)
+                {
+                    <img src="@fimg" alt="" width="1200" height="675" />
+                }
+                else
+                {
+                    <img src="/img/home/room-desktop-960.webp" alt="" width="960" height="600" />
+                }
             </a>
             <div class="featured-copy">
                 <p class="meta"><span class="cat">@t.Latest · @t.Category(featured.Category)</span></p>
@@ -74,6 +81,10 @@
         @foreach (var post in rest)
         {
             <li class="card">
+                @if (post.Image is { } img)
+                {
+                    <img class="card-img" src="@img" alt="" width="1200" height="675" loading="lazy" />
+                }
                 <p class="meta"><span class="cat">@t.Category(post.Category)</span></p>
                 <h2><a href="@post.Path">@post.Title</a></h2>
                 <p class="desc">@post.Description</p>

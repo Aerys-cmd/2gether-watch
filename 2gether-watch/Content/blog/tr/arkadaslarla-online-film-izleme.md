@@ -4,6 +4,7 @@ description: Aynı videoyu arkadaşlarınla aynı saniyede izlemek için üyelik
 keyword: arkadaşlarla online film izleme
 date: 2026-12-16
 category: guide
+image: /img/blog/arkadaslarla-online-film-izleme.jpg
 published: true
 ---
 

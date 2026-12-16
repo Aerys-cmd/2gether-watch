@@ -4,6 +4,7 @@ description: How to self-host 2gether Watch with Docker Compose, and why you'd w
 keyword: self hosted watch party
 date: 2026-08-01
 category: self-host
+image: /img/blog/self-hosted-watch-party.jpg
 published: true
 ---
 

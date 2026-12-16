@@ -34,6 +34,7 @@
 .card h2, .card h3 { font: 700 20px/1.25 var(--display); letter-spacing: -0.01em; }
 .card h2 a::after, .card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
 .card .desc { flex-grow: 1; }
+.card-img { display: block; width: calc(100% + 48px); max-width: none; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin: -24px -24px 4px; border-radius: 15px 15px 0 0; border-bottom: 1px solid var(--line); }
 
 /* Start-a-room box */
 .cta { margin: 72px 0 24px; padding: 40px; border-radius: 20px; background: linear-gradient(135deg, #241a0c, var(--surface) 60%); border: 1px solid #4a3a1f; display: flex; gap: 40px; align-items: center; flex-wrap: wrap; }
@@ -54,6 +55,7 @@
 .post-head { padding: 20px 0 32px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 16px; }
 .post-head h1 { font: 700 46px/1.06 var(--display); letter-spacing: -0.03em; }
 .post-head .lede { max-width: none; font-size: 19px; }
+.post-hero { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-top: 32px; border-radius: 16px; border: 1px solid var(--line); }
 .post-side { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 20px; padding-top: 28px; }
 .toc ol { list-style: none; margin: 12px 0 0; padding: 0; border-left: 1px solid var(--line-2); display: flex; flex-direction: column; }
 .toc a { display: block; padding: 6px 0 6px 14px; margin-left: -1px; border-left: 2px solid transparent; color: var(--text-2); font-size: 14px; line-height: 1.4; text-decoration: none; }

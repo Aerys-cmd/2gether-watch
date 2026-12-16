@@ -4,6 +4,7 @@ description: Watch2Gether is closed source and SaaS-only. If you specifically wa
 keyword: watch2gether self hosted alternative
 date: 2026-08-07
 category: self-host
+image: /img/blog/watch2gether-self-hosted-alternative.jpg
 published: true
 ---
 
