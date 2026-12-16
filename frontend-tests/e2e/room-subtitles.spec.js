@@ -106,6 +106,62 @@ test("subtitles loaded by one person show for everyone, late joiners included", 
   await c.context.close();
 });
 
+test("a timing fix moves the lines for everyone, newcomers included", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const url = roomUrl();
+  const a = await join(browser, url, "Deniz");
+  const b = await join(browser, url, "Ayşe");
+  await expect(a.page.getByTestId("status")).toHaveAttribute("data-status", "ok");
+  await a.page.getByTestId("video-url").fill(CLIP_URL);
+  await a.page.getByTestId("video-url").press("Enter");
+  await b.page.waitForFunction(u => window.room2.sync.source?.url === u, CLIP_URL);
+  await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+  await a.page.getByTestId("subs").click();
+  await a.page.getByTestId("subs-file").setInputFiles(subtitleFile());
+  await expect(b.page.getByTestId("subtitles")).toHaveText("Merhaba dünya");
+
+  // Paused just after the second line starts.
+  await a.page.evaluate(() => window.room2.seek(30.8));
+  await expect(b.page.getByTestId("subtitles")).toContainText("İkinci satır");
+  await a.page.getByTestId("subs").click();
+  await expect(a.page.getByTestId("subs-offset")).toHaveText("0.0 s");
+  await expect(a.page.getByTestId("subs-offset")).toBeDisabled();
+
+  // The file runs early: Deniz shows the lines 1.5 s later, so the first one is still up at 30.8 s.
+  for (let i = 0; i < 3; i++) await a.page.getByTestId("subs-later").click();
+  await expect(a.page.getByTestId("subs-offset")).toHaveText("+1.5 s");
+  await expect(a.page.getByTestId("subtitles")).toHaveText("Merhaba dünya");
+  await expect(b.page.getByTestId("subtitles")).toHaveText("Merhaba dünya");
+  await b.page.waitForFunction(() => window.room2.subtitles?.offset === 1.5);
+
+  // Ayşe sees the value too, and can fix it back (she has control in an open room).
+  await b.page.getByTestId("subs").click();
+  await expect(b.page.getByTestId("subs-offset")).toHaveText("+1.5 s");
+  await b.page.getByTestId("subs-earlier").click();
+  await expect(a.page.getByTestId("subs-offset")).toHaveText("+1.0 s");
+
+  // A late joiner gets the fixed timing with the file.
+  const c = await join(browser, url, "Mert");
+  await c.page.waitForFunction(() => window.room2.subtitles?.cues.length === 2002 && window.room2.subtitles.offset === 1);
+  await expect(c.page.getByTestId("subtitles")).toHaveText("Merhaba dünya");
+
+  // Once the host locks the player, the others can see the timing but not change it.
+  await a.page.getByTestId("lock-toggle").click();
+  await b.page.waitForFunction(() => !window.room2.canControl);
+  await expect(b.page.getByTestId("subs-later")).toBeDisabled();
+  await expect(b.page.getByTestId("subs-offset")).toHaveText("+1.0 s");
+
+  // Pressing the value puts it back to the file's own timing (the lock click closed Deniz's menu).
+  await a.page.getByTestId("subs").click();
+  await a.page.getByTestId("subs-offset").click();
+  await expect(a.page.getByTestId("subs-offset")).toHaveText("0.0 s");
+  await expect(c.page.getByTestId("subtitles")).toContainText("İkinci satır");
+
+  await a.context.close();
+  await b.context.close();
+  await c.context.close();
+});
+
 test("a file that isn't subtitles says so", async ({ browser }) => {
   const a = await join(browser, roomUrl(), "Deniz");
   await a.page.getByTestId("video-url").fill(CLIP_URL);

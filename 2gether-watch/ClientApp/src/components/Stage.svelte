@@ -6,7 +6,8 @@
   import StartsAt from "./StartsAt.svelte";
   import TrackVideo from "./TrackVideo.svelte";
   import Subtitles from "./Subtitles.svelte";
-  import { loadSubtitlePrefs, saveSubtitlePrefs, type SubtitleSize } from "../lib/player/subtitles";
+  import { loadSubtitlePrefs, saveSubtitlePrefs, OFFSET_STEP, MAX_OFFSET, type SubtitleSize } from "../lib/player/subtitles";
+  import { currentLang } from "../lib/i18n/index.svelte";
   import { hosts } from "../lib/player/hosts";
   import { REACTIONS } from "../lib/chat/reactions";
   import type { Room } from "../lib/room/room.svelte";
@@ -41,11 +42,17 @@
   let isFullscreen = $state(false);
   let reactOpen = $state(false);
   let subsOpen = $state(false);
+  /** The menu sits inside the stage, which clips: on a short phone stage it scrolls instead of losing its top. */
+  let stageH = $state(0);
   let subsInput: HTMLInputElement | undefined = $state();
   // Show/hide and size are this listener's own choice; the file itself is the room's.
   let subPrefs = $state(loadSubtitlePrefs());
   $effect(() => saveSubtitlePrefs({ on: subPrefs.on, size: subPrefs.size }));
   const subs = $derived(room.subtitles && room.subtitles.url === room.sync.source?.url ? room.subtitles : null);
+  const offset = $derived(subs?.offset ?? 0);
+  const offsetText = $derived(t("subs.seconds", {
+    n: new Intl.NumberFormat(currentLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(offset),
+  }));
   const SIZES: { v: SubtitleSize; key: "subs.sizeS" | "subs.sizeM" | "subs.sizeL" }[] =
     [{ v: "s", key: "subs.sizeS" }, { v: "m", key: "subs.sizeM" }, { v: "l", key: "subs.sizeL" }];
 
@@ -177,7 +184,7 @@
   }}
   onkeydown={e => { if (e.key === "Escape") { reactOpen = false; subsOpen = false; } }} />
 
-<div class="stage" class:phone class:cinema data-ducked={ducked} bind:this={stageEl} onpointermove={poke} role="region" aria-label={t("video")} data-testid="stage">
+<div class="stage" class:phone class:cinema data-ducked={ducked} bind:this={stageEl} bind:clientHeight={stageH} onpointermove={poke} role="region" aria-label={t("video")} data-testid="stage">
   <!-- Player surfaces stay mounted so adapters always have somewhere to render. -->
   <div class="surface" class:hidden={!sync.source || sync.source.kind !== "youtube"}><div class="yt" bind:this={ytEl}></div></div>
   <div class="surface" class:hidden={!sync.source || sync.source.kind === "youtube" || sync.source.kind === "html5" || sync.source.kind === "file"}><div class="embed" bind:this={embedEl}></div></div>
@@ -261,7 +268,7 @@
           <button class="ctl" class:on={!!subs && subPrefs.on} aria-label={t("subs.button")} title={t("subs.button")} aria-expanded={subsOpen}
             onclick={() => { subsOpen = !subsOpen; reactOpen = false; poke(); }} data-testid="subs"><Icon name="cc" size={phone ? 18 : 20} /></button>
           {#if subsOpen}
-            <div class="subsmenu" transition:pop={{ scale: 0.85, duration: 220 }} role="group" aria-label={t("subs.button")} data-testid="subs-menu">
+            <div class="subsmenu" style:max-height={stageH ? `${Math.max(120, stageH - (phone ? 56 : 64))}px` : null} transition:pop={{ scale: 0.85, duration: 220 }} role="group" aria-label={t("subs.button")} data-testid="subs-menu">
               <strong>{t("subs.button")}</strong>
               {#if subs}
                 <span class="sub" title={subs.name}>{subs.name}{subs.by ? ` · ${t("subs.from", { name: subs.by })}` : ""}</span>
@@ -270,6 +277,15 @@
                   {#each SIZES as s (s.v)}
                     <button role="radio" aria-checked={subPrefs.size === s.v} class:on={subPrefs.size === s.v} onclick={() => (subPrefs.size = s.v)} data-testid="subs-size-{s.v}">{t(s.key)}</button>
                   {/each}
+                </div>
+                <div class="timing" role="group" aria-label={t("subs.timing")} data-testid="subs-timing">
+                  <span class="tlabel">{t("subs.timing")}</span>
+                  <button class="step" aria-label={t("subs.earlier")} title={t("subs.earlier")} disabled={!room.canControl || offset <= -MAX_OFFSET}
+                    onclick={() => room.shiftSubtitles(-OFFSET_STEP)} data-testid="subs-earlier">−</button>
+                  <button class="tval" class:moved={offset !== 0} title={offset !== 0 && room.canControl ? t("subs.resetTiming") : ""}
+                    disabled={!room.canControl || offset === 0} onclick={() => room.shiftSubtitles(-offset)} aria-live="polite" data-testid="subs-offset">{offsetText}</button>
+                  <button class="step" aria-label={t("subs.later")} title={t("subs.later")} disabled={!room.canControl || offset >= MAX_OFFSET}
+                    onclick={() => room.shiftSubtitles(OFFSET_STEP)} data-testid="subs-later">+</button>
                 </div>
                 {#if room.canControl}
                   <div class="acts">
@@ -424,7 +440,8 @@
     padding: 14px; border-radius: 14px; font-size: 14px;
     background: rgba(14, 13, 11, 0.95); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
   }
-  .phone .subsmenu { bottom: 46px; left: -60px; width: 240px; }
+  .subsmenu { overflow-y: auto; overscroll-behavior: contain; }
+  .phone .subsmenu { bottom: 46px; left: -60px; width: 240px; gap: 8px; padding: 12px; }
   .subsmenu .sub { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .subsmenu .btn { width: 100%; }
   .switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -432,6 +449,21 @@
   .sizes { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); }
   .sizes button { flex: 1; border: 0; border-radius: 999px; padding: 6px 0; background: transparent; font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; }
   .sizes button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .timing { display: flex; align-items: center; gap: 4px; }
+  .timing .tlabel { flex: 1; color: var(--text-2); font-size: 13px; }
+  .timing .step {
+    width: 32px; height: 30px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.08);
+    color: var(--text); font: inherit; font-size: 17px; line-height: 1; cursor: pointer;
+  }
+  .timing .step:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16); }
+  .timing .tval {
+    min-width: 66px; height: 30px; border: 0; border-radius: 8px; background: none; padding: 0 4px;
+    color: var(--text-2); font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-align: center;
+  }
+  .timing .tval.moved { color: var(--accent); font-weight: 600; cursor: pointer; }
+  .timing .tval.moved:hover:not(:disabled) { text-decoration: underline; }
+  .timing button:disabled { cursor: default; }
+  .timing .step:disabled { opacity: 0.4; }
   .acts { display: flex; justify-content: space-between; gap: 8px; }
   .link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }
   .link:hover { text-decoration: underline; }
