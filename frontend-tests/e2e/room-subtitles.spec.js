@@ -162,6 +162,51 @@ test("a timing fix moves the lines for everyone, newcomers included", async ({ b
   await c.context.close();
 });
 
+test("subtitles are still there when people come back to an emptied room", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const url = roomUrl();
+  const a = await join(browser, url, "Deniz");
+  const b = await join(browser, url, "Ayşe");
+  await expect(a.page.getByTestId("status")).toHaveAttribute("data-status", "ok");
+  await a.page.getByTestId("video-url").fill(CLIP_URL);
+  await a.page.getByTestId("video-url").press("Enter");
+  await a.page.waitForFunction(() => window.room2.sync.status === "ready");
+  await a.page.getByTestId("subs").click();
+  await a.page.getByTestId("subs-file").setInputFiles(subtitleFile());
+  await expect(b.page.getByTestId("subtitles")).toHaveText("Merhaba dünya");
+  await a.page.getByTestId("subs").click();
+  await a.page.getByTestId("subs-later").click();
+  await a.page.getByTestId("subs-later").click();
+  await b.page.waitForFunction(() => window.room2.subtitles?.offset === 1);
+  await a.page.evaluate(() => window.room2.seek(5));
+  await expect(b.page.getByTestId("subtitles")).toHaveText("Merhaba dünya");
+
+  // Everyone leaves.
+  await a.context.close();
+  await b.context.close();
+  await new Promise(r => setTimeout(r, 500));
+
+  // Later someone opens the link again: the film comes back paused, with its subtitles and timing fix.
+  const c = await join(browser, url, "Mert");
+  await c.page.waitForFunction(u => window.room2.sync.source?.url === u, CLIP_URL);
+  await c.page.waitForFunction(() => window.room2.subtitles?.cues.length === 2002 && window.room2.subtitles.offset === 1);
+  await expect(c.page.getByTestId("subtitles")).toHaveText("Merhaba dünya");
+  // Catching up is quiet: no "added subtitles" line in chat.
+  await expect(c.page.getByTestId("chat-list")).not.toContainText("added subtitles");
+
+  // Removing them is remembered too.
+  await c.page.getByTestId("subs").click();
+  await c.page.getByTestId("subs-remove").click();
+  await c.page.waitForFunction(() => window.room2.subtitles === null);
+  await c.context.close();
+  await new Promise(r => setTimeout(r, 500));
+  const d = await join(browser, url, "Ece");
+  await d.page.waitForFunction(u => window.room2.sync.source?.url === u, CLIP_URL);
+  await d.page.waitForTimeout(500);
+  expect(await d.page.evaluate(() => window.room2.subtitles)).toBeNull();
+  await d.context.close();
+});
+
 test("a file that isn't subtitles says so", async ({ browser }) => {
   const a = await join(browser, roomUrl(), "Deniz");
   await a.page.getByTestId("video-url").fill(CLIP_URL);

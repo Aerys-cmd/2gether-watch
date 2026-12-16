@@ -25,7 +25,8 @@ namespace _2gether_watch.Rooms;
 ///   "peer-left:{peerId}"       – a peer left the room.
 ///   JSON { "from":"{id}", … }  – message relayed from another peer (broadcast or targeted).
 ///   JSON { "from":"server", … } – to the first peer into an empty room: what the room was
-///                                watching before it emptied (see <see cref="RoomMemory"/>).
+///                                watching before it emptied, its queue and its subtitles
+///                                (see <see cref="RoomMemory"/>).
 ///   JSON { "from":"server", "type":"history", "items":[{ "url", "at" }] } – to every joiner:
 ///                                what the room watched in the last day, most recent first.
 ///

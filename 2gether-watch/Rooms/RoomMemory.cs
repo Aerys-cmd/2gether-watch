@@ -9,15 +9,37 @@ namespace _2gether_watch.Rooms;
 /// without accounts. The server only reads the "sync" and "queue" relay messages it already
 /// forwards; it never decides anything on the clients' behalf.
 ///
+/// It also keeps the room's subtitles (the "subs" parts and the latest room-wide timing fix),
+/// so a film's subtitles are still there when people come back; at most
+/// <see cref="MaxSubtitleBytes"/> per room and <see cref="MaxTotalSubtitleBytes"/> in all
+/// (the least recently used room's subtitles go first).
+///
 /// In memory only: a restart (deploy) forgets. Entries expire <see cref="Ttl"/> after the
 /// last change, and at most <see cref="MaxRooms"/> rooms are kept (oldest dropped first).
 /// </summary>
-public sealed class RoomMemory(TimeProvider time)
+public sealed class RoomMemory(TimeProvider time, long maxTotalSubtitleBytes = RoomMemory.MaxTotalSubtitleBytes)
 {
     public static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
     public const int MaxRooms = 5000;
     private const int MaxUrlLength = 2048;
     public const int MaxHistory = 50;
+    public const int MaxSubtitleBytes = 1_000_000;
+    public const long MaxTotalSubtitleBytes = 64_000_000;
+    private const int MaxSubtitleParts = 64;
+
+    /// <summary>The room's subtitle track as the "subs" messages that make it up, ready to replay.</summary>
+    private sealed class Subs
+    {
+        public long Rev;
+        public string Rid = "";
+        /// <summary>Null once the track is cleared or too big to keep (its parts are then ignored).</summary>
+        public string?[]? Parts;
+        public int Bytes;
+        public string? Shift;
+        public long Orev;
+        public string Orid = "";
+        public bool Complete => Parts is not null && Parts.All(p => p is not null);
+    }
 
     private sealed class Entry
     {
@@ -31,6 +53,7 @@ public sealed class RoomMemory(TimeProvider time)
         public long QueueRev;
         public string QueueRid = "";
         public DateTimeOffset Touched;
+        public Subs? Subtitles;
         /// <summary>Videos the room has watched, most recent first, each once.</summary>
         public readonly List<(string Url, DateTimeOffset At)> History = [];
 
@@ -45,6 +68,7 @@ public sealed class RoomMemory(TimeProvider time)
 
     private readonly Dictionary<string, Entry> _rooms = new();
     private readonly Lock _lock = new();
+    private long _subtitleBytes;
 
     public int Count { get { lock (_lock) return _rooms.Count; } }
 
@@ -53,7 +77,7 @@ public sealed class RoomMemory(TimeProvider time)
     {
         if (msg.ValueKind != JsonValueKind.Object || !msg.TryGetProperty("type", out var typeProp)) return;
         var type = typeProp.ValueKind == JsonValueKind.String ? typeProp.GetString() : null;
-        if (type is not ("sync" or "queue")) return;
+        if (type is not ("sync" or "queue" or "subs")) return;
 
         var now = time.GetUtcNow();
         var (rev, rid) = ReadRev(msg);
@@ -66,7 +90,12 @@ public sealed class RoomMemory(TimeProvider time)
                 e = new Entry();
             }
 
-            if (type == "queue")
+            if (type == "subs")
+            {
+                if (rev is not long sn || !ObserveSubs(e, msg, sn, rid)) return;
+                TrimSubtitles(e);
+            }
+            else if (type == "queue")
             {
                 if (!msg.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array) return;
                 if (rev is long qn && !Newer(qn, rid, e.QueueRev, e.QueueRid)) return;
@@ -126,6 +155,96 @@ public sealed class RoomMemory(TimeProvider time)
         }
     }
 
+    /// <summary>A "subs" message (see the room app's <c>SubtitleState</c>): true when it changed what we keep.</summary>
+    private bool ObserveSubs(Entry e, JsonElement msg, long rev, string rid)
+    {
+        var s = e.Subtitles;
+        if (Bool(msg, "shift"))
+        {
+            // A timing fix for the track we keep; a fix for any other track is stale.
+            if (s?.Parts is null || s.Rev != rev || s.Rid != rid) return false;
+            if (!msg.TryGetProperty("orev", out var o) || o.ValueKind != JsonValueKind.Number || !o.TryGetInt64(out var orev)) return false;
+            var orid = Str(msg, "orid") ?? "";
+            if (orid.Length > 32) orid = orid[..32];
+            if (!Newer(orev, orid, s.Orev, s.Orid)) return false;
+            var shift = ForServer(msg);
+            SetSubs(e, s, s.Bytes - (s.Shift is null ? 0 : Encoding.UTF8.GetByteCount(s.Shift)) + Encoding.UTF8.GetByteCount(shift));
+            s.Shift = shift;
+            s.Orev = orev;
+            s.Orid = orid;
+            return true;
+        }
+
+        var isNewer = s is null || Newer(rev, rid, s.Rev, s.Rid);
+        if (Bool(msg, "clear"))
+        {
+            if (!isNewer) return false;
+            SetSubs(e, null, 0);
+            e.Subtitles = new Subs { Rev = rev, Rid = rid };
+            return true;
+        }
+
+        var url = Str(msg, "url");
+        if (url is null || url.Length > MaxUrlLength || !msg.TryGetProperty("cues", out var cues) || cues.ValueKind != JsonValueKind.Array) return false;
+        var parts = msg.TryGetProperty("parts", out var ps) && ps.ValueKind == JsonValueKind.Number && ps.TryGetInt32(out var pn) ? pn : 1;
+        if (!msg.TryGetProperty("part", out var pp) || pp.ValueKind != JsonValueKind.Number || !pp.TryGetInt32(out var part)) return false;
+        if (parts is < 1 or > MaxSubtitleParts || part < 0 || part >= parts) return false;
+
+        if (isNewer)
+        {
+            SetSubs(e, null, 0);
+            s = e.Subtitles = new Subs { Rev = rev, Rid = rid };
+            // Subtitles for a file streamed from someone's device can't come back with it.
+            s.Parts = url.StartsWith("local:", StringComparison.Ordinal) ? null : new string?[parts];
+        }
+        else if (s!.Rev != rev || s.Rid != rid) return false;
+        if (s!.Parts is null) return isNewer;
+        if (s.Parts.Length != parts || s.Parts[part] is not null) return false;
+
+        var raw = ForServer(msg);
+        var size = Encoding.UTF8.GetByteCount(raw);
+        if (s.Bytes + size > MaxSubtitleBytes)
+        {
+            // Too big to keep: drop it (and its later parts), the room just won't get it back.
+            SetSubs(e, s, 0);
+            s.Parts = null;
+            s.Shift = null;
+            return true;
+        }
+        s.Parts[part] = raw;
+        SetSubs(e, s, s.Bytes + size);
+        return true;
+    }
+
+    /// <summary>Sets <paramref name="e"/>'s subtitles to <paramref name="s"/> weighing <paramref name="bytes"/>, keeping the total right.</summary>
+    private void SetSubs(Entry e, Subs? s, int bytes)
+    {
+        _subtitleBytes -= e.Subtitles?.Bytes ?? 0;
+        e.Subtitles = s;
+        if (s is null) return;
+        s.Bytes = bytes;
+        _subtitleBytes += bytes;
+    }
+
+    /// <summary>Over the overall budget: forget the subtitles of the rooms used least recently (never <paramref name="keep"/>'s).</summary>
+    private void TrimSubtitles(Entry keep)
+    {
+        while (_subtitleBytes > maxTotalSubtitleBytes)
+        {
+            var victim = _rooms.Values.Where(r => r != keep && r.Subtitles is { Bytes: > 0 }).MinBy(r => r.Touched);
+            if (victim is null) return;
+            SetSubs(victim, null, 0);
+        }
+    }
+
+    /// <summary>A client's message as a relay from "server": no "from"/"to", and not "live" (it's a catch-up, not news).</summary>
+    private static string ForServer(JsonElement msg) => Write(w =>
+    {
+        w.WriteString("from", "server");
+        foreach (var p in msg.EnumerateObject())
+            if (p.Name is not ("from" or "to" or "live")) p.WriteTo(w);
+    });
+
     /// <summary>The last person left: stop the clock where the video would have been.</summary>
     public void RoomEmptied(string roomId)
     {
@@ -151,7 +270,7 @@ public sealed class RoomMemory(TimeProvider time)
             if (!_rooms.TryGetValue(roomId, out var e)) return [];
             if (now - e.Touched > Ttl)
             {
-                _rooms.Remove(roomId);
+                Remove(roomId);
                 return [];
             }
 
@@ -182,6 +301,11 @@ public sealed class RoomMemory(TimeProvider time)
                     w.WriteNumber("rev", e.QueueRev);
                     w.WriteString("rid", e.QueueRid);
                 }));
+            }
+            if (e.Subtitles is { Complete: true } subs)
+            {
+                result.AddRange(subs.Parts!.Select(p => p!));
+                if (subs.Shift is not null) result.Add(subs.Shift);
             }
             return result;
         }
@@ -258,7 +382,14 @@ public sealed class RoomMemory(TimeProvider time)
 
     private void EvictOldest()
     {
-        var oldest = _rooms.MinBy(kv => kv.Value.Touched).Key;
-        _rooms.Remove(oldest);
+        Remove(_rooms.MinBy(kv => kv.Value.Touched).Key);
     }
+
+    private void Remove(string roomId)
+    {
+        if (_rooms.Remove(roomId, out var e)) _subtitleBytes -= e.Subtitles?.Bytes ?? 0;
+    }
+
+    /// <summary>Bytes of subtitles kept across all rooms (for tests).</summary>
+    public long SubtitleBytes { get { lock (_lock) return _subtitleBytes; } }
 }
