@@ -95,6 +95,20 @@ export class QueueEngine {
     return item;
   }
 
+  /** Add several videos in one change (one message to the room). Returns how many fit. */
+  addMany(entries: { source: VideoSource; title: string }[], by: string): number {
+    const room = Math.max(0, MAX_QUEUE - this.items.length);
+    const stamp = Date.now().toString(36);
+    const added = entries.slice(0, room).map((e, k): QueueItem => ({
+      id: `${this.tag}-${stamp}-${k.toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      url: e.source.url,
+      title: e.title.trim().slice(0, MAX_TITLE) || fallbackTitle(e.source),
+      by: by.trim().slice(0, 40) || "Someone",
+    }));
+    if (added.length) this.commit([...this.items, ...added]);
+    return added.length;
+  }
+
   remove(id: string): void {
     if (!this.items.some(i => i.id === id)) return;
     this.commit(this.items.filter(i => i.id !== id));
@@ -185,4 +199,18 @@ export async function fetchTitle(source: VideoSource, fetcher: typeof fetch = fe
   } catch {
     return fallbackTitle(source);
   }
+}
+
+/** Titles for many videos, a few requests at a time, in the same order. Never throws. */
+export async function fetchTitles(sources: VideoSource[], fetcher: typeof fetch = fetch, parallel = 6): Promise<string[]> {
+  const out: string[] = new Array(sources.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < sources.length) {
+      const i = next++;
+      out[i] = await fetchTitle(sources[i]!, fetcher);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, sources.length) }, worker));
+  return out;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVideoInput } from "./source";
+import { parseVideoInput, youtubePlaylistId } from "./source";
 
 describe("parseVideoInput", () => {
   it.each([
@@ -69,5 +69,33 @@ describe("parseVideoInput", () => {
     const r = parseVideoInput(input);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toContain(word);
+  });
+});
+
+describe("youtubePlaylistId", () => {
+  it.each([
+    ["https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", "PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"],
+    ["youtube.com/playlist?list=PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i&si=abc", "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i"],
+    ["https://music.youtube.com/playlist?list=OLAK5uy_kXyz0123456789", "OLAK5uy_kXyz0123456789"],
+    ["  https://m.youtube.com/playlist?list=PLabcdefghij  ", "PLabcdefghij"],
+  ])("reads the list id from %s", (input, id) => {
+    expect(youtubePlaylistId(input)).toBe(id);
+  });
+
+  it.each([
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI", // one video stays one video
+    "https://www.youtube.com/playlist?list=short",
+    "https://www.youtube.com/playlist?list=PL<script>alert(1)",
+    "https://www.youtube.com/playlist",
+    "https://example.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI",
+    "not a link at all",
+    "",
+  ])("ignores %s", input => {
+    expect(youtubePlaylistId(input)).toBeNull();
+  });
+
+  it("still tells a pasted playlist apart from a single video for other callers", () => {
+    const r = parseVideoInput("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI");
+    expect(r.ok).toBe(false);
   });
 });

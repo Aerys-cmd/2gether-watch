@@ -19,6 +19,7 @@ export const sourceLabel: Record<VideoSource["kind"], string> = {
 export type ParseResult = { ok: true; source: VideoSource } | { ok: false; error: string };
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+export const isYouTubeId = (s: unknown): s is string => typeof s === "string" && YT_ID.test(s);
 const YT_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtube-nocookie.com"]);
 
 /** Turn whatever the user pasted into something we can play, or a message saying why not. */
@@ -51,6 +52,27 @@ export function parseVideoInput(raw: string): ParseResult {
   if (host === "drive.google.com" || host === "docs.google.com") return googleDrive(url);
   if (host === "dropbox.com" || host === "www.dropbox.com") return dropbox(url);
   return { ok: true, source: { kind: "html5", url: url.href } };
+}
+
+const YT_LIST = /^[A-Za-z0-9_-]{10,64}$/;
+
+/**
+ * A link to a whole YouTube playlist (youtube.com/playlist?list=…, or any YouTube link with a
+ * `list` and no single video in it): its list id, else null. A watch link that names a video
+ * stays one video, as before.
+ */
+export function youtubePlaylistId(raw: string): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (!YT_HOSTS.has(url.hostname.toLowerCase()) || youtubeId(url)) return null;
+  const list = url.searchParams.get("list");
+  return list && YT_LIST.test(list) ? list : null;
 }
 
 const DRIVE_ID = /^[A-Za-z0-9_-]{20,100}$/;

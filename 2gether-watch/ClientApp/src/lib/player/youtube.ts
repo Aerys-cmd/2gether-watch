@@ -1,12 +1,14 @@
 import { t, type MessageKey } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
-import type { VideoSource } from "./source";
+import { isYouTubeId, type VideoSource } from "./source";
 
 /* Minimal typing of the YouTube IFrame API surface we use. */
 interface YTPlayer {
   playVideo(): void; pauseVideo(): void; seekTo(s: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number; getDuration(): number; getPlayerState(): number;
   setVolume(v: number): void; mute(): void; unMute(): void; destroy(): void;
+  /** Video ids of the loaded playlist; null until the player has it. */
+  getPlaylist?(): string[] | null;
 }
 interface YTNamespace {
   Player: new (el: HTMLElement, opts: object) => YTPlayer;
@@ -28,6 +30,54 @@ function loadApi(): Promise<YTNamespace> {
     document.head.appendChild(s);
   });
   return apiPromise;
+}
+
+/** How many videos one playlist link puts in the queue. */
+export const MAX_PLAYLIST = 50;
+
+/**
+ * The video ids of a public YouTube playlist, read by a hidden, muted player (the IFrame
+ * API's getPlaylist(); no API key, nothing plays). Resolves to [] when the list is private,
+ * empty, or YouTube doesn't answer in time. Never rejects.
+ */
+export function readYouTubePlaylist(listId: string, max = MAX_PLAYLIST, timeoutMs = 12000): Promise<string[]> {
+  return loadApi().then(YT => new Promise<string[]>(resolve => {
+    // Off screen rather than display:none, which can keep the iframe from loading.
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:fixed;left:-10000px;top:0;width:200px;height:200px;overflow:hidden;pointer-events:none;";
+    const mount = document.createElement("div");
+    host.append(mount);
+    document.body.append(host);
+    let player: YTPlayer | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    const read = (): string[] => {
+      const list = player?.getPlaylist?.();
+      return Array.isArray(list) ? [...new Set(list.filter(isYouTubeId))].slice(0, max) : [];
+    };
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      const ids = read();
+      if (poll) clearInterval(poll);
+      clearTimeout(timer);
+      try { player?.destroy(); } catch { /* already gone */ }
+      host.remove();
+      resolve(ids);
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    player = new YT.Player(mount, {
+      width: 200,
+      height: 200,
+      playerVars: { listType: "playlist", list: listId, autoplay: 0, controls: 0, mute: 1, playsinline: 1 },
+      events: {
+        // The list can arrive a moment after onReady.
+        onReady: () => { poll = setInterval(() => { if (read().length) finish(); }, 250); },
+        onError: finish,
+      },
+    });
+  })).catch(() => []);
 }
 
 const ERRORS: Record<number, MessageKey> = {

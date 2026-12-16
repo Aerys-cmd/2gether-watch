@@ -3,7 +3,7 @@
   import { Room } from "../lib/room/room.svelte";
   import { createAdapter, hosts } from "../lib/player/hosts";
   import { canShareFile } from "../lib/player/file";
-  import { parseVideoInput } from "../lib/player/source";
+  import { parseVideoInput, youtubePlaylistId } from "../lib/player/source";
   import { canShareScreen } from "../lib/media/local";
   import { VoiceActivity } from "../lib/media/voice";
   import { colorsFor } from "../lib/room/colors";
@@ -287,6 +287,8 @@
     const rest = params.toString();
     history.replaceState(history.state, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
     if (room.role !== "creator" || !raw.trim()) return;
+    const list = youtubePlaylistId(raw);
+    if (list) { void room.addPlaylist(list, true, "homepage"); return; }
     const parsed = parseVideoInput(raw);
     if (parsed.ok) room.loadVideo(parsed.source, "homepage");
     else room.mediaError = parsed.error;
@@ -301,6 +303,11 @@
     if (!(await room.shareFile(f))) videoOpen = false;
   }
   const onPickFile = fileShareSupported ? pickFile : null;
+
+  function onPlaylist(listId: string, play: boolean) {
+    void room.addPlaylist(listId, play);
+    videoOpen = false;
+  }
 
   function enqueue(s: VideoSource) {
     void room.addToQueue(s);
@@ -399,7 +406,7 @@
         <div class="divider-h"></div>
         <div class="what">
           <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
-          <VideoPicker onLoad={load} {onPickFile} />
+          <VideoPicker onLoad={load} {onPlaylist} {onPickFile} />
           <p class="hint">{t("hint.syncs")}{screenShareSupported ? "" : " " + t("hint.screenFromComputer")}</p>
         </div>
       </div>
@@ -478,13 +485,13 @@
               <div class="divider-h"></div>
               <div class="what">
                 <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
-                <VideoPicker onLoad={load} {onPickFile} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
+                <VideoPicker onLoad={load} {onPlaylist} {onPickFile} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
               </div>
             </div>
           {:else}
             <div class="nothing">
               <strong>{t("nothingPlaying")}</strong>
-              <VideoPicker onLoad={load} {onPickFile} compact={phone} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
+              <VideoPicker onLoad={load} {onPlaylist} {onPickFile} compact={phone} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
             </div>
           {/if}
         {/snippet}
@@ -618,6 +625,13 @@
   <p class="hint">{t("name.hint")}</p>
 </Sheet>
 
+{#if !room.mediaError && (room.playlistLoading || room.notice)}
+  <div class="toast note" transition:rise={{ y: 16, duration: 260 }} role="status" data-testid="room-notice">
+    <Icon name={room.playlistLoading ? "film" : "check"} size={18} /><span>{room.playlistLoading ? t("playlist.loading") : room.notice}</span>
+    {#if !room.playlistLoading}<button aria-label={t("dismiss")} onclick={() => (room.notice = null)}><Icon name="x" size={18} /></button>{/if}
+  </div>
+{/if}
+
 {#if room.mediaError}
   <div class="toast" transition:rise={{ y: 16, duration: 260 }} role="alert">
     <Icon name="alert" size={18} /><span>{room.mediaError}</span>
@@ -633,7 +647,7 @@
 
 <Sheet bind:open={videoOpen} title={room.sync.source ? t("changeVideo") : t("pickVideo")}>
   {#if room.canControl}
-    <VideoPicker onLoad={load} {onPickFile} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
+    <VideoPicker onLoad={load} {onPlaylist} {onPickFile} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
     <p class="hint">{room.sync.source ? t("hint.queueOrPlay") : room.control.locked ? t("hint.syncs") : t("hint.syncsAnyone")}</p>
   {:else}
     <p class="hint locked-hint" data-testid="locked-hint"><Icon name="lock" size={16} />{t("hint.locked", { host: room.hostName })}</p>
@@ -844,6 +858,7 @@
     background: var(--raise); border: 1px solid var(--off-line); color: var(--off-fg); font-size: 14px;
   }
   .toast span { flex-grow: 1; color: var(--text); }
+  .toast.note { color: var(--accent); min-height: 62px; }
   .toast button { width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
 
   .endcard { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }

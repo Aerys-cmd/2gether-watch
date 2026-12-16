@@ -6,7 +6,8 @@ import { emptyLanes, type LaneTracks, type LinkState } from "../rtc/peer-link";
 import { fetchIceServers, hasTurn } from "../rtc/ice";
 import { LocalMedia, MediaError, type MediaKind } from "../media/local";
 import { SyncEngine, isSyncMessage, type LastAction } from "../player/sync";
-import { QueueEngine, fallbackTitle, fetchTitle, isQueueMessage, type QueueItem } from "../player/queue";
+import { MAX_QUEUE, QueueEngine, fallbackTitle, fetchTitle, fetchTitles, isQueueMessage, type QueueItem } from "../player/queue";
+import { readYouTubePlaylist, MAX_PLAYLIST } from "../player/youtube";
 import { fileSource, isFileUrl, sourceFromUrl } from "../player/source";
 import { LocalFileAdapter, RemoteFileAdapter, canShareFile, probeFile, type RemoteFileState } from "../player/file";
 import { parseHistory, recordWatched, type HistoryItem } from "../player/history";
@@ -107,6 +108,10 @@ export class Room {
   chat = $state<ChatItem[]>([]);
   local = $state({ mic: false, camera: false, screen: false, tracks: emptyLanes() });
   mediaError = $state<string | null>(null);
+  /** A short "it worked" line (e.g. a playlist went into the queue); clears itself. */
+  notice = $state<string | null>(null);
+  /** A YouTube playlist link is being read. */
+  playlistLoading = $state(false);
   sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, lastAction: null });
   /** The shared "up next" list. */
   queue = $state<QueueItem[]>([]);
@@ -428,6 +433,40 @@ export class Room {
     const title = await fetchTitle(source);
     if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length, via });
     else this.mediaError = t("queue.full");
+  }
+
+  /**
+   * A YouTube playlist link: its videos (up to 50) go to the end of the queue. With
+   * `playFirst` (nothing playing yet, or "Play now") the first one plays right away instead.
+   */
+  async addPlaylist(listId: string, playFirst: boolean, via: VideoVia = "picker"): Promise<void> {
+    if (!this.allowed() || this.playlistLoading) return;
+    this.mediaError = null;
+    this.playlistLoading = true;
+    try {
+      const ids = await readYouTubePlaylist(listId);
+      if (!ids.length) { this.mediaError = t("playlist.empty"); return; }
+      if (!this.canControl) return;
+      const sources = ids.map((id): VideoSource => ({ kind: "youtube", id, url: `https://www.youtube.com/watch?v=${id}` }));
+      const first = playFirst ? sources.shift()! : null;
+      if (first) this.loadVideo(first, via);
+      const space = Math.min(MAX_PLAYLIST, MAX_QUEUE - this.queueEngine.length);
+      const rest = sources.slice(0, Math.max(0, space));
+      const titles = await fetchTitles(rest);
+      const added = this.canControl ? this.queueEngine.addMany(rest.map((source, i) => ({ source, title: titles[i]! })), this.name) : 0;
+      if (rest.length && !added) { this.mediaError = t("queue.full"); return; }
+      track("playlist_add", { count: added + (first ? 1 : 0), played: first ? "yes" : "no", via });
+      if (added) this.showNotice(first ? t("playlist.playing", { n: added }) : t("playlist.added", { n: added }));
+    } finally {
+      this.playlistLoading = false;
+    }
+  }
+
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private showNotice(text: string): void {
+    this.notice = text;
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => (this.notice = null), 5000);
   }
 
   /**
