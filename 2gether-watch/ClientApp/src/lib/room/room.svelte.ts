@@ -380,6 +380,27 @@ export class Room {
     return true;
   }
 
+  /** Move everyone's subtitle lines `delta` seconds later (negative: earlier), for a file that is a bit off. */
+  shiftSubtitles(delta: number): void {
+    if (!this.allowed() || !this.subtitles) return;
+    const msgs = this.subs.shift(delta);
+    if (!msgs.length) return;
+    for (const m of msgs) this.relay(m);
+    this.subtitles = this.subs.track;
+    this.trackShift();
+  }
+
+  /** One analytics event per burst of timing presses (people tap several times in a row). */
+  private shiftTimer: ReturnType<typeof setTimeout> | null = null;
+  private trackShift(): void {
+    if (this.shiftTimer) clearTimeout(this.shiftTimer);
+    this.shiftTimer = setTimeout(() => {
+      this.shiftTimer = null;
+      const offset = this.subtitles?.offset ?? 0;
+      track("subtitles_shifted", { direction: offset > 0 ? "later" : offset < 0 ? "earlier" : "reset", seconds: Math.abs(offset) });
+    }, 3000);
+  }
+
   /** Take the subtitles off for everyone. */
   clearSubtitles(): void {
     if (!this.allowed() || !this.subtitles) return;

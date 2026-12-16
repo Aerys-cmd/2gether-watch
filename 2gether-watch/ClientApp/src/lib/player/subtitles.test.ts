@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  PART_BYTES, SubtitleState, cueTextAt, decodeSubtitleBytes, encodeTrack, parseSubtitles, parseTimestamp,
+  MAX_OFFSET, OFFSET_STEP, PART_BYTES, SubtitleState, clampOffset, cueTextAt, decodeSubtitleBytes, encodeTrack, parseSubtitles, parseTimestamp,
   type Cue, type SubtitleTrack,
 } from "./subtitles";
 
@@ -166,5 +166,75 @@ describe("sharing", () => {
     expect(s.receive({ type: "subs", rev: 1, rid: "x", part: 5, parts: 2, url: "u", cues: [] })).toBe(false);
     expect(s.receive({ type: "subs", rev: 1, rid: "x", part: 0, parts: 1, url: "u", cues: [[1000, 500, "bad"], [0, 1000, "ok"]] })).toBe(true);
     expect(s.track?.cues).toEqual([{ start: 0, end: 1, text: "ok" }]);
+  });
+
+  describe("timing fix", () => {
+    const loaded = () => {
+      const a = new SubtitleState("a");
+      const b = new SubtitleState("b");
+      for (const m of a.set(film(1500))) b.receive(JSON.parse(JSON.stringify(m)));
+      return { a, b };
+    };
+
+    it("moves everyone's lines without sending the cues again", () => {
+      const { a, b } = loaded();
+      const msgs = a.shift(0.5);
+      expect(msgs).toHaveLength(1);
+      expect(msgs[0]!.cues).toBeUndefined();
+      expect(new TextEncoder().encode(JSON.stringify(msgs[0])).length).toBeLessThan(200);
+      expect(b.receive(JSON.parse(JSON.stringify(msgs[0])))).toBe(true);
+      expect(b.track?.offset).toBe(0.5);
+      expect(b.track?.cues).toEqual(a.track?.cues);
+      // Back the other way, from the other side.
+      for (const m of b.shift(-1)) expect(a.receive(m)).toBe(true);
+      expect(a.track?.offset).toBe(-0.5);
+      expect(b.track?.offset).toBe(-0.5);
+    });
+
+    it("keeps to tenths and within the limit, and does nothing without subtitles", () => {
+      expect(clampOffset(0.1 + 0.2)).toBe(0.3);
+      expect(clampOffset(10_000)).toBe(MAX_OFFSET);
+      expect(clampOffset(-10_000)).toBe(-MAX_OFFSET);
+      expect(clampOffset("junk")).toBe(0);
+      const s = new SubtitleState("s");
+      expect(s.shift(OFFSET_STEP)).toEqual([]);
+      s.set(film(2));
+      s.shift(MAX_OFFSET);
+      expect(s.shift(OFFSET_STEP)).toEqual([]);
+    });
+
+    it("lets the newest fix win and drops a fix for other subtitles", () => {
+      const { a, b } = loaded();
+      const early = a.shift(1)[0]!;
+      const late = a.shift(1)[0]!;
+      expect(b.receive(late)).toBe(true);
+      expect(b.receive(early)).toBe(false);
+      expect(b.track?.offset).toBe(2);
+      // Someone loads another file: fixes meant for the old one don't touch it, and it starts at 0.
+      for (const m of b.set(film(3))) a.receive(m);
+      expect(a.track?.offset).toBe(0);
+      expect(a.receive({ ...late, orev: 99 })).toBe(false);
+      expect(a.track?.offset).toBe(0);
+    });
+
+    it("hands a newcomer the current timing, even one fixed while the parts were arriving", () => {
+      const { a } = loaded();
+      a.shift(1.5);
+      const c = new SubtitleState("c");
+      for (const m of a.state()) c.receive(JSON.parse(JSON.stringify(m)));
+      expect(c.track?.offset).toBe(1.5);
+
+      const d = new SubtitleState("d");
+      const parts = a.state();
+      expect(parts.length).toBeGreaterThan(1);
+      d.receive(parts[0]!);
+      const fix = a.shift(0.5)[0]!;
+      expect(d.receive(fix)).toBe(false); // not complete yet
+      for (const m of parts.slice(1)) d.receive(m);
+      expect(d.track?.offset).toBe(2);
+      // And a fix from later on still applies.
+      expect(d.receive(a.shift(-2)[0]!)).toBe(true);
+      expect(d.track?.offset).toBe(0);
+    });
   });
 });
