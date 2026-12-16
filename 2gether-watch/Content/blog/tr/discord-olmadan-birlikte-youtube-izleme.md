@@ -5,6 +5,7 @@ keyword: discord olmadan birlikte youtube izleme
 date: 2027-01-09
 category: compare
 translation: watch-youtube-together-without-discord
+image: /img/blog/watch-youtube-together-without-discord.jpg
 published: true
 ---
 

@@ -5,6 +5,7 @@ keyword: watch party with video chat
 date: 2026-08-18
 updated: 2026-12-13
 category: guide
+image: /img/blog/watch-party-with-video-chat.jpg
 published: true
 ---
 

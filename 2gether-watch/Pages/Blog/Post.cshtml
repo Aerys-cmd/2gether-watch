@@ -68,6 +68,11 @@
                 </p>
             </header>
 
+            @if (post.Image is { } image)
+            {
+                <img class="post-hero" src="@image" alt="" width="1200" height="675" fetchpriority="high" />
+            }
+
             <div class="prose">
                 @Html.Raw(post.Body)
             </div>
@@ -104,6 +109,10 @@
                 @foreach (var r in Model.Related)
                 {
                     <li class="card">
+                        @if (r.Image is { } rimg)
+                        {
+                            <img class="card-img" src="@rimg" alt="" width="1200" height="675" loading="lazy" />
+                        }
                         <p class="meta"><span class="cat">@t.Category(r.Category)</span></p>
                         <h3><a href="@r.Path">@r.Title</a></h3>
                         <p class="desc">@r.Description</p>

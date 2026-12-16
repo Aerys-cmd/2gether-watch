@@ -5,6 +5,7 @@ keyword: teleparty alternative
 date: 2026-07-14
 updated: 2026-12-13
 category: compare
+image: /img/blog/teleparty-alternative.jpg
 published: true
 ---
 

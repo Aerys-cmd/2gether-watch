@@ -4,6 +4,7 @@ description: Why an open-source, MIT-licensed watch party app is a different tru
 keyword: open source watch party app
 date: 2026-08-04
 category: self-host
+image: /img/blog/open-source-watch-party-app.jpg
 published: true
 ---
 

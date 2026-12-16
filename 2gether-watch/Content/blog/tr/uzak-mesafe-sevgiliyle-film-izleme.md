@@ -5,6 +5,7 @@ keyword: sevgiliyle uzaktan film izleme
 date: 2026-12-24
 category: guide
 translation: watch-movies-together-long-distance
+image: /img/blog/watch-movies-together-long-distance.jpg
 published: true
 ---
 

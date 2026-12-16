@@ -5,6 +5,7 @@ keyword: free watch party app
 date: 2026-07-29
 updated: 2026-12-13
 category: compare
+image: /img/blog/free-watch-party-app.jpg
 published: true
 ---
 

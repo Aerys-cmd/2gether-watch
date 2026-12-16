@@ -5,6 +5,7 @@ keyword: watch youtube together without discord
 date: 2026-12-28
 category: compare
 translation: discord-olmadan-birlikte-youtube-izleme
+image: /img/blog/watch-youtube-together-without-discord.jpg
 published: true
 ---
 
