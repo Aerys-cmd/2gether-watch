@@ -5,6 +5,7 @@ keyword: watch youtube together
 date: 2026-08-11
 updated: 2026-12-13
 category: guide
+image: /img/blog/watch-youtube-together.jpg
 published: true
 ---
 

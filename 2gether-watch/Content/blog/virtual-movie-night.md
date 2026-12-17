@@ -5,6 +5,7 @@ keyword: how to host a virtual movie night
 date: 2026-12-20
 category: guide
 translation: online-film-gecesi-nasil-yapilir
+image: /img/blog/virtual-movie-night.jpg
 published: true
 ---
 

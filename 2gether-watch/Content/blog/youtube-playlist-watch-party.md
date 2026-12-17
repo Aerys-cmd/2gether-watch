@@ -4,6 +4,7 @@ description: Line up videos in a shared queue, let the next one start for everyo
 keyword: watch youtube playlist together
 date: 2027-01-13
 category: guide
+image: /img/blog/youtube-playlist-watch-party.jpg
 published: true
 ---
 

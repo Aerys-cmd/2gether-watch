@@ -5,6 +5,7 @@ keyword: rave alternatifi
 date: 2026-12-22
 category: compare
 translation: rave-alternative
+image: /img/blog/rave-alternative.jpg
 published: true
 ---
 

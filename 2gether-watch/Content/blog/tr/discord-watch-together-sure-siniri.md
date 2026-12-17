@@ -5,6 +5,7 @@ keyword: discord watch together süre sınırı
 date: 2027-01-11
 category: compare
 translation: discord-watch-together-time-limit
+image: /img/blog/discord-watch-together-time-limit.jpg
 published: true
 ---
 
