@@ -5,6 +5,7 @@ keyword: discord watch together time limit
 date: 2026-12-30
 category: compare
 translation: discord-watch-together-sure-siniri
+image: /img/blog/discord-watch-together-time-limit.jpg
 published: true
 ---
 

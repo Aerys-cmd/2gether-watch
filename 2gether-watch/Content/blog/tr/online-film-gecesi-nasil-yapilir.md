@@ -5,6 +5,7 @@ keyword: online film gecesi
 date: 2027-01-17
 category: guide
 translation: virtual-movie-night
+image: /img/blog/virtual-movie-night.jpg
 published: true
 ---
 

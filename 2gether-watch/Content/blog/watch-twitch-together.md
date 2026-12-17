@@ -4,6 +4,7 @@ description: Watch a Twitch past broadcast in perfect sync, or a live channel si
 keyword: watch twitch together
 date: 2027-01-05
 category: guide
+image: /img/blog/watch-twitch-together.jpg
 published: true
 ---
 

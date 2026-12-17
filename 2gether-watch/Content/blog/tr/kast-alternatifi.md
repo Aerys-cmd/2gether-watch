@@ -5,6 +5,7 @@ keyword: kast alternatifi
 date: 2027-01-03
 category: compare
 translation: kast-alternative
+image: /img/blog/kast-alternative.jpg
 published: true
 ---
 
