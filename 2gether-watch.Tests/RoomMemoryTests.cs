@@ -214,3 +214,150 @@ public class RoomMemoryTests
         Assert.StartsWith("peers:", await client.ReadFromServerAsync(ct));
     }
 }
+
+public class RoomMemorySubtitleTests
+{
+    private const string Yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+    private sealed class ManualTime : TimeProvider
+    {
+        public DateTimeOffset Now = new(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private static void Observe(RoomMemory m, string json, string room = "r1")
+    {
+        using var doc = JsonDocument.Parse(json);
+        m.Observe(room, doc.RootElement);
+    }
+
+    private static string Part(int rev, string rid, int part, int parts, string text = "Merhaba", string url = Yt, string extra = "") =>
+        $$"""{"type":"subs","rev":{{rev}},"rid":"{{rid}}","live":true,"url":"{{url}}","name":"film.srt","by":"Ayşe","part":{{part}},"parts":{{parts}},"cues":[[1000,2000,"{{text}}"]]{{extra}}}""";
+
+    private static List<JsonElement> Subs(RoomMemory m, string room = "r1") =>
+        m.Recall(room).Select(s => JsonDocument.Parse(s).RootElement).Where(e => e.GetProperty("type").GetString() == "subs").ToList();
+
+    [Fact]
+    public void KeepsAWholeTrack_AndHandsItBackAsServerRelays_WithoutTheLiveFlag()
+    {
+        var m = new RoomMemory(new ManualTime());
+        Observe(m, $$"""{"type":"sync","action":"load","url":"{{Yt}}","time":0,"playing":false,"rev":1,"rid":"a"}""");
+        Observe(m, Part(1, "a", 1, 2, "İkinci"));
+        Assert.Empty(Subs(m)); // half a track is no use
+        Observe(m, Part(1, "a", 0, 2, "Birinci"));
+
+        var subs = Subs(m);
+        Assert.Equal(2, subs.Count);
+        Assert.All(subs, s =>
+        {
+            Assert.Equal("server", s.GetProperty("from").GetString());
+            Assert.False(s.TryGetProperty("live", out _));
+            Assert.Equal(1, s.GetProperty("rev").GetInt64());
+        });
+        Assert.Equal("Birinci", subs[0].GetProperty("cues")[0][2].GetString());
+        Assert.Equal("İkinci", subs[1].GetProperty("cues")[0][2].GetString());
+        Assert.Equal("Ayşe", subs[0].GetProperty("by").GetString());
+    }
+
+    [Fact]
+    public void ReplaysTheLatestTimingFix_ForTheKeptTrackOnly()
+    {
+        var m = new RoomMemory(new ManualTime());
+        Observe(m, Part(3, "a", 0, 1));
+        Observe(m, """{"type":"subs","rev":3,"rid":"a","shift":true,"offset":1.5,"orev":2,"orid":"b"}""");
+        Observe(m, """{"type":"subs","rev":3,"rid":"a","shift":true,"offset":0.5,"orev":1,"orid":"b"}"""); // older fix
+        Observe(m, """{"type":"subs","rev":2,"rid":"a","shift":true,"offset":9,"orev":5,"orid":"b"}""");   // other track
+
+        var subs = Subs(m);
+        Assert.Equal(2, subs.Count);
+        var shift = subs[1];
+        Assert.True(shift.GetProperty("shift").GetBoolean());
+        Assert.Equal(1.5, shift.GetProperty("offset").GetDouble());
+        Assert.Equal(2, shift.GetProperty("orev").GetInt64());
+    }
+
+    [Fact]
+    public void ANewerTrackReplacesTheOld_AndOlderPartsAreIgnored()
+    {
+        var m = new RoomMemory(new ManualTime());
+        Observe(m, Part(1, "a", 0, 1, "Eski"));
+        Observe(m, """{"type":"subs","rev":1,"rid":"a","shift":true,"offset":2,"orev":1,"orid":"a"}""");
+        Observe(m, Part(2, "b", 0, 1, "Yeni"));
+        Observe(m, Part(1, "z", 0, 1, "Geç kalan"));
+
+        var subs = Subs(m);
+        Assert.Single(subs); // the old timing fix went with the old track
+        Assert.Equal("Yeni", subs[0].GetProperty("cues")[0][2].GetString());
+    }
+
+    [Fact]
+    public void ANewcomersCatchUpCopy_DoesNotDoubleTheTrack()
+    {
+        var m = new RoomMemory(new ManualTime());
+        Observe(m, Part(1, "a", 0, 1));
+        var before = m.SubtitleBytes;
+        Observe(m, Part(1, "a", 0, 1, extra: ""","to":"peer-2" """.TrimEnd()));
+        Assert.Single(Subs(m));
+        Assert.Equal(before, m.SubtitleBytes);
+    }
+
+    [Fact]
+    public void RemovingSubtitles_ForgetsThem()
+    {
+        var m = new RoomMemory(new ManualTime());
+        Observe(m, Part(1, "a", 0, 1));
+        Assert.True(m.SubtitleBytes > 0);
+        Observe(m, """{"type":"subs","rev":2,"rid":"a","clear":true}""");
+        Assert.Empty(Subs(m));
+        Assert.Equal(0, m.SubtitleBytes);
+    }
+
+    [Fact]
+    public void DoesNotKeepSubtitles_ForAFileFromSomeonesDevice()
+    {
+        var m = new RoomMemory(new ManualTime());
+        Observe(m, Part(1, "a", 0, 1, url: "local:abc12345?by=c1&d=60&n=film.mp4"));
+        Assert.Empty(Subs(m));
+        Assert.Equal(0, m.SubtitleBytes);
+    }
+
+    [Fact]
+    public void DropsATrackTooBigToKeep()
+    {
+        var m = new RoomMemory(new ManualTime());
+        var big = new string('a', 40_000);
+        var parts = RoomMemory.MaxSubtitleBytes / 40_000 + 2;
+        for (var i = 0; i < parts; i++) Observe(m, Part(1, "a", i, parts, big));
+        Assert.Empty(Subs(m));
+        Assert.Equal(0, m.SubtitleBytes);
+    }
+
+    [Fact]
+    public void OverTheOverallBudget_TheLeastRecentlyUsedRoomLosesItsSubtitlesFirst()
+    {
+        var t = new ManualTime();
+        var m = new RoomMemory(t, maxTotalSubtitleBytes: 2_500);
+        var text = new string('x', 900);
+        Observe(m, Part(1, "a", 0, 1, text), "old");
+        t.Now += TimeSpan.FromMinutes(1);
+        Observe(m, Part(1, "a", 0, 1, text), "mid");
+        t.Now += TimeSpan.FromMinutes(1);
+        Observe(m, Part(1, "a", 0, 1, text), "new");
+
+        Assert.Empty(Subs(m, "old"));
+        Assert.Single(Subs(m, "mid"));
+        Assert.Single(Subs(m, "new"));
+        Assert.True(m.SubtitleBytes <= 2_500);
+    }
+
+    [Fact]
+    public void ForgetsSubtitlesWithTheRoom_AfterTheTtl()
+    {
+        var t = new ManualTime();
+        var m = new RoomMemory(t);
+        Observe(m, Part(1, "a", 0, 1));
+        t.Now += RoomMemory.Ttl + TimeSpan.FromMinutes(1);
+        Assert.Empty(Subs(m));
+        Assert.Equal(0, m.SubtitleBytes);
+    }
+}
