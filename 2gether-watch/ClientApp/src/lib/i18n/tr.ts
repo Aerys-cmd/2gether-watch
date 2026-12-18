@@ -256,6 +256,10 @@ const tr: Messages = {
   "subs.tooBig": "Bu dosya altyazı için çok büyük.",
   "subs.unreadable": "Bu dosyadan altyazı okunamadı. .srt, .vtt veya .ass dene.",
   "subs.noVideo": "Önce bir video seç, sonra altyazısını ekle.",
+  "subs.link": "Ya da altyazı linkini yapıştır",
+  "subs.linkAdd": "Ekle",
+  "subs.badLink": "Bu bir link gibi görünmüyor.",
+  "subs.linkFailed": "Bu linkten altyazı indirilemedi.",
 
   "src.empty": "Bir video linki yapıştır.",
   "src.notLink": "Bu bir linke benzemiyor.",

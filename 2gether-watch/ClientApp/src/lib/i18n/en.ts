@@ -272,6 +272,10 @@ const en = {
   "subs.tooBig": "That file is too big to be subtitles.",
   "subs.unreadable": "Couldn't read subtitles from that file. Try .srt, .vtt or .ass.",
   "subs.noVideo": "Pick a video first, then add its subtitles.",
+  "subs.link": "Or paste a subtitle link",
+  "subs.linkAdd": "Add",
+  "subs.badLink": "That doesn't look like a link.",
+  "subs.linkFailed": "Couldn't download subtitles from that link.",
 
   // Link parsing
   "src.empty": "Paste a link to a video.",
