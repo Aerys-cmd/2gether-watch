@@ -4,8 +4,10 @@
   import type { QueueItem } from "../lib/player/queue";
   import { flip, rise, fade } from "../lib/ui/motion";
 
-  let { items, onPlay, onRemove, onMove, readonly = false }:
-    { items: QueueItem[]; onPlay: (id: string) => void; onRemove: (id: string) => void; onMove: (id: string, to: number) => void;
+  let { items, me = "", onPlay, onRemove, onMove, onVote = () => {}, readonly = false }:
+    { items: QueueItem[]; me?: string; onPlay: (id: string) => void; onRemove: (id: string) => void; onMove: (id: string, to: number) => void;
+      /** Vote for an item to play sooner, or take my vote back. */
+      onVote?: (id: string, on: boolean) => void;
       /** The room is locked and I don't have control: show the list without its buttons. */
       readonly?: boolean } = $props();
 
@@ -29,6 +31,8 @@
   <ol class="queue" data-testid="queue">
     {#each items as item, i (item.id)}
       {@const th = thumb(item.url)}
+      {@const votes = item.votes?.length ?? 0}
+      {@const mine = !!me && !!item.votes?.includes(me)}
       <li animate:flip in:rise={{ y: 0, x: 12 }} out:fade={{ duration: 140 }} class:dragging={dragging === item.id} class:over={over === i && dragging !== item.id} draggable={!readonly}
         ondragstart={e => { dragging = item.id; e.dataTransfer?.setData("text/plain", item.id); }}
         ondragover={e => { e.preventDefault(); over = i; }} ondragleave={() => { if (over === i) over = null; }}
@@ -40,6 +44,17 @@
           <span class="title" title={item.title}>{item.title}</span>
           <span class="by">{t("queue.addedBy", { name: item.by })}</span>
         </div>
+        {#if !readonly}
+          <button class="vote" class:on={mine} aria-pressed={mine} onclick={() => onVote(item.id, !mine)}
+            aria-label={`${mine ? t("queue.unvoteLabel", { title: item.title }) : t("queue.voteLabel", { title: item.title })} (${t("queue.votes", { n: votes })})`}
+            title={mine ? t("queue.unvote") : t("queue.vote")} data-testid="queue-vote">
+            <Icon name="up" size={14} />{#if votes}<span data-testid="queue-votes">{votes}</span>{/if}
+          </button>
+        {:else if votes}
+          <span class="vote static" title={t("queue.votes", { n: votes })} data-testid="queue-votes">
+            <Icon name="up" size={14} /><span>{votes}</span>
+          </span>
+        {/if}
         {#if !readonly}
         <div class="acts">
           <button aria-label={t("queue.playNowLabel", { title: item.title })} title={t("queue.playNow")} onclick={() => onPlay(item.id)} data-testid="queue-play"><Icon name="play" size={14} /></button>
@@ -74,7 +89,23 @@
   .acts button { width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
   .acts button:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: var(--text); }
   .acts button:disabled { opacity: .3; }
+  /* The vote stays visible (its count matters even when the row isn't hovered). */
+  .vote { flex-shrink: 0; height: 26px; width: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--text-2);
+    font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background-color var(--t-fast), color var(--t-fast), border-color var(--t-fast); }
+  button.vote:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+  .vote.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.vote.on:hover { background: var(--accent); filter: brightness(1.08); }
+  .vote.static { border-color: transparent; color: var(--muted); }
+  /* The hover actions open to the left of the vote, so it stays clickable. */
+  .vote ~ .acts { right: 52px; }
+  @media (pointer: coarse) { .vote { height: 34px; } }
   .acts .up :global(svg) { transform: rotate(180deg); }
-  @media (hover: none) { .acts { position: static; transform: none; box-shadow: none; background: transparent; opacity: 1; } }
+  /* Touch: no hover, so the actions get their own line under the title (the title keeps its width). */
+  @media (hover: none) {
+    li { flex-wrap: wrap; row-gap: 0; }
+    .meta { flex: 1 1 0; }
+    .acts { position: static; transform: none; box-shadow: none; background: transparent; opacity: 1; order: 5; flex-basis: 100%; justify-content: flex-end; }
+  }
   @media (pointer: coarse) { .acts button { width: 36px; height: 36px; } }
 </style>
