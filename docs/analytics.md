@@ -51,7 +51,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `signaling_reconnect` | (none) — lost the server connection |
 | `signaling_reconnected` | `offline_s` |
 | `room_full`, `room_kicked` | (none) |
-| `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5 / file), `via` (picker / homepage / chat / history / queue / auto_next / file), `nth`, `peers` |
+| `video_loaded` | `kind` (youtube / vimeo / twitch / kick / soundcloud / html5 / file), `via` (picker / homepage / chat / history / queue / auto_next / file), `nth`, `peers` |
 | `file_shared` | `peers`, `length_min`, `size_mb` — someone played a file from their device (streamed, never uploaded; no file name) |
 | `file_share_failed` | `reason` (unsupported — no `captureStream`, e.g. iOS Safari / cant_play — the browser can't decode it) |
 | `subtitles_loaded` | `format` (srt / vtt / ass), `kind` (the video's source kind), `peers` — someone added a subtitle file for everyone (no file name, no text) |

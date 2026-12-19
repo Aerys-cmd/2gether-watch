@@ -114,7 +114,7 @@ public sealed class HomeText
         Faq =
         [
             "Is it really free?", "Yes. No sign-up, no ads, no paid plan. The code is open source.",
-            "What can we watch?", "YouTube, Vimeo, Twitch, SoundCloud or a direct video link. For everything else, share your screen from a computer.",
+            "What can we watch?", "YouTube, Vimeo, Twitch, Kick, SoundCloud or a direct video link. For everything else, share your screen from a computer.",
             "Does it work on phones?", "Yes, in the browser. Screen sharing needs a computer.",
             "Who can see our room?", "Only people with the link. Video and voice are encrypted and never pass through our server.",
         ],
@@ -184,7 +184,7 @@ public sealed class HomeText
         Faq =
         [
             "Gerçekten ücretsiz mi?", "Evet. Üyelik yok, reklam yok, ücretli plan yok. Kodu açık kaynak.",
-            "Neler izleyebiliriz?", "YouTube, Vimeo, Twitch, SoundCloud ya da doğrudan bir video linki. Geri kalan her şey için bilgisayardan ekranını paylaş.",
+            "Neler izleyebiliriz?", "YouTube, Vimeo, Twitch, Kick, SoundCloud ya da doğrudan bir video linki. Geri kalan her şey için bilgisayardan ekranını paylaş.",
             "Telefonda çalışıyor mu?", "Evet, tarayıcıda. Ekran paylaşımı için bilgisayar gerekir.",
             "Odamızı kimler görebilir?", "Yalnızca linke sahip olanlar. Görüntü ve ses şifrelidir ve sunucumuzdan hiç geçmez.",
         ],
@@ -254,7 +254,7 @@ public sealed class HomeText
         Faq =
         [
             "¿De verdad es gratis?", "Sí. Sin registro, sin anuncios, sin plan de pago. Es de código abierto.",
-            "¿Qué podemos ver?", "YouTube, Vimeo, Twitch, SoundCloud o un enlace directo a un video. Para todo lo demás, comparte tu pantalla desde una computadora.",
+            "¿Qué podemos ver?", "YouTube, Vimeo, Twitch, Kick, SoundCloud o un enlace directo a un video. Para todo lo demás, comparte tu pantalla desde una computadora.",
             "¿Funciona en el teléfono?", "Sí, en el navegador. Para compartir pantalla hace falta una computadora.",
             "¿Quién puede ver nuestra sala?", "Solo quien tenga el enlace. El video y la voz van cifrados y nunca pasan por nuestro servidor.",
         ],
@@ -324,7 +324,7 @@ public sealed class HomeText
         Faq =
         [
             "É grátis mesmo?", "Sim. Sem cadastro, sem anúncios, sem plano pago. O código é aberto (open source).",
-            "O que dá para assistir?", "YouTube, Vimeo, Twitch, SoundCloud ou um link direto de vídeo. Para todo o resto, compartilhe sua tela pelo computador.",
+            "O que dá para assistir?", "YouTube, Vimeo, Twitch, Kick, SoundCloud ou um link direto de vídeo. Para todo o resto, compartilhe sua tela pelo computador.",
             "Funciona no celular?", "Sim, no navegador. Para compartilhar a tela é preciso um computador.",
             "Quem pode ver nossa sala?", "Só quem tem o link. Vídeo e voz são criptografados e nunca passam pelo nosso servidor.",
         ],
@@ -394,7 +394,7 @@ public sealed class HomeText
         Faq =
         [
             "Ist das wirklich kostenlos?", "Ja. Keine Anmeldung, keine Werbung, kein Bezahlplan. Der Code ist Open Source.",
-            "Was können wir schauen?", "YouTube, Vimeo, Twitch, SoundCloud oder einen direkten Videolink. Für alles andere: Bildschirm vom Computer aus teilen.",
+            "Was können wir schauen?", "YouTube, Vimeo, Twitch, Kick, SoundCloud oder einen direkten Videolink. Für alles andere: Bildschirm vom Computer aus teilen.",
             "Geht das auf dem Handy?", "Ja, im Browser. Zum Bildschirmteilen braucht es einen Computer.",
             "Wer kann unseren Raum sehen?", "Nur Leute mit dem Link. Bild und Ton sind verschlüsselt und laufen nie über unseren Server.",
         ],
@@ -464,7 +464,7 @@ public sealed class HomeText
         Faq =
         [
             "C'est vraiment gratuit ?", "Oui. Pas d'inscription, pas de pub, pas d'offre payante. Le code est open source.",
-            "Qu'est-ce qu'on peut regarder ?", "YouTube, Vimeo, Twitch, SoundCloud ou un lien vidéo direct. Pour tout le reste, partage ton écran depuis un ordinateur.",
+            "Qu'est-ce qu'on peut regarder ?", "YouTube, Vimeo, Twitch, Kick, SoundCloud ou un lien vidéo direct. Pour tout le reste, partage ton écran depuis un ordinateur.",
             "Ça marche sur téléphone ?", "Oui, dans le navigateur. Le partage d'écran demande un ordinateur.",
             "Qui peut voir notre salon ?", "Seulement les personnes qui ont le lien. La vidéo et la voix sont chiffrées et ne passent jamais par notre serveur.",
         ],

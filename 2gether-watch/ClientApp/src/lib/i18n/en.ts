@@ -290,6 +290,8 @@ const en = {
   "src.vimeoOne": "Paste a link to one Vimeo video.",
   "src.twitchClip": "Twitch clips can't be synced yet. Paste a video (VOD) or channel link.",
   "src.twitchOne": "Paste a Twitch channel or video (VOD) link.",
+  "src.kickOne": "Paste a Kick channel link, like kick.com/name.",
+  "src.kickLive": "Kick can only be watched live here. Paste the channel link (kick.com/name).",
   "src.scShort": "Open the short link first and paste the full soundcloud.com address.",
   "src.scPlaylist": "Playlists aren't supported yet. Paste a link to one SoundCloud track.",
 

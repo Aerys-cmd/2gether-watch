@@ -4,6 +4,8 @@ export type VideoSource =
   | { kind: "vimeo"; id: string; hash: string | null; url: string }
   | { kind: "twitch"; video: string | null; channel: string | null; url: string }
   | { kind: "soundcloud"; url: string }
+  /** A live Kick channel (live only: Kick's embed plays no past broadcasts or clips). */
+  | { kind: "kick"; channel: string; url: string }
   | { kind: "html5"; url: string }
   /**
    * A file on one person's device, streamed to the others over WebRTC (never uploaded).
@@ -13,7 +15,7 @@ export type VideoSource =
 
 /** Where a source plays: our own <video>, or a third-party iframe player. */
 export const sourceLabel: Record<VideoSource["kind"], string> = {
-  youtube: "YouTube", vimeo: "Vimeo", twitch: "Twitch", soundcloud: "SoundCloud", html5: "Video", file: "File",
+  youtube: "YouTube", vimeo: "Vimeo", twitch: "Twitch", soundcloud: "SoundCloud", kick: "Kick", html5: "Video", file: "File",
 };
 
 export type ParseResult = { ok: true; source: VideoSource } | { ok: false; error: string };
@@ -47,6 +49,7 @@ export function parseVideoInput(raw: string): ParseResult {
   if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") return vimeo(url);
   if (host === "twitch.tv" || host === "www.twitch.tv" || host === "m.twitch.tv" || host === "clips.twitch.tv") return twitch(url);
   if (host === "soundcloud.com" || host === "www.soundcloud.com" || host === "m.soundcloud.com" || host === "on.soundcloud.com") return soundcloud(url);
+  if (host === "kick.com" || host === "www.kick.com" || host === "m.kick.com" || host === "player.kick.com") return kick(url);
   if (host === "dailymotion.com" || host === "www.dailymotion.com" || host === "dai.ly")
     return { ok: false, error: t("src.dailymotion") };
   if (host === "drive.google.com" || host === "docs.google.com") return googleDrive(url);
@@ -129,6 +132,24 @@ function twitch(url: URL): ParseResult {
     return { ok: true, source: { kind: "twitch", video: null, channel, url: `https://www.twitch.tv/${channel}` } };
   }
   return { ok: false, error: t("src.twitchOne") };
+}
+
+// Kick channel slugs: letters, digits, `_` and `-` (Kick turns `_` in a username into `-`).
+const KICK_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{1,24}$/;
+const KICK_RESERVED = new Set([
+  "browse", "categories", "category", "following", "search", "video", "videos", "clips", "clip", "dashboard", "settings",
+  "privacy", "privacy-policy", "terms", "terms-of-service", "community-guidelines", "dmca-policy", "about", "careers",
+  "contact", "help", "login", "signup", "register", "subscriptions", "messages", "notifications", "stream", "api",
+]);
+
+function kick(url: URL): ParseResult {
+  const parts = url.pathname.split("/").filter(Boolean);
+  const ch = parts[0];
+  if (!ch || !KICK_NAME.test(ch) || KICK_RESERVED.has(ch.toLowerCase())) return { ok: false, error: t("src.kickOne") };
+  // kick.com/<channel>/videos/<id> and ?clip=… are recordings: the embed can only play the channel live.
+  if (parts.length > 1 || url.searchParams.has("clip")) return { ok: false, error: t("src.kickLive") };
+  const channel = ch.toLowerCase();
+  return { ok: true, source: { kind: "kick", channel, url: `https://kick.com/${channel}` } };
 }
 
 function soundcloud(url: URL): ParseResult {

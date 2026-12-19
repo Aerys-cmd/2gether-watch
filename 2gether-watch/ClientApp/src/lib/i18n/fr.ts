@@ -273,6 +273,8 @@ const fr: Messages = {
   "src.vimeoOne": "Colle le lien d’une seule vidéo Vimeo.",
   "src.twitchClip": "Les clips Twitch ne peuvent pas encore être synchronisés. Colle le lien d’une vidéo (VOD) ou d’une chaîne.",
   "src.twitchOne": "Colle le lien d’une chaîne ou d’une vidéo (VOD) Twitch.",
+  "src.kickOne": "Colle le lien d’une chaîne Kick, comme kick.com/nom.",
+  "src.kickLive": "Kick ne se regarde qu’en direct ici. Colle le lien de la chaîne (kick.com/nom).",
   "src.scShort": "Ouvre d’abord le lien court, puis colle l’adresse soundcloud.com complète.",
   "src.scPlaylist": "Les playlists ne sont pas encore prises en charge. Colle le lien d’un seul titre SoundCloud.",
 

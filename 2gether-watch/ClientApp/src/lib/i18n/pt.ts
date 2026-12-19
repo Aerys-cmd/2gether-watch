@@ -274,6 +274,8 @@ const pt: Messages = {
   "src.vimeoOne": "Cole o link de um único vídeo do Vimeo.",
   "src.twitchClip": "Clipes da Twitch ainda não podem ser sincronizados. Cole o link de um vídeo (VOD) ou de um canal.",
   "src.twitchOne": "Cole o link de um canal ou vídeo (VOD) da Twitch.",
+  "src.kickOne": "Cole o link de um canal da Kick, como kick.com/nome.",
+  "src.kickLive": "A Kick só pode ser assistida ao vivo aqui. Cole o link do canal (kick.com/nome).",
   "src.scShort": "Abra primeiro o link curto e cole o endereço completo do soundcloud.com.",
   "src.scPlaylist": "Playlists ainda não são suportadas. Cole o link de uma única faixa do SoundCloud.",
 
