@@ -25,7 +25,7 @@ would clearly help more people.
 | 1d | **Subtitles, part 4**: paste a subtitle URL (needs CORS or a small server fetch; a server fetch must guard against SSRF: public hosts only, size cap, timeout). | Rest of item 1. | todo |
 | 2 | **YouTube playlists into the queue**: a `list=` link adds the playlist's videos to the queue (today: error `src.ytPlaylist`). Use the iframe API's `getPlaylist()` from a hidden player, no API key. Cap at ~50. | Fewer copy-pastes; music nights. | done (PR #81; `watch?v=…&list=` still opens one video) |
 | 3 | **Queue voting**: anyone can upvote a queued item; the queue orders by votes, then by time added. Host lock still applies. Votes ride the existing `queue` relay message. | SyncUp has it; groups argue about what's next. | todo |
-| 4 | **Kick.com live streams**: `kick.com/<channel>` plays via `player.kick.com/<channel>`; live only, so sync = same channel, no seek (like Twitch live). | SyncUp has it; streamer audience. | todo |
+| 4 | **Kick.com live streams**: `kick.com/<channel>` plays via `player.kick.com/<channel>`; live only, so sync = same channel, no seek (like Twitch live). | SyncUp has it; streamer audience. | done (PR #88; live only, no volume level: the embed has no API) |
 | 5 | **Dailymotion**: play `dailymotion.com/video/<id>` / `dai.ly/<id>` with the Dailymotion player API (today: error `src.dailymotion`). | Popular in TR/FR. | todo |
 | 6 | **Picture-in-picture** for the video (HTML5/file) and a floating PiP of the people tiles where the browser has Document PiP (Chrome). | Watch while chatting in another tab. | todo |
 | 7 | **Keyboard shortcuts**: space play/pause, ←/→ seek 5 s, M mute mic, F fullscreen, `?` shows the list. Ignore when typing in chat. | Desktop power users. | todo |
