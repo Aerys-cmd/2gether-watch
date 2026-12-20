@@ -11,6 +11,7 @@ import { readYouTubePlaylist, MAX_PLAYLIST } from "../player/youtube";
 import { fileSource, isFileUrl, sourceFromUrl } from "../player/source";
 import { LocalFileAdapter, RemoteFileAdapter, canShareFile, probeFile, type RemoteFileState } from "../player/file";
 import { parseHistory, recordWatched, type HistoryItem } from "../player/history";
+import { SubtitleLinkError, fetchSubtitleLink, nameFromLink, subtitleLink } from "../player/subtitleUrl";
 import { MAX_SUBTITLE_BYTES, SubtitleState, decodeSubtitleBytes, isSubsMessage, parseSubtitles, type SubtitleTrack } from "../player/subtitles";
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
@@ -365,20 +366,47 @@ export class Room {
   async loadSubtitles(file: File): Promise<boolean> {
     if (!this.allowed()) return false;
     this.mediaError = null;
+    if (!this.engine.source?.url) return this.subtitlesFailed("subs.noVideo", "no_video");
+    if (file.size > MAX_SUBTITLE_BYTES) return this.subtitlesFailed("subs.tooBig", "too_big");
+    return this.useSubtitleBytes(new Uint8Array(await file.arrayBuffer()), file.name, file.name.replace(/\.[^.]+$/, ""), "file");
+  }
+
+  /** Subtitles from a pasted link (`.srt` / `.vtt` / `.ass`), for everyone. */
+  async loadSubtitleLink(raw: string): Promise<boolean> {
+    if (!this.allowed()) return false;
+    this.mediaError = null;
+    if (!this.engine.source?.url) return this.subtitlesFailed("subs.noVideo", "no_video");
+    const link = subtitleLink(raw);
+    if (!link) return this.subtitlesFailed("subs.badLink", "bad_link");
+    let bytes: Uint8Array;
+    try {
+      bytes = await fetchSubtitleLink(link);
+    } catch (e) {
+      const reason = e instanceof SubtitleLinkError ? e.reason : "unreachable";
+      if (reason === "too_big") return this.subtitlesFailed("subs.tooBig", "too_big");
+      if (reason === "not_subtitles") return this.subtitlesFailed("subs.unreadable", "unreadable");
+      return this.subtitlesFailed("subs.linkFailed", "unreachable");
+    }
+    // The file name decides the format only when the text doesn't (an .ass link served as text).
+    const file = link.pathname.split("/").pop() ?? "";
+    return this.useSubtitleBytes(bytes, file, nameFromLink(link), "link");
+  }
+
+  private subtitlesFailed(key: "subs.tooBig" | "subs.unreadable" | "subs.noVideo" | "subs.badLink" | "subs.linkFailed", reason: string): false {
+    this.mediaError = t(key);
+    track("subtitles_failed", { reason });
+    return false;
+  }
+
+  private useSubtitleBytes(bytes: Uint8Array, fileName: string, name: string, via: "file" | "link"): boolean {
+    // The video may have changed while a link was downloading: the subtitles go with the one playing now.
     const url = this.engine.source?.url;
-    const fail = (key: "subs.tooBig" | "subs.unreadable" | "subs.noVideo", reason: string): false => {
-      this.mediaError = t(key);
-      track("subtitles_failed", { reason });
-      return false;
-    };
-    if (!url) return fail("subs.noVideo", "no_video");
-    if (file.size > MAX_SUBTITLE_BYTES) return fail("subs.tooBig", "too_big");
-    const parsed = parseSubtitles(decodeSubtitleBytes(new Uint8Array(await file.arrayBuffer())), file.name);
-    if (!parsed) return fail("subs.unreadable", "unreadable");
-    const name = file.name.replace(/\.[^.]+$/, "");
+    if (!url) return this.subtitlesFailed("subs.noVideo", "no_video");
+    const parsed = parseSubtitles(decodeSubtitleBytes(bytes), fileName);
+    if (!parsed) return this.subtitlesFailed("subs.unreadable", "unreadable");
     for (const m of this.subs.set({ url, name, by: this.name, cues: parsed.cues })) this.relay(m);
     this.subtitles = this.subs.track;
-    track("subtitles_loaded", { format: parsed.format, peers: this.present.length, kind: this.engine.source?.kind ?? "none" });
+    track("subtitles_loaded", { format: parsed.format, peers: this.present.length, kind: this.engine.source?.kind ?? "none", via });
     return true;
   }
 

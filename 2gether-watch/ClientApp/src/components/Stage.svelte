@@ -64,6 +64,19 @@
     if (await room.loadSubtitles(f)) { subPrefs.on = true; subsOpen = false; }
   }
 
+  let subsLink = $state("");
+  let subsLinkBusy = $state(false);
+  async function addSubsLink(e: SubmitEvent) {
+    e.preventDefault();
+    if (subsLinkBusy || !subsLink.trim()) return;
+    subsLinkBusy = true;
+    try {
+      if (await room.loadSubtitleLink(subsLink)) { subsLink = ""; subPrefs.on = true; subsOpen = false; }
+    } finally {
+      subsLinkBusy = false;
+    }
+  }
+
   $effect(() => {
     hosts.yt = ytEl ?? null;
     hosts.video = videoEl ?? null;
@@ -292,13 +305,25 @@
                     <button class="link" onclick={() => subsInput?.click()}>{t("subs.replace")}</button>
                     <button class="link" onclick={() => { room.clearSubtitles(); subsOpen = false; }} data-testid="subs-remove">{t("subs.remove")}</button>
                   </div>
+                  {@render linkForm()}
                 {/if}
               {:else}
                 <span class="sub">{t("subs.hint")}</span>
                 <button class="btn raised" onclick={() => subsInput?.click()} data-testid="subs-load">{t("subs.load")}</button>
+                {@render linkForm()}
               {/if}
             </div>
           {/if}
+          {#snippet linkForm()}
+            <form class="sublink" novalidate onsubmit={addSubsLink} data-testid="subs-link-form">
+              <label for="subs-link">{t("subs.link")}</label>
+              <div class="row">
+                <input id="subs-link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/film.srt"
+                  bind:value={subsLink} disabled={subsLinkBusy} data-testid="subs-link" />
+                <button class="add" type="submit" disabled={subsLinkBusy || !subsLink.trim()} aria-busy={subsLinkBusy} data-testid="subs-link-add">{t("subs.linkAdd")}</button>
+              </div>
+            </form>
+          {/snippet}
           <input type="file" hidden accept=".srt,.vtt,.ass,.ssa,text/vtt,application/x-subrip" bind:this={subsInput} onchange={pickSubs} data-testid="subs-file" />
         </div>
         {#if room.engine.player?.live}
@@ -441,6 +466,7 @@
     background: rgba(14, 13, 11, 0.95); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
   }
   .subsmenu { overflow-y: auto; overscroll-behavior: contain; }
+  .subsmenu > * { flex-shrink: 0; }
   .phone .subsmenu { bottom: 46px; left: -60px; width: 240px; gap: 8px; padding: 12px; }
   .subsmenu .sub { max-width: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .subsmenu .btn { width: 100%; }
@@ -465,6 +491,22 @@
   .timing button:disabled { cursor: default; }
   .timing .step:disabled { opacity: 0.4; }
   .acts { display: flex; justify-content: space-between; gap: 8px; }
+  .sublink { display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+  .sublink label { color: var(--text-2); font-size: 13px; }
+  .sublink .row { display: flex; gap: 6px; }
+  .sublink input {
+    flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; font: inherit; font-size: 14px;
+    color: var(--text); background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .sublink input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .sublink .add {
+    height: 34px; padding: 0 12px; border: 0; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600;
+    background: rgba(255, 255, 255, 0.1); color: var(--text); cursor: pointer;
+  }
+  .sublink .add:not(:disabled):hover { background: var(--accent); color: var(--accent-ink); }
+  .sublink .add:disabled { opacity: 0.5; cursor: default; }
+  .sublink .add[aria-busy="true"] { opacity: 1; animation: busy 1s ease-in-out infinite; }
+  @keyframes busy { 50% { opacity: 0.5; } }
   .link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }
   .link:hover { text-decoration: underline; }
   .palette {

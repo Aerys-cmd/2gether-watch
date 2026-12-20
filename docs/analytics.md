@@ -54,8 +54,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `video_loaded` | `kind` (youtube / vimeo / twitch / soundcloud / html5 / file), `via` (picker / homepage / chat / history / queue / auto_next / file), `nth`, `peers` |
 | `file_shared` | `peers`, `length_min`, `size_mb` — someone played a file from their device (streamed, never uploaded; no file name) |
 | `file_share_failed` | `reason` (unsupported — no `captureStream`, e.g. iOS Safari / cant_play — the browser can't decode it) |
-| `subtitles_loaded` | `format` (srt / vtt / ass), `kind` (the video's source kind), `peers` — someone added a subtitle file for everyone (no file name, no text) |
-| `subtitles_failed` | `reason` (no_video / too_big / unreadable) |
+| `subtitles_loaded` | `format` (srt / vtt / ass), `kind` (the video's source kind), `peers`, `via` (file / link) — someone added subtitles for everyone (no file name, no link, no text) |
+| `subtitles_failed` | `reason` (no_video / too_big / unreadable / bad_link / unreachable) |
 | `subtitles_shifted` | `direction` (earlier / later / reset), `seconds` (the timing fix it ended on, absolute) — someone fixed the subtitle timing for everyone; one event per burst of presses (3 s quiet) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
 | `queue_vote` | `on` (true: voted, false: took the vote back), `votes` (the item's votes after it), `length` (queue length) |

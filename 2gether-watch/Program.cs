@@ -3,6 +3,7 @@ using _2gether_watch.Blog;
 using _2gether_watch.Errors;
 using _2gether_watch.Rooms;
 using _2gether_watch.Seo;
+using _2gether_watch.Subtitles;
 using _2gether_watch.Turn;
 using Microsoft.AspNetCore.Hosting.StaticWebAssets;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -47,6 +48,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("errors", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Subtitle links: a person adds a few per film, not dozens a minute.
+    o.AddPolicy("subtitles", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // Add services to the container.
@@ -66,6 +71,11 @@ builder.Services.AddHttpClient(RoomPreview.HttpClientName, c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("2getherWatch-preview/1.0");
 });
 builder.Services.AddSingleton<RoomPreview>();
+builder.Services.AddHttpClient<SubtitleFetcher>(SubtitleFetcher.HttpClientName, c =>
+{
+    c.Timeout = SubtitleFetcher.Timeout;
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("2getherWatch-subtitles/1.0");
+}).ConfigurePrimaryHttpMessageHandler(SubtitleFetcher.CreateHandler);
 builder.Services.AddSingleton(sp => new RoomManager(sp.GetRequiredService<ILogger<RoomManager>>(), sp.GetRequiredService<RoomMemory>(), sp.GetRequiredService<TimeProvider>()));
 
 builder.Services.AddSingleton(sp =>
@@ -199,6 +209,21 @@ app.MapPost("/api/errors", async (HttpContext context, ErrorTunnel tunnel, Cance
         _ => Results.StatusCode(502),
     };
 }).RequireRateLimiting("errors").DisableAntiforgery();
+
+// A subtitle link the browser can't read itself (no CORS, or http on our https page).
+app.MapGet("/api/subtitles", async (string? url, HttpContext context, SubtitleFetcher fetcher, CancellationToken ct) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    var result = await fetcher.FetchAsync(url, ct);
+    return result.Status switch
+    {
+        SubtitleFetcher.Status.Ok => Results.Bytes(result.Bytes!, "application/octet-stream"),
+        SubtitleFetcher.Status.BadUrl => Results.BadRequest(),
+        SubtitleFetcher.Status.TooBig => Results.StatusCode(413),
+        SubtitleFetcher.Status.NotSubtitles => Results.StatusCode(415),
+        _ => Results.StatusCode(502),
+    };
+}).RequireRateLimiting("subtitles");
 
 app.Map("/ws", async context =>
 {

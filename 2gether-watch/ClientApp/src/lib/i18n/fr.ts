@@ -261,6 +261,10 @@ const fr: Messages = {
   "subs.tooBig": "Ce fichier est trop gros pour des sous-titres.",
   "subs.unreadable": "Impossible de lire des sous-titres dans ce fichier. Essaie .srt, .vtt ou .ass.",
   "subs.noVideo": "Choisis d'abord une vidéo, puis ajoute ses sous-titres.",
+  "subs.link": "Ou colle un lien de sous-titres",
+  "subs.linkAdd": "Ajouter",
+  "subs.badLink": "Ça ne ressemble pas à un lien.",
+  "subs.linkFailed": "Impossible de télécharger des sous-titres depuis ce lien.",
 
   "src.empty": "Colle le lien d’une vidéo.",
   "src.notLink": "Ça ne ressemble pas à un lien.",

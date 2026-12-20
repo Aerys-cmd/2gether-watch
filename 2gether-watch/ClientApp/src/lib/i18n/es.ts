@@ -261,6 +261,10 @@ const es: Messages = {
   "subs.tooBig": "Ese archivo es demasiado grande para ser subtítulos.",
   "subs.unreadable": "No se pudieron leer subtítulos de ese archivo. Prueba .srt, .vtt o .ass.",
   "subs.noVideo": "Elige primero un video y luego añade sus subtítulos.",
+  "subs.link": "O pega un enlace de subtítulos",
+  "subs.linkAdd": "Añadir",
+  "subs.badLink": "Eso no parece un enlace.",
+  "subs.linkFailed": "No se pudieron descargar subtítulos de ese enlace.",
 
   "src.empty": "Pega el enlace de un video.",
   "src.notLink": "Eso no parece un enlace.",

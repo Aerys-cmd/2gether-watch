@@ -261,6 +261,10 @@ const de: Messages = {
   "subs.tooBig": "Die Datei ist zu groß für Untertitel.",
   "subs.unreadable": "Aus dieser Datei ließen sich keine Untertitel lesen. Versuch .srt, .vtt oder .ass.",
   "subs.noVideo": "Wähl zuerst ein Video, dann seine Untertitel.",
+  "subs.link": "Oder einen Untertitel-Link einfügen",
+  "subs.linkAdd": "Hinzufügen",
+  "subs.badLink": "Das sieht nicht nach einem Link aus.",
+  "subs.linkFailed": "Von diesem Link ließen sich keine Untertitel laden.",
 
   "src.empty": "Füge einen Link zu einem Video ein.",
   "src.notLink": "Das sieht nicht wie ein Link aus.",
