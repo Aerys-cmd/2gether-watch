@@ -120,6 +120,7 @@ public sealed partial class BlogService
             Body: document.ToHtml(MarkdownPipeline))
         {
             Lang = lang,
+            Markdown = bodyMarkdown,
             Updated = fields.TryGetValue("updated", out var u) ? ParseDate(u) : date,
             Category = fields.GetValueOrDefault("category", "guide"),
             Image = fields.GetValueOrDefault("image") is { Length: > 0 } img ? img : null,

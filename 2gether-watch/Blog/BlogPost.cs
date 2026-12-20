@@ -14,6 +14,9 @@ public sealed record BlogPost(
     bool Published,
     string Body)
 {
+    /// <summary>The body as written (Markdown, no front-matter). Feeds llms-full.txt.</summary>
+    public string Markdown { get; init; } = "";
+
     /// <summary>"en" (Content/blog) or "tr" (Content/blog/tr).</summary>
     public string Lang { get; init; } = "en";
 

@@ -459,6 +459,63 @@ test.describe("room (/room)", () => {
     await b.context.close();
   });
 
+  test("votes move a queued video up for everyone, survive simultaneous votes, and stop while the host locks the queue", async ({ browser }) => {
+    const url = roomUrl();
+    const a = await join(browser, url, "Deniz");
+    const b = await join(browser, url, "Ayşe");
+    const parts = [2, 3, 4].map(n => `${CLIP_URL}?part=${n}`);
+    await expect(status(a.page)).toHaveAttribute("data-status", "ok");
+    await a.page.getByTestId("video-url").fill(CLIP_URL);
+    await a.page.getByTestId("video-url").press("Enter");
+    await b.page.waitForFunction(() => window.room2.sync.status === "ready");
+
+    await a.page.getByRole("button", { name: "Change video" }).click();
+    const input = a.page.getByRole("dialog").getByTestId("video-url");
+    for (const u of parts) {
+      await input.fill(u);
+      await input.press("Enter");
+    }
+    await a.page.keyboard.press("Escape");
+    const rowsA = a.page.getByTestId("upnext").getByTestId("queue-item");
+    const rowsB = b.page.getByTestId("upnext").getByTestId("queue-item");
+    await expect(rowsB).toHaveCount(3);
+    const order = p => p.page.evaluate(() => window.room2.queue.map(i => i.url));
+
+    // Ayşe votes for the last one: it goes to the top for both, with one vote.
+    await rowsB.nth(2).getByTestId("queue-vote").click();
+    await expect.poll(() => order(a)).toEqual([parts[2], parts[0], parts[1]]);
+    await expect(rowsA.first().getByTestId("queue-votes")).toHaveText("1");
+    await expect(rowsB.first().getByTestId("queue-vote")).toHaveAttribute("aria-pressed", "true");
+    await expect(rowsA.first().getByTestId("queue-vote")).toHaveAttribute("aria-pressed", "false");
+
+    // Both vote for the last one at the same moment: neither vote is lost, and it overtakes.
+    await Promise.all([a, b].map(p => p.page.evaluate(() => window.room2.voteInQueue(window.room2.queue[2].id, true))));
+    for (const p of [a, b]) {
+      await p.page.waitForFunction(u => window.room2.queue[0]?.url === u && window.room2.queue[0].votes?.length === 2, parts[1]);
+    }
+    await expect(rowsA.first().getByTestId("queue-votes")).toHaveText("2");
+    expect(await order(b)).toEqual([parts[1], parts[2], parts[0]]);
+
+    // Ayşe takes her vote back from the second one; Deniz sees its count go.
+    await rowsB.nth(1).getByTestId("queue-vote").click();
+    await a.page.waitForFunction(() => window.room2.queue[1].votes === undefined);
+    await expect(rowsA.nth(1).getByTestId("queue-votes")).toHaveCount(0);
+
+    // The host locks the player: Ayşe still sees the counts but can't vote.
+    await a.page.getByTestId("lock-toggle").click();
+    await b.page.waitForFunction(() => window.room2.control.locked && !window.room2.canControl);
+    await expect(rowsB.getByTestId("queue-vote")).toHaveCount(0);
+    await expect(rowsB.first().getByTestId("queue-votes")).toHaveText("2");
+
+    // What the most votes picked plays next.
+    await b.page.waitForFunction(() => window.room2.queue.length === 3);
+    await a.page.getByTestId("next").click();
+    await b.page.waitForFunction(u => window.room2.sync.source?.url === u, parts[1]);
+
+    await a.context.close();
+    await b.context.close();
+  });
+
   test("reactions float over everyone's video, and video links in chat play with one click", async ({ browser }) => {
     const url = roomUrl();
     const a = await join(browser, url, "Deniz");

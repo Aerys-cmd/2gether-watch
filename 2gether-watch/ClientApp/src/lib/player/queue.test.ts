@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { MAX_QUEUE, QueueEngine, fetchTitle, fetchTitles, sanitizeItems, type QueueMessage } from "./queue";
+import { MAX_QUEUE, QueueEngine, byVotes, fetchTitle, fetchTitles, sanitizeItems, type QueueMessage } from "./queue";
 import type { VideoSource } from "./source";
 
 const yt = (id: string): VideoSource => ({ kind: "youtube", id, url: `https://www.youtube.com/watch?v=${id}` });
 const A = yt("aaaaaaaaaaa"), B = yt("bbbbbbbbbbb"), C = yt("ccccccccccc");
 
-function setup(tag = "me") {
+function setup(tag = "me", voter?: string, canEdit?: () => boolean) {
   const sent: { msg: QueueMessage; to?: string }[] = [];
   let beat: () => void = () => {};
   const q = new QueueEngine({
-    tag,
+    tag, voter, canEdit,
     send: (msg, to) => sent.push({ msg: structuredClone(msg), to }),
     onChange: () => {},
     setInterval: ((fn: () => void) => { beat = fn; return 1; }) as unknown as typeof setInterval,
@@ -160,5 +160,95 @@ describe("fetchTitles", () => {
     const fetcher = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
     expect(await fetchTitles([A], fetcher)).toEqual(["YouTube video aaaaaaaaaaa"]);
     expect(await fetchTitles([], fetcher)).toEqual([]);
+  });
+});
+
+describe("queue voting", () => {
+  /** Two engines wired to each other, like two peers through the relay. */
+  function pair() {
+    const a = setup("ta", "voterA"), b = setup("tb", "voterB");
+    const flush = () => {
+      for (let guard = 0; guard < 20 && (a.sent.length || b.sent.length); guard++) {
+        const fromA = a.sent.splice(0), fromB = b.sent.splice(0);
+        fromA.forEach(s => b.q.handleRemote(s.msg));
+        fromB.forEach(s => a.q.handleRemote(s.msg));
+      }
+    };
+    return { a, b, flush };
+  }
+
+  it("orders by votes, then by when they were added, and a vote can be taken back", () => {
+    const { q, sent } = setup("me", "v1");
+    q.add(A, "A", "x"); const b = q.add(B, "B", "x")!, c = q.add(C, "C", "x")!;
+    q.vote(c.id, true);
+    expect(q.items.map(i => i.title)).toEqual(["C", "A", "B"]);
+    expect(q.votedFor(q.items[0]!)).toBe(true);
+    expect(sent.at(-1)!.msg.items[0]!.votes).toEqual(["v1"]);
+    q.vote(b.id, true); // C and B have one each: a tie keeps the list order
+    expect(q.items.map(i => i.title)).toEqual(["C", "B", "A"]);
+    q.vote(c.id, false);
+    expect(q.items.map(i => i.title)).toEqual(["B", "C", "A"]);
+    expect(q.items.find(i => i.id === c.id)!.votes).toBeUndefined();
+    q.vote(c.id, false); // nothing to change: no message
+    expect(sent.at(-1)!.msg.rev).toBe(6);
+    expect(q.take()?.id).toBe(b.id); // the most voted plays next
+  });
+
+  it("sorts most votes first and keeps the order of ties", () => {
+    const it = (id: string, votes?: string[]) => ({ id, url: A.url, title: id, by: "x", votes });
+    expect(byVotes([it("a"), it("b", ["1"]), it("c", ["1", "2"]), it("d", ["3"])]).map(i => i.id)).toEqual(["c", "b", "d", "a"]);
+  });
+
+  it("counts each voter once, keeps only id-like voters, and leaves votes out when empty", () => {
+    const items = sanitizeItems([
+      { id: "a", url: A.url, title: "A", by: "x", votes: ["p1", "p1", "p2", 7, "bad id!", "x".repeat(65)] },
+      { id: "b", url: B.url, title: "B", by: "x", votes: [] },
+      { id: "c", url: C.url, title: "C", by: "x", votes: "p1" },
+      { id: "d", url: C.url, title: "D", by: "x", votes: Array.from({ length: 30 }, (_, k) => `v${k}`) },
+    ])!;
+    expect(items[0]!.votes).toEqual(["p1", "p2"]);
+    expect("votes" in items[1]!).toBe(false);
+    expect("votes" in items[2]!).toBe(false);
+    expect(items[3]!.votes).toHaveLength(20);
+  });
+
+  it("two people voting at the same moment both keep their vote", () => {
+    const { a, b, flush } = pair();
+    const x = a.q.add(A, "A", "x")!; a.q.add(B, "B", "x"); const z = a.q.add(C, "C", "x")!;
+    flush();
+    expect(b.q.items).toHaveLength(3);
+    // Both vote before either hears the other: same revision, one list wins the race.
+    a.q.vote(z.id, true);
+    b.q.vote(z.id, true);
+    flush();
+    for (const p of [a, b]) {
+      expect(p.q.items[0]!.id).toBe(z.id);
+      expect([...p.q.items[0]!.votes!].sort()).toEqual(["voterA", "voterB"]);
+    }
+    // Someone else's change racing my vote: mine still comes back.
+    a.q.move(x.id, 2);
+    b.q.vote(x.id, true);
+    flush();
+    expect(a.q.items.map(i => i.id)).toEqual(b.q.items.map(i => i.id));
+    expect(a.q.items.find(i => i.id === x.id)!.votes).toEqual(["voterB"]);
+  });
+
+  it("does not push my votes back while the queue is locked for me", () => {
+    let edit = true;
+    const me = setup("me", "v1", () => edit);
+    const a = me.q.add(A, "A", "x")!;
+    me.q.vote(a.id, true);
+    edit = false;
+    const before = me.sent.length;
+    me.q.handleRemote({ type: "queue", items: [{ id: a.id, url: A.url, title: "A", by: "x" }], rev: 9, rid: "host" });
+    expect(me.sent.length).toBe(before);
+    expect(me.q.items[0]!.votes).toBeUndefined();
+  });
+
+  it("needs a voter id to vote", () => {
+    const { q, sent } = setup();
+    const a = q.add(A, "A", "x")!;
+    q.vote(a.id, true);
+    expect(sent).toHaveLength(1);
   });
 });
