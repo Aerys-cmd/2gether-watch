@@ -100,3 +100,11 @@ Event parameters don't appear in standard reports until they are registered.
    retention; compare with the `watched_together` user property.
 
 Custom definitions only apply to data from the day they are created; older events aren't backfilled.
+
+## Visitors from AI assistants
+
+GA4 puts ChatGPT, Perplexity, Gemini, Copilot, Claude and similar referrers in the built-in default channel
+**AI Assistant** (Reports → Acquisition → Traffic acquisition, or the `Session default channel group` dimension in
+an exploration); no custom channel group is needed. ChatGPT links also carry `utm_source=chatgpt.com`.
+What those assistants read about the site comes from `/llms.txt`, `/llms-full.txt` and `/robots.txt`
+(`Seo/AiDiscovery.cs`); keep its "Key facts" current when a feature ships.
