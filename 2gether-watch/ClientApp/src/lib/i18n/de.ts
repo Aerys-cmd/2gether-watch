@@ -282,6 +282,8 @@ const de: Messages = {
   "src.vimeoOne": "Füge den Link zu einem einzelnen Vimeo-Video ein.",
   "src.twitchClip": "Twitch-Clips lassen sich noch nicht synchronisieren. Füge einen Video- (VOD) oder Kanallink ein.",
   "src.twitchOne": "Füge einen Twitch-Kanal- oder Video-(VOD-)Link ein.",
+  "src.kickOne": "Füge einen Kick-Kanal-Link ein, z. B. kick.com/name.",
+  "src.kickLive": "Kick lässt sich hier nur live schauen. Füge den Kanal-Link ein (kick.com/name).",
   "src.scShort": "Öffne zuerst den Kurzlink und füge dann die vollständige soundcloud.com-Adresse ein.",
   "src.scPlaylist": "Playlists werden noch nicht unterstützt. Füge den Link zu einem einzelnen SoundCloud-Track ein.",
 

@@ -53,6 +53,10 @@ describe("parseVideoInput", () => {
     ["https://www.twitch.tv/videos/2345678901", { kind: "twitch", video: "2345678901", channel: null, url: "https://www.twitch.tv/videos/2345678901" }],
     ["twitch.tv/SomeStreamer", { kind: "twitch", video: null, channel: "somestreamer", url: "https://www.twitch.tv/somestreamer" }],
     ["https://soundcloud.com/Artist-Name/a-track?si=x", { kind: "soundcloud", url: "https://soundcloud.com/artist-name/a-track" }],
+    ["https://kick.com/SomeStreamer", { kind: "kick", channel: "somestreamer", url: "https://kick.com/somestreamer" }],
+    ["kick.com/big-ex?ref=share", { kind: "kick", channel: "big-ex", url: "https://kick.com/big-ex" }],
+    ["https://www.kick.com/some_one/", { kind: "kick", channel: "some_one", url: "https://kick.com/some_one" }],
+    ["https://player.kick.com/somestreamer?autoplay=true", { kind: "kick", channel: "somestreamer", url: "https://kick.com/somestreamer" }],
   ])("understands %s", (input, source) => {
     const r = parseVideoInput(input);
     expect(r.ok && r.source).toEqual(source);
@@ -65,6 +69,11 @@ describe("parseVideoInput", () => {
     ["https://soundcloud.com/artist/sets/an-album", "Playlists"],
     ["https://soundcloud.com/artist", "SoundCloud"],
     ["https://www.dailymotion.com/video/x8abc", "Dailymotion"],
+    ["https://kick.com/somestreamer/videos/0b6f1d2a-1c2d-4e5f-8a9b-0c1d2e3f4a5b", "live"],
+    ["https://kick.com/somestreamer?clip=clip_01HXYZ", "live"],
+    ["https://kick.com/browse", "Kick"],
+    ["https://kick.com/", "Kick"],
+    ["https://kick.com/a", "Kick"],
   ])("explains what it can't play: %s", (input, word) => {
     const r = parseVideoInput(input);
     expect(r.ok).toBe(false);

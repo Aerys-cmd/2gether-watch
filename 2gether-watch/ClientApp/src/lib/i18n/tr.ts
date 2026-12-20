@@ -282,6 +282,8 @@ const tr: Messages = {
   "src.vimeoOne": "Tek bir Vimeo videosunun linkini yapıştır.",
   "src.twitchClip": "Twitch klipleri henüz senkronlanamıyor. Bir video (VOD) ya da kanal linki yapıştır.",
   "src.twitchOne": "Bir Twitch kanalı ya da video (VOD) linki yapıştır.",
+  "src.kickOne": "Bir Kick kanal linki yapıştır, ör. kick.com/isim.",
+  "src.kickLive": "Kick burada yalnızca canlı izlenebilir. Kanal linkini yapıştır (kick.com/isim).",
   "src.scShort": "Önce kısa linki aç, sonra tam soundcloud.com adresini yapıştır.",
   "src.scPlaylist": "Oynatma listeleri henüz desteklenmiyor. Tek bir SoundCloud parçasının linkini yapıştır.",
 

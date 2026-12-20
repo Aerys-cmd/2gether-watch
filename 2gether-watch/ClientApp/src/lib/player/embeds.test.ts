@@ -4,6 +4,7 @@ import type { AdapterEvents, PlayerStatus } from "./adapter";
 import { VimeoAdapter } from "./vimeo";
 import { TwitchAdapter } from "./twitch";
 import { SoundCloudAdapter } from "./soundcloud";
+import { KickAdapter, kickPlayerUrl } from "./kick";
 
 const flush = async (n = 5) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
 
@@ -150,5 +151,62 @@ describe("SoundCloudAdapter", () => {
     expect(ev.ended()).toBe(1);
     a.destroy();
     expect(host.children).toHaveLength(0);
+  });
+});
+
+describe("KickAdapter", () => {
+  const source = { kind: "kick" as const, channel: "somestreamer", url: "https://kick.com/somestreamer" };
+  const frameOf = (host: HTMLElement) => host.querySelector("iframe")!;
+
+  it("shows the channel paused, plays by loading it with autoplay, and pauses by loading it again", async () => {
+    const host = document.createElement("div");
+    const ev = events();
+    const a = new KickAdapter(source, host, ev.e);
+    expect(a.live).toBe(true);
+    expect(frameOf(host).src).toBe(kickPlayerUrl("somestreamer", false, false));
+    expect(frameOf(host).getAttribute("allow")).toContain("autoplay");
+    expect(ev.statuses).toEqual(["loading"]);
+    frameOf(host).dispatchEvent(new Event("load"));
+    expect(ev.statuses.at(-1)).toBe("ready");
+
+    expect(await a.play()).toBe(true);
+    expect(a.isPlaying()).toBe(true);
+    expect(frameOf(host).src).toBe("https://player.kick.com/somestreamer?autoplay=true&muted=false");
+    await a.play(); // already playing: no reload
+    expect(ev.statuses.filter(s => s === "loading")).toHaveLength(2);
+
+    a.pause();
+    expect(a.isPlaying()).toBe(false);
+    expect(frameOf(host).src).toBe("https://player.kick.com/somestreamer?autoplay=false&muted=false");
+    a.seek(); // live: nothing to do
+    expect(a.duration()).toBe(0);
+    a.destroy();
+    expect(host.querySelector("iframe")).toBeNull();
+  });
+
+  it("applies mute by reloading the player, and only when it changes", async () => {
+    const host = document.createElement("div");
+    const ev = events();
+    const a = new KickAdapter(source, host, ev.e);
+    await a.play();
+    a.setVolume(0.8, false);
+    expect(ev.statuses.filter(s => s === "loading")).toHaveLength(2);
+    a.setVolume(1, true);
+    expect(frameOf(host).src).toBe("https://player.kick.com/somestreamer?autoplay=true&muted=true");
+    a.setVolume(0.5, true);
+    expect(ev.statuses.filter(s => s === "loading")).toHaveLength(3);
+    a.setVolume(0.5, false);
+    expect(frameOf(host).src).toBe("https://player.kick.com/somestreamer?autoplay=true&muted=false");
+    a.destroy();
+  });
+
+  it("reports a player that never loads (blocked or offline)", () => {
+    vi.useFakeTimers();
+    const host = document.createElement("div");
+    const ev = events();
+    const a = new KickAdapter(source, host, ev.e);
+    vi.advanceTimersByTime(20_000);
+    expect(ev.statuses.at(-1)).toMatch(/^error:.*Kick/);
+    a.destroy();
   });
 });

@@ -282,6 +282,8 @@ const es: Messages = {
   "src.vimeoOne": "Pega el enlace de un solo video de Vimeo.",
   "src.twitchClip": "Los clips de Twitch aún no se pueden sincronizar. Pega el enlace de un video (VOD) o de un canal.",
   "src.twitchOne": "Pega el enlace de un canal o video (VOD) de Twitch.",
+  "src.kickOne": "Pega el enlace de un canal de Kick, como kick.com/nombre.",
+  "src.kickLive": "Kick solo se puede ver en directo aquí. Pega el enlace del canal (kick.com/nombre).",
   "src.scShort": "Abre primero el enlace corto y pega la dirección completa de soundcloud.com.",
   "src.scPlaylist": "Las listas de reproducción aún no son compatibles. Pega el enlace de una sola pista de SoundCloud.",
 
