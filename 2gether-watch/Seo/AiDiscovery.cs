@@ -65,8 +65,8 @@ public static class AiDiscovery
             - Room size: up to 10 people per room.
             - Sources: YouTube (videos and playlists, up to 50 videos into the shared queue), Vimeo, Twitch, Kick (live streams), SoundCloud, direct video file links (MP4, WebM). Anything else (e.g. a site with no embed) can be screen-shared from a computer.
             - Local files: play a video file from your own computer for everyone; it streams from your browser and is never uploaded (Chrome, Edge, Firefox on desktop; not Safari or iOS).
-            - Subtitles: load an .srt, .vtt or .ass file and everyone sees it, with a shared timing fix.
-            - Sync: play, pause and seek are shared; everyone stays on the same second. Shared queue and "watched earlier" history.
+            - Subtitles: load an .srt, .vtt or .ass file (or paste a link to one) and everyone sees it, with a shared timing fix.
+            - Sync: play, pause and seek are shared; everyone stays on the same second. Shared queue (anyone can vote for what plays next) and "watched earlier" history.
             - Calls: voice and video calls built in (peer-to-peer WebRTC, encrypted), per-person volume mixer, emoji reactions, live chat.
             - Screen sharing: from a desktop browser, with sound where the browser allows it.
             - Host controls: the room creator can lock playback, give or take control, hand over the room and remove people.

@@ -262,6 +262,10 @@ const pt: Messages = {
   "subs.tooBig": "Esse arquivo é grande demais para ser de legendas.",
   "subs.unreadable": "Não deu para ler legendas desse arquivo. Tente .srt, .vtt ou .ass.",
   "subs.noVideo": "Escolha um vídeo primeiro e depois adicione as legendas.",
+  "subs.link": "Ou cole um link de legendas",
+  "subs.linkAdd": "Adicionar",
+  "subs.badLink": "Isso não parece um link.",
+  "subs.linkFailed": "Não foi possível baixar legendas desse link.",
 
   "src.empty": "Cole o link de um vídeo.",
   "src.notLink": "Isso não parece um link.",
