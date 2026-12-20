@@ -185,6 +185,8 @@ export class Room {
     this.queueEngine = new QueueEngine({
       send: (msg, to) => this.relay(msg, to),
       onChange: () => (this.queue = [...this.queueEngine.items]),
+      voter: this.clientId,
+      canEdit: () => this.canControl,
     });
   }
 
@@ -508,6 +510,13 @@ export class Room {
 
   removeFromQueue(id: string): void { if (this.allowed()) this.queueEngine.remove(id); }
   moveInQueue(id: string, to: number): void { if (this.allowed()) this.queueEngine.move(id, to); }
+  /** Vote for a queued video to play sooner (or take the vote back); most votes go first. */
+  voteInQueue(id: string, on: boolean): void {
+    if (!this.allowed()) return;
+    this.queueEngine.vote(id, on);
+    const item = this.queueEngine.items.find(i => i.id === id);
+    track("queue_vote", { on, votes: item?.votes?.length ?? 0, length: this.queueEngine.length });
+  }
 
   sendChat(text: string): void {
     const clean = text.trim().slice(0, 2000);

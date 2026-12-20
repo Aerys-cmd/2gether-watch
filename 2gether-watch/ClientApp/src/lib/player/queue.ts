@@ -6,6 +6,8 @@ export interface QueueItem {
   title: string;
   /** Name of the person who added it, as they called themselves. */
   by: string;
+  /** Who voted to play it sooner: each voter's per-tab client id (left out when nobody did). */
+  votes?: string[];
 }
 
 export interface QueueMessage {
@@ -17,6 +19,24 @@ export interface QueueMessage {
 
 export const MAX_QUEUE = 100;
 const MAX_TITLE = 200;
+/** More than a full room can cast; a list grown past it is someone's bug, not a vote. */
+const MAX_VOTES = 20;
+const VOTER = /^[A-Za-z0-9_-]{1,64}$/;
+
+export const voteCount = (i: QueueItem): number => i.votes?.length ?? 0;
+
+/** Most votes first; equal votes keep their order (the order they were added, unless someone moved them). */
+export function byVotes(items: QueueItem[]): QueueItem[] {
+  return items.map((it, k) => [it, k] as const)
+    .sort(([a, i], [b, j]) => voteCount(b) - voteCount(a) || i - j)
+    .map(([it]) => it);
+}
+
+function sanitizeVotes(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out = [...new Set(raw.filter((v): v is string => typeof v === "string" && VOTER.test(v)))].slice(0, MAX_VOTES);
+  return out.length ? out : undefined;
+}
 
 export const isQueueMessage = (p: { type: string }): p is QueueMessage => p.type === "queue";
 
@@ -32,12 +52,15 @@ export function sanitizeItems(raw: unknown): QueueItem[] | null {
     const id = typeof o.id === "string" ? o.id.slice(0, 40) : "";
     if (!source || !id || seen.has(id)) continue;
     seen.add(id);
-    out.push({
+    const item: QueueItem = {
       id,
       url: source.url,
       title: (typeof o.title === "string" ? o.title : "").trim().slice(0, MAX_TITLE) || fallbackTitle(source),
       by: (typeof o.by === "string" ? o.by : "").trim().slice(0, 40) || "Someone",
-    });
+    };
+    const votes = sanitizeVotes(o.votes);
+    if (votes) item.votes = votes;
+    out.push(item);
   }
   return out;
 }
@@ -58,6 +81,10 @@ export function fallbackTitle(s: VideoSource): string {
 export interface QueueOptions {
   send: (msg: QueueMessage, to?: string) => void;
   onChange: () => void;
+  /** My per-tab client id, the name my votes go under. */
+  voter?: string;
+  /** I may edit the queue right now (false while the host has locked it); my votes wait otherwise. */
+  canEdit?: () => boolean;
   tag?: string;
   heartbeatMs?: number;
   setInterval?: typeof setInterval;
@@ -68,6 +95,11 @@ export interface QueueOptions {
  * The room's shared "up next" list. Everyone can add, remove, reorder or skip. Every change
  * sends the whole list with a revision (ties broken by a random tag), so concurrent edits
  * converge and a missed message heals from the periodic heartbeat.
+ *
+ * Votes ride the same list: each item carries its voters' ids and the list keeps most-voted
+ * first. Two people voting at the same moment would lose one vote to the revision race, so
+ * every peer remembers its own votes and puts them back whenever a list without them wins.
+ * Nobody else ever changes my id's votes, so that always converges.
  */
 export class QueueEngine {
   items: QueueItem[] = [];
@@ -75,6 +107,8 @@ export class QueueEngine {
   private by = "";
   private readonly tag: string;
   private timer: ReturnType<typeof setInterval> | null;
+  /** My own votes (item id → voted), the truth for my id whatever list wins. */
+  private readonly mine = new Map<string, boolean>();
 
   constructor(private readonly opts: QueueOptions) {
     this.tag = opts.tag ?? Math.random().toString(36).slice(2, 10);
@@ -125,6 +159,20 @@ export class QueueEngine {
     this.commit(next);
   }
 
+  /** Vote for an item (or take my vote back); the list re-sorts, most votes first. */
+  vote(id: string, on: boolean): void {
+    const voter = this.opts.voter;
+    if (!voter || !this.items.some(i => i.id === id)) return;
+    this.mine.set(id, on);
+    const next = this.withMyVotes(this.items);
+    if (next) this.commit(next);
+  }
+
+  /** Did I vote for this item? */
+  votedFor(item: QueueItem): boolean {
+    return !!this.opts.voter && !!item.votes?.includes(this.opts.voter);
+  }
+
   /** Take an item out of the list to play it now (the first one when no id is given). */
   take(id?: string): QueueItem | null {
     const item = id ? this.items.find(i => i.id === id) : this.items[0];
@@ -144,6 +192,33 @@ export class QueueEngine {
     }
     this.items = items;
     this.opts.onChange();
+    // A list that lost one of my votes (someone else's change won the race) gets it back.
+    if (this.mine.size && (this.opts.canEdit?.() ?? true)) {
+      const healed = this.withMyVotes(items);
+      if (healed) this.commit(healed);
+    }
+  }
+
+  /**
+   * The list with my remembered votes applied and sorted by votes, or null when it already
+   * says what I want. Forgets votes for items that are gone.
+   */
+  private withMyVotes(items: QueueItem[]): QueueItem[] | null {
+    const voter = this.opts.voter;
+    if (!voter) return null;
+    for (const id of this.mine.keys()) if (!items.some(i => i.id === id)) this.mine.delete(id);
+    let changed = false;
+    const next = items.map(it => {
+      const want = this.mine.get(it.id);
+      const has = !!it.votes?.includes(voter);
+      if (want === undefined || want === has) return it;
+      changed = true;
+      const votes = want ? [...(it.votes ?? []), voter].slice(0, MAX_VOTES) : (it.votes ?? []).filter(v => v !== voter);
+      const copy: QueueItem = { ...it };
+      if (votes.length) copy.votes = votes; else delete copy.votes;
+      return copy;
+    });
+    return changed ? byVotes(next) : null;
   }
 
   /** Bring one newcomer up to date. */

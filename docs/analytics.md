@@ -58,6 +58,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `subtitles_failed` | `reason` (no_video / too_big / unreadable) |
 | `subtitles_shifted` | `direction` (earlier / later / reset), `seconds` (the timing fix it ended on, absolute) — someone fixed the subtitle timing for everyone; one event per burst of presses (3 s quiet) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
+| `queue_vote` | `on` (true: voted, false: took the vote back), `votes` (the item's votes after it), `length` (queue length) |
 | `playlist_add` | `count` (videos taken from the list, up to 50), `played` (yes: the first one started playing), `via` (picker / homepage) — a YouTube playlist link went into the queue (no list id) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind` |
