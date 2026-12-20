@@ -13,6 +13,9 @@
   import type { Room } from "../lib/room/room.svelte";
   import { mixer } from "../lib/audio/mixer.svelte";
   import { fade, pop, rise } from "../lib/ui/motion";
+  import { pipElement, pipSupported, routePipControls, togglePip } from "../lib/player/pip";
+  import { track } from "../lib/room/analytics";
+  import { untrack } from "svelte";
 
   let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, startsAt = null, onMixer = null, ducked = false }:
     { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
@@ -98,6 +101,53 @@
   const sharingSelf = $derived(room.local.screen);
   const screenActive = $derived(!!screenPeer || sharingSelf);
 
+  // Picture-in-picture: our own <video> (a video link, a shared file) or someone's screen share.
+  // YouTube and the other embeds are iframes, which no browser lets a page float.
+  const canPip = pipSupported();
+  let screenVideoEl: HTMLVideoElement | undefined = $state();
+  const pipTarget = $derived(!canPip ? undefined
+    : screenPeer ? screenVideoEl
+    : !sharingSelf && (sync.source?.kind === "html5" || sync.source?.kind === "file") ? videoEl : undefined);
+  let floating = $state(false);
+  let pipRoute: ReturnType<typeof routePipControls> | null = null;
+  $effect(() => {
+    const v = pipTarget;
+    if (!v) return;
+    const screen = v !== videoEl;
+    // The floating window's buttons act on the room; a screen share can't be paused from here.
+    pipRoute = untrack(() => routePipControls(v, screen
+      ? { isPlaying: () => true, play: () => {}, pause: () => {} }
+      : {
+          isPlaying: () => room.sync.playing,
+          play: () => { if (room.sync.blocked) room.engine.unblock(); else room.play(); },
+          pause: () => room.pause(),
+          seekBy: s => {
+            const p = room.engine.player;
+            if (p) room.seek(Math.max(0, Math.min(p.duration() || Infinity, p.currentTime() + s)));
+          },
+        }));
+    const onChange = () => (floating = pipElement() === v);
+    onChange();
+    v.addEventListener("enterpictureinpicture", onChange);
+    v.addEventListener("leavepictureinpicture", onChange);
+    return () => {
+      pipRoute?.dispose();
+      pipRoute = null;
+      v.removeEventListener("enterpictureinpicture", onChange);
+      v.removeEventListener("leavepictureinpicture", onChange);
+      // Another kind of video (or the share ended): the floating window would only show black.
+      if (pipElement() === v) void (document as Document & { exitPictureInPicture?: () => Promise<void> }).exitPictureInPicture?.().catch(() => {});
+      floating = false;
+    };
+  });
+  $effect(() => { void sync.playing; pipRoute?.refresh(); });
+
+  async function togglePipNow() {
+    if (!pipTarget) return;
+    if (await togglePip(pipTarget)) track("ui_feature", { feature: screenPeer ? "pip_screen" : "pip" });
+    poke();
+  }
+
   // The video plays at this listener's mixer level, and goes silent while a screen share has the stage.
   // Read every input before touching the player: with `player?.setVolume(...)` the arguments are
   // skipped while there is no player yet, so the effect would never subscribe to them.
@@ -159,6 +209,7 @@
       case " ": case "k": togglePlay(); return true;
       case "m": mixer.toggleFilm(); poke(); return true;
       case "f": void toggleFullscreen(); return true;
+      case "p": if (!pipTarget) return false; void togglePipNow(); return true;
       case "c": if (!subs) return false; subPrefs.on = !subPrefs.on; poke(); return true;
       case "n": if (!onNext) return false; onNext(); poke(); return true;
       case "t": if (!onToggleCinema) return false; onToggleCinema(); poke(); return true;
@@ -349,6 +400,9 @@
         {#if onToggleCinema && !phone}
           <button class="ctl" class:on={cinema} aria-pressed={cinema} aria-label={cinema ? t("exitCinemaTitle") : t("stage.cinema")} title={cinema ? t("exitCinemaTitle") : t("stage.cinema")} onclick={onToggleCinema} data-testid="cinema"><Icon name="theater" /></button>
         {/if}
+        {#if pipTarget}
+          <button class="ctl" class:on={floating} aria-pressed={floating} aria-label={floating ? t("stage.exitPip") : t("stage.pip")} title={floating ? t("stage.exitPip") : t("stage.pip")} onclick={togglePipNow} data-testid="pip"><Icon name="pip" size={phone ? 18 : 20} /></button>
+        {/if}
         <button class="ctl" aria-label={fs ? t("stage.exitFullscreen") : t("stage.fullscreen")} title={fs ? t("stage.exitFullscreen") : t("stage.fullscreen")} onclick={toggleFullscreen} data-testid="fullscreen"><Icon name={fs ? "exitfull" : "full"} size={phone ? 18 : 20} /></button>
       </div>
     </div>
@@ -357,7 +411,7 @@
   {#if screenActive}
     <div class="screen" transition:fade={{ duration: 260 }}>
       {#if screenPeer}
-        <TrackVideo track={screenPeer.tracks.screen} fit="contain" label={t("stage.screenOf", { name: screenPeer.name })} />
+        <TrackVideo track={screenPeer.tracks.screen} bind:el={screenVideoEl} fit="contain" label={t("stage.screenOf", { name: screenPeer.name })} />
         <div class="chip"><Icon name="screen" size={14} />{t("stage.sharing", { name: screenPeer.name })}</div>
       {:else}
         <div class="center">
