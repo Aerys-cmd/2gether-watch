@@ -58,6 +58,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `subtitles_failed` | `reason` (no_video / too_big / unreadable / bad_link / unreachable) |
 | `subtitles_shifted` | `direction` (earlier / later / reset), `seconds` (the timing fix it ended on, absolute) — someone fixed the subtitle timing for everyone; one event per burst of presses (3 s quiet) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
+| `queue_vote` | `on` (true: voted, false: took the vote back), `votes` (the item's votes after it), `length` (queue length) |
 | `playlist_add` | `count` (videos taken from the list, up to 50), `played` (yes: the first one started playing), `via` (picker / homepage) — a YouTube playlist link went into the queue (no list id) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind` |
@@ -100,3 +101,11 @@ Event parameters don't appear in standard reports until they are registered.
    retention; compare with the `watched_together` user property.
 
 Custom definitions only apply to data from the day they are created; older events aren't backfilled.
+
+## Visitors from AI assistants
+
+GA4 puts ChatGPT, Perplexity, Gemini, Copilot, Claude and similar referrers in the built-in default channel
+**AI Assistant** (Reports → Acquisition → Traffic acquisition, or the `Session default channel group` dimension in
+an exploration); no custom channel group is needed. ChatGPT links also carry `utm_source=chatgpt.com`.
+What those assistants read about the site comes from `/llms.txt`, `/llms-full.txt` and `/robots.txt`
+(`Seo/AiDiscovery.cs`); keep its "Key facts" current when a feature ships.

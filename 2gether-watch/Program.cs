@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using _2gether_watch.Blog;
 using _2gether_watch.Errors;
 using _2gether_watch.Rooms;
+using _2gether_watch.Seo;
 using _2gether_watch.Subtitles;
 using _2gether_watch.Turn;
 using Microsoft.AspNetCore.Hosting.StaticWebAssets;
@@ -177,30 +178,14 @@ app.MapGet("/tr/blog/feed.xml", (HttpContext context, BlogService blog) =>
     Results.Text(BlogFeeds.Rss(context.Request.PublicBaseUrl(), blog, "tr"), "application/rss+xml; charset=utf-8"));
 
 app.MapGet("/robots.txt", (HttpContext context) =>
-{
-    var baseUrl = context.Request.PublicBaseUrl();
-    return Results.Text($"User-agent: *\nAllow: /\n\nSitemap: {baseUrl}/sitemap.xml\n", "text/plain");
-});
+    Results.Text(AiDiscovery.RobotsTxt(context.Request.PublicBaseUrl()), "text/plain"));
 
+// What AI assistants read to describe and cite the site (Seo/AiDiscovery.cs).
 app.MapGet("/llms.txt", (HttpContext context, BlogService blog) =>
-{
-    var baseUrl = context.Request.PublicBaseUrl();
-    var text = $"""
-        # 2gether Watch
+    Results.Text(AiDiscovery.LlmsTxt(context.Request.PublicBaseUrl(), blog), "text/plain; charset=utf-8"));
 
-        > Free browser-based watch party app. Sync YouTube, Vimeo, Twitch, SoundCloud or direct video URLs across
-        > up to 10 peers with no sign-up, plus optional audio/video calls, live chat, and
-        > screen sharing, powered by WebRTC.
-
-        - [Home]({baseUrl}/): Create or join a room
-        - [Blog]({baseUrl}/blog): Guides and comparisons
-        {string.Join('\n', blog.GetAll().Select(p => $"- [{p.Title}]({baseUrl}{p.Path}): {p.Description}"))}
-        - [Blog, Türkçe]({baseUrl}/tr/blog): Birlikte izleme rehberleri
-        {string.Join('\n', blog.GetAll("tr").Select(p => $"- [{p.Title}]({baseUrl}{p.Path}): {p.Description}"))}
-        - [Privacy]({baseUrl}/Privacy): Privacy policy
-        """;
-    return Results.Text(text, "text/plain");
-});
+app.MapGet("/llms-full.txt", (HttpContext context, BlogService blog) =>
+    Results.Text(AiDiscovery.LlmsFullTxt(context.Request.PublicBaseUrl(), blog), "text/markdown; charset=utf-8"));
 
 // Links to the old room (/classic/room, removed) and the preview (/next/room) still land in the room.
 app.MapGet("/classic/room/{id}", (string id) => Results.Redirect($"/room/{Uri.EscapeDataString(id)}"));

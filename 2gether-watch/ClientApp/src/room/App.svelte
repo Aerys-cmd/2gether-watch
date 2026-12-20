@@ -317,6 +317,8 @@
     onPlay: (id: string) => room.playNext(id),
     onRemove: (id: string) => room.removeFromQueue(id),
     onMove: (id: string, to: number) => room.moveInQueue(id, to),
+    onVote: (id: string, on: boolean) => room.voteInQueue(id, on),
+    me: room.clientId,
     readonly: !room.canControl,
   });
 
