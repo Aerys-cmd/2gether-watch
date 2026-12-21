@@ -1,7 +1,8 @@
 <script lang="ts">
-  let { track, mirror = false, fit = "cover", label = "" }:
-    { track: MediaStreamTrack | null; mirror?: boolean; fit?: "cover" | "contain"; label?: string } = $props();
-  let el: HTMLVideoElement | undefined = $state();
+  let { track, mirror = false, fit = "cover", label = "", el = $bindable() }:
+    { track: MediaStreamTrack | null; mirror?: boolean; fit?: "cover" | "contain"; label?: string;
+      /** The <video> itself, for picture-in-picture. */
+      el?: HTMLVideoElement } = $props();
 
   $effect(() => {
     if (!el) return;

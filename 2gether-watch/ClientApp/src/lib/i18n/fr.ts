@@ -203,6 +203,8 @@ const fr: Messages = {
   "stage.cinema": "Mode cinéma (T)",
   "stage.fullscreen": "Plein écran (F)",
   "stage.exitFullscreen": "Quitter le plein écran (F)",
+  "stage.pip": "Image dans l’image (P)",
+  "stage.exitPip": "Revenir sur la page (P)",
   "stage.rotateHint": "Tourne ton téléphone pour une image plus grande",
   "stage.screenOf": "Écran de {name}",
   "stage.sharing": "{name} partage son écran",
