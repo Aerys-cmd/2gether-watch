@@ -333,6 +333,24 @@ const pt: Messages = {
   "mixer.noVideo": "Ainda não há vídeo. Seu nível fica salvo para quando começar.",
   "mixer.empty": "Quando alguém entrar, você pode aumentar ou abaixar a voz da pessoa aqui.",
   "mixer.private": "Só você ouve esta mixagem. Cada um ajusta a sua.",
+
+  // Keyboard shortcuts list
+  "keys.title": "Atalhos do teclado",
+  "keys.video": "Vídeo",
+  "keys.room": "Sala",
+  "keys.space": "Espaço",
+  "keys.play": "Tocar ou pausar",
+  "keys.seek5": "Voltar ou avançar 5 segundos",
+  "keys.seek10": "Voltar ou avançar 10 segundos",
+  "keys.sound": "Ligar ou desligar o som do vídeo",
+  "keys.subtitles": "Mostrar ou esconder legendas",
+  "keys.next": "Próximo da fila",
+  "keys.fullscreen": "Tela cheia",
+  "keys.cinema": "Modo cinema",
+  "keys.pip": "Picture-in-picture",
+  "keys.mic": "Ligar ou desligar o microfone",
+  "keys.chat": "Mostrar ou esconder o chat",
+  "keys.help": "Abrir esta lista",
 };
 
 export default pt;
