@@ -933,7 +933,7 @@ export class Room {
       void this.resolveTitle(url);
     }
     this.lastSourceUrl = e.source?.url ?? null;
-    if (e.error && e.error !== this.lastError && e.source) track("player_error", { kind: e.source.kind });
+    if (e.error && e.error !== this.lastError && e.source) track("player_error", { kind: e.source.kind, reason: e.errorReason ?? "unknown" });
     this.lastError = e.error;
     if (e.blocked && !this.wasBlocked && e.source) track("autoplay_blocked", { kind: e.source.kind });
     this.wasBlocked = e.blocked;

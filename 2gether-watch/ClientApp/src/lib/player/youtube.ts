@@ -1,5 +1,5 @@
 import { t, type MessageKey } from "../i18n/index.svelte";
-import type { AdapterEvents, PlayerAdapter } from "./adapter";
+import type { AdapterEvents, ErrorReason, PlayerAdapter } from "./adapter";
 import { isYouTubeId, type VideoSource } from "./source";
 
 /* Minimal typing of the YouTube IFrame API surface we use. */
@@ -88,6 +88,15 @@ const ERRORS: Record<number, MessageKey> = {
   150: "err.yt.owner",
 };
 
+/** YouTube onError code as an analytics category. */
+export function errorReason(code: number): ErrorReason {
+  if (code === 2) return "invalid";
+  if (code === 5) return "embed";
+  if (code === 100) return "removed";
+  if (code === 101 || code === 150) return "owner";
+  return "other";
+}
+
 export class YouTubeAdapter implements PlayerAdapter {
   private player: YTPlayer | null = null;
   private ready = false;
@@ -120,10 +129,10 @@ export class YouTubeAdapter implements PlayerAdapter {
             else if (data === YT.PlayerState.PLAYING || data === YT.PlayerState.PAUSED) events.onStatus("ready");
             else if (data === YT.PlayerState.ENDED) events.onEnded();
           },
-          onError: ({ data }: { data: number }) => events.onStatus("error", t(ERRORS[data] ?? "err.cantPlayHere")),
+          onError: ({ data }: { data: number }) => events.onStatus("error", t(ERRORS[data] ?? "err.cantPlayHere"), errorReason(data)),
         },
       });
-    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "YouTube" })));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "YouTube" }), "api_load"));
   }
 
   private whenReady(fn: () => void): void {

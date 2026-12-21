@@ -117,6 +117,19 @@ describe("SyncEngine", () => {
       .toEqual([[0, false, "https://example.com/a.mp4", 1], [5, true, "https://example.com/a.mp4", 2]]);
   });
 
+  it("keeps the error category for analytics and clears it with the next video", () => {
+    const { engine, adapters } = setup();
+    engine.load({ kind: "html5", url: "https://example.com/a.mp4" });
+    adapters[0]!.events.onStatus("error", "nope", "unsupported");
+    expect([engine.error, engine.errorReason]).toEqual(["nope", "unsupported"]);
+    adapters[0]!.events.onStatus("ready");
+    expect(engine.errorReason).toBeNull();
+    adapters[0]!.events.onStatus("error", "nope");
+    expect(engine.errorReason).toBeNull();
+    engine.load({ kind: "html5", url: "https://example.com/b.mp4" });
+    expect([engine.error, engine.errorReason]).toEqual([null, null]);
+  });
+
   it("sends a targeted snapshot to a newcomer", () => {
     const { engine, sent, adapters } = setup();
     engine.load({ kind: "youtube", id: "dQw4w9WgXcQ", url: YT });

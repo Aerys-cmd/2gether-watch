@@ -1,5 +1,5 @@
 import { t } from "../i18n/index.svelte";
-import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "./adapter";
+import type { AdapterEvents, ErrorReason, PlayerAdapter, PlayerStatus } from "./adapter";
 import { sourceFromUrl, type VideoSource } from "./source";
 
 export type SyncAction = "load" | "play" | "pause" | "seek" | "tick";
@@ -74,6 +74,8 @@ export class SyncEngine {
   source: VideoSource | null = null;
   status: PlayerStatus | "idle" = "idle";
   error: string | null = null;
+  /** Category of `error` for analytics; null when there is no error or the player gave none. */
+  errorReason: ErrorReason | null = null;
   /** The room is playing but the browser refused to start playback without a tap. */
   blocked = false;
   /** We started muted because the browser refused sound before the first tap. */
@@ -309,9 +311,10 @@ export class SyncEngine {
     this.source = source;
     this.status = "loading";
     this.error = null;
+    this.errorReason = null;
     this.blocked = false;
     this.adapter = this.opts.createAdapter(source, {
-      onStatus: (status, detail) => {
+      onStatus: (status, detail, reason) => {
         this.status = status;
         if (status === "ready" && this.catchUp) {
           const { time, at } = this.catchUp;
@@ -319,6 +322,7 @@ export class SyncEngine {
           if (this.wantPlaying) this.adapter?.seek(time + (Date.now() - at) / 1000);
         }
         this.error = status === "error" ? detail ?? t("err.cantPlay") : null;
+        this.errorReason = status === "error" ? reason ?? null : null;
         this.changed();
       },
       onEnded: () => this.onEnded(),

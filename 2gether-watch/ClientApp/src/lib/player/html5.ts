@@ -1,5 +1,5 @@
 import { t } from "../i18n/index.svelte";
-import type { AdapterEvents, PlayerAdapter } from "./adapter";
+import type { AdapterEvents, ErrorReason, PlayerAdapter } from "./adapter";
 import type { VideoSource } from "./source";
 
 /** Drive and Dropbox fail for their own reasons (sharing settings, file type); say which. */
@@ -10,6 +10,14 @@ function errorKey(url: string): "err.drive" | "err.dropbox" | "err.html5" {
   return "err.html5";
 }
 
+/** HTML5 MediaError code (1-4) as an analytics category. */
+export function mediaErrorReason(code: number | undefined): ErrorReason {
+  if (code === 1) return "aborted";
+  if (code === 2) return "network";
+  if (code === 3) return "decode";
+  return "unsupported";
+}
+
 export class Html5Adapter implements PlayerAdapter {
   constructor(readonly source: VideoSource, private readonly video: HTMLVideoElement, events: AdapterEvents) {
     events.onStatus("loading");
@@ -17,7 +25,7 @@ export class Html5Adapter implements PlayerAdapter {
     video.onwaiting = () => events.onStatus("buffering");
     video.onplaying = () => events.onStatus("ready");
     video.onended = () => events.onEnded();
-    video.onerror = () => events.onStatus("error", t(errorKey(source.url)));
+    video.onerror = () => events.onStatus("error", t(errorKey(source.url)), mediaErrorReason(video.error?.code));
     video.src = source.url;
     video.load();
   }
