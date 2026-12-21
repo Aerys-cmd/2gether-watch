@@ -61,7 +61,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `queue_vote` | `on` (true: voted, false: took the vote back), `votes` (the item's votes after it), `length` (queue length) |
 | `playlist_add` | `count` (videos taken from the list, up to 50), `played` (yes: the first one started playing), `via` (picker / homepage) — a YouTube playlist link went into the queue (no list id) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
-| `player_error` | `kind` |
+| `player_error` | `kind`, `reason` — `api_load` (the service's player script didn't load: network, blocker, country filter), YouTube `invalid` / `embed` / `removed` / `owner` / `other`, Vimeo `private` / `other`, Twitch `offline`, SoundCloud `track`, Kick `timeout`, HTML5 MediaError `aborted` / `network` / `decode` / `unsupported`, shared file `owner_left` / `reloaded`, else `unknown` |
 | `autoplay_blocked` | `kind` — the browser asked for a tap before playing |
 | `media_on` | `kind` (mic / camera / screen), `peers` — first time per visit |
 | `media_error` | `kind`, `reason` (denied / not_found / in_use / other) |

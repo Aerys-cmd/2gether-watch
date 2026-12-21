@@ -2,8 +2,23 @@ import type { VideoSource } from "./source";
 
 export type PlayerStatus = "loading" | "ready" | "buffering" | "error";
 
+/**
+ * Why a player failed, as a short category for analytics (`player_error.reason`). Never a link,
+ * a file name or the localized message.
+ */
+export type ErrorReason =
+  | "api_load"      // the service's player script didn't load (blocked network, ad blocker, country filter)
+  | "invalid" | "embed" | "removed" | "owner" | "other" // YouTube onError 2 / 5 / 100 / 101+150 / anything else
+  | "private"       // Vimeo privacy setting
+  | "offline"       // Twitch channel offline
+  | "track"         // SoundCloud widget error
+  | "timeout"       // Kick player never answered
+  | "aborted" | "network" | "decode" | "unsupported" // HTML5 MediaError codes 1-4
+  | "owner_left" | "reloaded"; // a shared file whose sharer is gone or reloaded
+
 export interface AdapterEvents {
-  onStatus: (status: PlayerStatus, detail?: string) => void;
+  /** `reason` only with "error". */
+  onStatus: (status: PlayerStatus, detail?: string, reason?: ErrorReason) => void;
   onEnded: () => void;
 }
 

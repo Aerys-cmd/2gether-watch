@@ -1,5 +1,5 @@
 import { t } from "../i18n/index.svelte";
-import type { AdapterEvents, PlayerAdapter } from "./adapter";
+import type { AdapterEvents, ErrorReason, PlayerAdapter } from "./adapter";
 import { Html5Adapter } from "./html5";
 import type { VideoSource } from "./source";
 
@@ -127,7 +127,7 @@ export class RemoteFileAdapter implements PlayerAdapter {
   update(state: RemoteFileState): void {
     if (state.kind === "gone") {
       this.show([]);
-      this.setStatus("error", state.self ? t("file.reloaded") : t("file.ownerLeft"));
+      this.setStatus("error", state.self ? t("file.reloaded") : t("file.ownerLeft"), state.self ? "reloaded" : "owner_left");
       return;
     }
     if (state.kind === "waiting" || !state.video && !state.audio) {
@@ -160,10 +160,10 @@ export class RemoteFileAdapter implements PlayerAdapter {
     this.setStatus("ready");
   };
 
-  private setStatus(s: "loading" | "ready" | "error", detail?: string): void {
+  private setStatus(s: "loading" | "ready" | "error", detail?: string, reason?: ErrorReason): void {
     if (this.status === s) return;
     this.status = s;
-    this.events.onStatus(s, detail);
+    this.events.onStatus(s, detail, reason);
   }
 
   async play(): Promise<boolean> {

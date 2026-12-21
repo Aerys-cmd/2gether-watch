@@ -52,8 +52,8 @@ export class TwitchAdapter implements PlayerAdapter {
       });
       p.addEventListener(T.PLAYING ?? "playing", () => events.onStatus("ready"));
       p.addEventListener(T.ENDED ?? "ended", () => events.onEnded());
-      p.addEventListener(T.OFFLINE ?? "offline", () => events.onStatus("error", t("err.twitchOffline")));
-    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "Twitch" })));
+      p.addEventListener(T.OFFLINE ?? "offline", () => events.onStatus("error", t("err.twitchOffline"), "offline"));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "Twitch" }), "api_load"));
   }
 
   private whenReady(fn: () => void): void { if (this.ready) fn(); else this.pending.push(fn); }

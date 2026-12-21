@@ -52,8 +52,8 @@ export class SoundCloudAdapter implements PlayerAdapter {
       w.bind(E.PLAY ?? "play", () => { this.playing = true; this.onPlay?.(); events.onStatus("ready"); });
       w.bind(E.PAUSE ?? "pause", () => { this.playing = false; });
       w.bind(E.FINISH ?? "finish", () => { this.playing = false; events.onEnded(); });
-      w.bind(E.ERROR ?? "error", () => events.onStatus("error", t("err.scTrack")));
-    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "SoundCloud" })));
+      w.bind(E.ERROR ?? "error", () => events.onStatus("error", t("err.scTrack"), "track"));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "SoundCloud" }), "api_load"));
   }
 
   private whenReady(fn: () => void): void { if (this.ready) fn(); else this.pending.push(fn); }

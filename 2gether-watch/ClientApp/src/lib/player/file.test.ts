@@ -65,10 +65,10 @@ describe("RemoteFileAdapter", () => {
     const track = { kind: "video", id: "t1", muted: false, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaStreamTrack;
     globalThis.MediaStream ??= class { constructor(readonly tracks: MediaStreamTrack[]) {} } as unknown as typeof MediaStream;
     a.update({ kind: "streaming", video: track, audio: null });
-    expect(onStatus).toHaveBeenLastCalledWith("ready", undefined);
+    expect(onStatus).toHaveBeenLastCalledWith("ready", undefined, undefined);
     expect(video.srcObject).not.toBeNull();
     a.update({ kind: "gone", self: false });
-    expect(onStatus).toHaveBeenLastCalledWith("error", expect.any(String));
+    expect(onStatus).toHaveBeenLastCalledWith("error", expect.any(String), "owner_left");
     expect(video.srcObject).toBeNull();
   });
 });

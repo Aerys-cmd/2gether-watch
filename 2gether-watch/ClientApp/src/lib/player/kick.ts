@@ -47,7 +47,7 @@ export class KickAdapter implements PlayerAdapter {
   private load(): void {
     this.events.onStatus("loading");
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.events.onStatus("error", t("err.didntLoad", { service: "Kick" })), LOAD_TIMEOUT);
+    this.timer = setTimeout(() => this.events.onStatus("error", t("err.didntLoad", { service: "Kick" }), "timeout"), LOAD_TIMEOUT);
     this.frame.src = kickPlayerUrl(this.source.channel, this.playing, this.muted);
   }
 

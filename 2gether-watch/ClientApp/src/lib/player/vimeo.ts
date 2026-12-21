@@ -43,9 +43,10 @@ export class VimeoAdapter implements PlayerAdapter {
       p.on("ended", () => { this.playing = false; events.onEnded(); });
       p.on("error", e => {
         if (e.name === "NotAllowedError") return; // autoplay refusal: play() reports it
-        events.onStatus("error", e.name === "PrivacyError" ? t("err.vimeoPrivate") : t("err.vimeo"));
+        const priv = e.name === "PrivacyError";
+        events.onStatus("error", priv ? t("err.vimeoPrivate") : t("err.vimeo"), priv ? "private" : "other");
       });
-    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "Vimeo" })));
+    }).catch(() => events.onStatus("error", t("err.didntLoad", { service: "Vimeo" }), "api_load"));
   }
 
   async play(): Promise<boolean> {
