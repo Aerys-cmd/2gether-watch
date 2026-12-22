@@ -277,6 +277,9 @@ const tr: Messages = {
   "playlist.empty": "Bu oynatma listesi okunamadı. Gizli ya da boş olabilir veya YouTube yanıt vermedi. Tekrar dene ya da tek bir video yapıştır.",
   "playlist.added": "Listeden {n} video sıraya eklendi.",
   "playlist.playing": "İlk video oynuyor; {n} video daha sırada.",
+  "playlist.scEmpty": "Bu SoundCloud listesi okunamadı. Gizli ya da boş olabilir veya SoundCloud yanıt vermedi. Tekrar dene ya da tek bir parça yapıştır.",
+  "playlist.scAdded": "Listeden {n} parça sıraya eklendi.",
+  "playlist.scReady": "İlk parça hazır; {n} parça daha sırada.",
   "src.ytOne": "Tek bir YouTube videosunun linkini yapıştır.",
   "src.dailymotion": "Dailymotion henüz desteklenmiyor. YouTube, Vimeo, Twitch ya da SoundCloud dene.",
   "src.driveOne": "Tek bir Google Drive video dosyasının paylaşım linkini yapıştır (klasör değil).",
@@ -287,7 +290,7 @@ const tr: Messages = {
   "src.kickOne": "Bir Kick kanal linki yapıştır, ör. kick.com/isim.",
   "src.kickLive": "Kick burada yalnızca canlı izlenebilir. Kanal linkini yapıştır (kick.com/isim).",
   "src.scShort": "Önce kısa linki aç, sonra tam soundcloud.com adresini yapıştır.",
-  "src.scPlaylist": "Oynatma listeleri henüz desteklenmiyor. Tek bir SoundCloud parçasının linkini yapıştır.",
+  "src.scPlaylist": "Tek bir SoundCloud parçasının ya da bir çalma listesinin linkini yapıştır.",
 
   "err.cantPlay": "Bu video oynatılamıyor.",
   "err.cantPlayHere": "Bu video burada oynatılamıyor.",

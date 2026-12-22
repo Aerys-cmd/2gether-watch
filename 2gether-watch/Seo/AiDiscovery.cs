@@ -63,7 +63,7 @@ public static class AiDiscovery
             - Account: none. No sign-up, no e-mail; you pick a display name in the room.
             - Install: none. Runs in any modern browser on Windows, macOS, Linux, Android and iPhone/iPad. Can be added to the home screen as an app (PWA).
             - Room size: up to 10 people per room.
-            - Sources: YouTube (videos and playlists, up to 50 videos into the shared queue), Vimeo, Twitch, Kick (live streams), SoundCloud, direct video file links (MP4, WebM). Anything else (e.g. a site with no embed) can be screen-shared from a computer.
+            - Sources: YouTube (videos and playlists, up to 50 videos into the shared queue), Vimeo, Twitch, Kick (live streams), SoundCloud (tracks and playlists, up to 50 tracks into the shared queue), direct video file links (MP4, WebM). Anything else (e.g. a site with no embed) can be screen-shared from a computer.
             - Local files: play a video file from your own computer for everyone; it streams from your browser and is never uploaded (Chrome, Edge, Firefox on desktop; not Safari or iOS).
             - Subtitles: load an .srt, .vtt or .ass file (or paste a link to one) and everyone sees it, with a shared timing fix.
             - Sync: play, pause and seek are shared; everyone stays on the same second. Shared queue (anyone can vote for what plays next) and "watched earlier" history.

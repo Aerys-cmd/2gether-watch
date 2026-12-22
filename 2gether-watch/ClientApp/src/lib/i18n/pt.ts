@@ -278,6 +278,9 @@ const pt: Messages = {
   "playlist.empty": "Não deu para ler essa playlist. Ela pode ser privada ou vazia, ou o YouTube não respondeu. Tente de novo ou cole um vídeo só.",
   "playlist.added": { one: "{n} vídeo da playlist foi para a fila.", other: "{n} vídeos da playlist foram para a fila." },
   "playlist.playing": { one: "Tocando o primeiro vídeo; mais {n} na fila.", other: "Tocando o primeiro vídeo; mais {n} na fila." },
+  "playlist.scEmpty": "Não deu para ler essa playlist do SoundCloud. Ela pode ser privada ou vazia, ou o SoundCloud não respondeu. Tente de novo ou cole uma faixa só.",
+  "playlist.scAdded": { one: "{n} faixa da playlist foi para a fila.", other: "{n} faixas da playlist foram para a fila." },
+  "playlist.scReady": { one: "A primeira faixa está pronta; mais {n} na fila.", other: "A primeira faixa está pronta; mais {n} na fila." },
   "src.ytOne": "Cole o link de um único vídeo do YouTube.",
   "src.dailymotion": "O Dailymotion ainda não é suportado. Tente YouTube, Vimeo, Twitch ou SoundCloud.",
   "src.driveOne": "Cole o link de compartilhamento de um único vídeo do Google Drive (não uma pasta).",
@@ -288,7 +291,7 @@ const pt: Messages = {
   "src.kickOne": "Cole o link de um canal da Kick, como kick.com/nome.",
   "src.kickLive": "A Kick só pode ser assistida ao vivo aqui. Cole o link do canal (kick.com/nome).",
   "src.scShort": "Abra primeiro o link curto e cole o endereço completo do soundcloud.com.",
-  "src.scPlaylist": "Playlists ainda não são suportadas. Cole o link de uma única faixa do SoundCloud.",
+  "src.scPlaylist": "Cole o link de uma faixa do SoundCloud ou de uma playlist.",
 
   "err.cantPlay": "Este vídeo não pode ser tocado.",
   "err.cantPlayHere": "Este vídeo não pode ser tocado aqui.",

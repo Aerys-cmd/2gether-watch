@@ -1,12 +1,12 @@
 <script lang="ts">
   import { t } from "../lib/i18n/index.svelte";
   import Icon from "./Icon.svelte";
-  import { parseVideoInput, youtubePlaylistId, type VideoSource } from "../lib/player/source";
+  import { parsePlaylistLink, parseVideoInput, type PlaylistLink, type VideoSource } from "../lib/player/source";
 
   let { onLoad, onQueue = null, onPlaylist = null, onShareScreen = null, onPickFile = null, compact = false, autofocus = false }:
     { onLoad: (s: VideoSource) => void; onQueue?: ((s: VideoSource) => void) | null; onShareScreen?: (() => void) | null;
-      /** A YouTube playlist link: queue its videos (`play`: start the first one now). */
-      onPlaylist?: ((listId: string, play: boolean) => void) | null;
+      /** A YouTube playlist or SoundCloud set link: queue its videos (`play`: start the first one now). */
+      onPlaylist?: ((list: PlaylistLink, play: boolean) => void) | null;
       /** Play a file from this device for everyone (streamed, not uploaded). */
       onPickFile?: ((f: File) => void) | null; compact?: boolean; autofocus?: boolean } = $props();
 
@@ -25,7 +25,7 @@
   function submit(e: SubmitEvent) {
     e.preventDefault();
     const submitter = (e.submitter as HTMLButtonElement | null)?.value;
-    const list = onPlaylist ? youtubePlaylistId(value) : null;
+    const list = onPlaylist ? parsePlaylistLink(value) : null;
     if (list) {
       error = null;
       value = "";

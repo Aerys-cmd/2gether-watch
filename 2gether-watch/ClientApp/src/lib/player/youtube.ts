@@ -1,6 +1,6 @@
 import { t, type MessageKey } from "../i18n/index.svelte";
 import type { AdapterEvents, ErrorReason, PlayerAdapter } from "./adapter";
-import { isYouTubeId, type VideoSource } from "./source";
+import { MAX_PLAYLIST, isYouTubeId, type VideoSource } from "./source";
 
 /* Minimal typing of the YouTube IFrame API surface we use. */
 interface YTPlayer {
@@ -31,9 +31,6 @@ function loadApi(): Promise<YTNamespace> {
   });
   return apiPromise;
 }
-
-/** How many videos one playlist link puts in the queue. */
-export const MAX_PLAYLIST = 50;
 
 /**
  * The video ids of a public YouTube playlist, read by a hidden, muted player (the IFrame

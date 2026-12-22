@@ -59,7 +59,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `subtitles_shifted` | `direction` (earlier / later / reset), `seconds` (the timing fix it ended on, absolute) — someone fixed the subtitle timing for everyone; one event per burst of presses (3 s quiet) |
 | `queue_add` | `kind`, `length`, `via` (picker / chat / history) |
 | `queue_vote` | `on` (true: voted, false: took the vote back), `votes` (the item's votes after it), `length` (queue length) |
-| `playlist_add` | `count` (videos taken from the list, up to 50), `played` (yes: the first one started playing), `via` (picker / homepage) — a YouTube playlist link went into the queue (no list id) |
+| `playlist_add` | `count` (videos or tracks taken from the list, up to 50), `played` (yes: the first one started playing), `via` (picker / homepage) — a YouTube or SoundCloud playlist link went into the queue (no list id or link) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind`, `reason` — `api_load` (the service's player script didn't load: network, blocker, country filter), YouTube `invalid` / `embed` / `removed` / `owner` / `other`, Vimeo `private` / `other`, Twitch `offline`, SoundCloud `track`, Kick `timeout`, HTML5 MediaError `aborted` / `network` / `decode` / `unsupported`, shared file `owner_left` / `reloaded`, else `unknown` |
 | `autoplay_blocked` | `kind` — the browser asked for a tap before playing |

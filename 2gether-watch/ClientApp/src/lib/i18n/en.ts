@@ -294,6 +294,9 @@ const en = {
   "playlist.empty": "Couldn’t read that playlist. It may be private or empty, or YouTube didn’t answer. Try again, or paste one video.",
   "playlist.added": { one: "Added {n} video from the playlist to the queue.", other: "Added {n} videos from the playlist to the queue." },
   "playlist.playing": { one: "Playing the first video; {n} more is in the queue.", other: "Playing the first video; {n} more are in the queue." },
+  "playlist.scEmpty": "Couldn’t read that SoundCloud playlist. It may be private or empty, or SoundCloud didn’t answer. Try again, or paste one track.",
+  "playlist.scAdded": { one: "Added {n} track from the playlist to the queue.", other: "Added {n} tracks from the playlist to the queue." },
+  "playlist.scReady": { one: "The first track is ready; {n} more is in the queue.", other: "The first track is ready; {n} more are in the queue." },
   "src.ytOne": "Paste a link to one YouTube video.",
   "src.dailymotion": "Dailymotion isn't supported yet. Try YouTube, Vimeo, Twitch or SoundCloud.",
   "src.driveOne": "Paste the share link of one Google Drive video file (not a folder).",
@@ -304,7 +307,7 @@ const en = {
   "src.kickOne": "Paste a Kick channel link, like kick.com/name.",
   "src.kickLive": "Kick can only be watched live here. Paste the channel link (kick.com/name).",
   "src.scShort": "Open the short link first and paste the full soundcloud.com address.",
-  "src.scPlaylist": "Playlists aren't supported yet. Paste a link to one SoundCloud track.",
+  "src.scPlaylist": "Paste a link to one SoundCloud track or to a playlist.",
 
   // Player errors
   "err.cantPlay": "This video can't be played.",

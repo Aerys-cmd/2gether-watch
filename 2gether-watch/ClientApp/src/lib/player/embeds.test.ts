@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AdapterEvents, PlayerStatus } from "./adapter";
 import { VimeoAdapter } from "./vimeo";
 import { TwitchAdapter } from "./twitch";
-import { SoundCloudAdapter } from "./soundcloud";
+import { SoundCloudAdapter, playableTracks, readSoundCloudSet } from "./soundcloud";
 import { KickAdapter, kickPlayerUrl } from "./kick";
 
 const flush = async (n = 5) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
@@ -151,6 +151,77 @@ describe("SoundCloudAdapter", () => {
     expect(ev.ended()).toBe(1);
     a.destroy();
     expect(host.children).toHaveLength(0);
+  });
+});
+
+describe("SoundCloud sets", () => {
+  const track = (n: number) => ({ title: `Track ${n}`, permalink_url: `https://soundcloud.com/artist/track-${n}`, sharing: "public", embeddable_by: "all", policy: "MONETIZE", user: { username: "Artist" } });
+
+  /** A widget whose getSounds answers with whatever `sounds()` says at that moment. */
+  function fakeWidget(sounds: () => object[]) {
+    const handlers: Record<string, () => void> = {};
+    const widget = { bind: (e: string, cb: () => void) => { handlers[e] = cb; }, getSounds: (cb: (s: object[]) => void) => cb(sounds()), play: vi.fn() };
+    (window as unknown as { SC: unknown }).SC = { Widget: Object.assign(() => widget, { Events: { READY: "ready", ERROR: "error" } }) };
+    return { handlers, widget };
+  }
+
+  it("keeps only tracks others can play, each once, with the artist in the title", () => {
+    expect(playableTracks([
+      track(1), track(1),
+      { ...track(2), sharing: "private" },
+      { ...track(3), embeddable_by: "none" },
+      { ...track(4), policy: "BLOCK" },
+      { ...track(5), permalink_url: "https://evil.example/x" },
+      {},
+      { ...track(6), user: undefined },
+    ])).toEqual([
+      { source: { kind: "soundcloud", url: "https://soundcloud.com/artist/track-1" }, title: "Track 1 by Artist" },
+      { source: { kind: "soundcloud", url: "https://soundcloud.com/artist/track-6" }, title: "Track 6" },
+    ]);
+  });
+
+  it("waits until the first 50 tracks have their details, then cleans up", async () => {
+    vi.useFakeTimers();
+    let filled = 20;
+    const { handlers, widget } = fakeWidget(() => Array.from({ length: 80 }, (_, i) => (i < filled ? track(i) : {})));
+    const got = readSoundCloudSet("https://soundcloud.com/a/sets/b");
+    await vi.waitFor(() => expect(handlers.ready).toBeDefined());
+    const frame = document.querySelector("iframe")!;
+    expect(frame.src).toContain(encodeURIComponent("https://soundcloud.com/a/sets/b"));
+    expect(frame.src).toContain("auto_play=false");
+    handlers.ready!();
+    await vi.advanceTimersByTimeAsync(800);
+    expect(document.querySelector("iframe")).not.toBeNull();
+    filled = 50;
+    await vi.advanceTimersByTimeAsync(400);
+    expect((await got).map(e => e.title)).toEqual(Array.from({ length: 50 }, (_, i) => `Track ${i} by Artist`));
+    expect(widget.play).not.toHaveBeenCalled();
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  it("settles for what it has when some tracks never get their details", async () => {
+    vi.useFakeTimers();
+    const { handlers } = fakeWidget(() => [track(1), {}, track(2)]);
+    const got = readSoundCloudSet("https://soundcloud.com/a/sets/b");
+    await vi.waitFor(() => expect(handlers.ready).toBeDefined());
+    handlers.ready!();
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await got).toHaveLength(2);
+  });
+
+  it("gives an empty list for a private set and when nothing answers", async () => {
+    vi.useFakeTimers();
+    const { handlers } = fakeWidget(() => []);
+    const refused = readSoundCloudSet("https://soundcloud.com/a/sets/private");
+    await vi.waitFor(() => expect(handlers.error).toBeDefined());
+    handlers.error!();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(await refused).toEqual([]);
+
+    const silent = readSoundCloudSet("https://soundcloud.com/a/sets/slow");
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(await silent).toEqual([]);
+    expect(document.querySelector("iframe")).toBeNull();
   });
 });
 
