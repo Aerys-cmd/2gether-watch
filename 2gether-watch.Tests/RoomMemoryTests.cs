@@ -166,13 +166,16 @@ public class RoomMemoryTests
 
         var (_, a, aTask) = Connect(mgr);
         await Join(a, "mem", cts.Token);
-        a.SendToServer($$"""{"type":"sync","action":"load","url":"{{Yt}}","time":0,"playing":false,"rev":1,"rid":"a"}""");
-        a.SendToServer("""{"type":"sync","action":"seek","time":42,"rev":2,"rid":"a"}""");
-        // Wait until the server has processed both (a second peer sees the relays).
+        // "room-state:" ends a join. Wait for it before the next step, or what the server still sends
+        // about one peer can land in the middle of the next one's welcome.
+        await a.ReadRoomStateAsync(cts.Token);
         var (_, b, bTask) = Connect(mgr);
         await Join(b, "mem", cts.Token);
-        b.SendToServer("""{"type":"chat","text":"ping"}""");
-        while (!(await a.ReadFromServerAsync(cts.Token)).Contains("ping")) { }
+        await b.ReadRoomStateAsync(cts.Token);
+        a.SendToServer($$"""{"type":"sync","action":"load","url":"{{Yt}}","time":0,"playing":false,"rev":1,"rid":"a"}""");
+        a.SendToServer("""{"type":"sync","action":"seek","time":42,"rev":2,"rid":"a"}""");
+        // The server remembers a message before relaying it, so once b has the seek both are in.
+        while (!(await b.ReadFromServerAsync(cts.Token)).Contains("\"seek\"")) { }
 
         a.Disconnect(); b.Disconnect();
         await Task.WhenAll(aTask, bTask);
@@ -183,6 +186,7 @@ public class RoomMemoryTests
         Assert.Equal("server", recalled.GetProperty("from").GetString());
         Assert.Equal(Yt, recalled.GetProperty("url").GetString());
         Assert.Equal(42, recalled.GetProperty("time").GetDouble());
+        await c.ReadRoomStateAsync(cts.Token);
 
         // Someone joining a room that still has people gets it from them, not from the server.
         var (_, d, dTask) = Connect(mgr);

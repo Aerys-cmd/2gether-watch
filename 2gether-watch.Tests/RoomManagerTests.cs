@@ -27,9 +27,9 @@ public class RoomManagerTests
     }
 
     /// <summary>
-    /// Join a room and wait until BOTH the "self:" and "peers:" messages arrive.
-    /// This guarantees the server has fully processed the join (including broadcasting
-    /// "peer-joined" to existing peers) before we return.
+    /// Join a room: "self:", "peers:", then the "room-state:" that ends every join. Waiting for
+    /// that last one guarantees the server has fully processed the join (including broadcasting
+    /// "peer-joined" to existing peers) before we return, so it can't mix into the next peer's welcome.
     /// </summary>
     private static async Task<(string peerId, string peersMsg)> JoinRoomFull(
         FakeWebSocket client, string roomId, CancellationToken ct = default)
@@ -39,10 +39,11 @@ public class RoomManagerTests
         Assert.StartsWith("self:", selfMsg);
         var peersMsg = await client.ReadFromServerAsync(ct);
         Assert.StartsWith("peers:", peersMsg);
+        await client.ReadRoomStateAsync(ct);
         return (selfMsg[5..], peersMsg);
     }
 
-    /// <summary>Join a room and wait until both welcome messages arrive.</summary>
+    /// <summary>Join a room and wait until the join is fully processed.</summary>
     private static async Task<string> JoinRoom(FakeWebSocket client, string roomId,
         CancellationToken ct = default)
     {

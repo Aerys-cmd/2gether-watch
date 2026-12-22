@@ -151,6 +151,7 @@ public class RoomManagerControlTests
         var self = await client.ReadFromServerAsync(ct);
         Assert.StartsWith("self:", self);
         Assert.StartsWith("peers:", await client.ReadFromServerAsync(ct));
+        await client.ReadRoomStateAsync(ct); // the last step of a join: nothing of it can reach the next peer
         return (client, task, self[5..]);
     }
 
