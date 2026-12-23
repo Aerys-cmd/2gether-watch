@@ -276,7 +276,7 @@ const de: Messages = {
   "playlist.loading": "Playlist wird gelesen…",
   "playlist.empty": "Diese Playlist ließ sich nicht lesen. Sie ist vielleicht privat oder leer, oder YouTube hat nicht geantwortet. Versuch es noch mal oder füge ein einzelnes Video ein.",
   "playlist.added": { one: "{n} Video aus der Playlist zur Warteschlange hinzugefügt.", other: "{n} Videos aus der Playlist zur Warteschlange hinzugefügt." },
-  "playlist.playing": { one: "Das erste Video läuft; {n} weiteres ist in der Warteschlange.", other: "Das erste Video läuft; {n} weitere sind in der Warteschlange." },
+  "playlist.ready": { one: "Das erste Video ist bereit; {n} weiteres ist in der Warteschlange.", other: "Das erste Video ist bereit; {n} weitere sind in der Warteschlange." },
   "playlist.scEmpty": "Diese SoundCloud-Playlist ließ sich nicht lesen. Sie ist vielleicht privat oder leer, oder SoundCloud hat nicht geantwortet. Versuch es noch mal oder füge einen einzelnen Track ein.",
   "playlist.scAdded": { one: "{n} Track aus der Playlist zur Warteschlange hinzugefügt.", other: "{n} Tracks aus der Playlist zur Warteschlange hinzugefügt." },
   "playlist.scReady": { one: "Der erste Track ist bereit; {n} weiterer ist in der Warteschlange.", other: "Der erste Track ist bereit; {n} weitere sind in der Warteschlange." },

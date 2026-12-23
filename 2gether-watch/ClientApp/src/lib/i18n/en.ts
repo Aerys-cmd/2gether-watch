@@ -293,7 +293,7 @@ const en = {
   "playlist.loading": "Reading the playlist…",
   "playlist.empty": "Couldn’t read that playlist. It may be private or empty, or YouTube didn’t answer. Try again, or paste one video.",
   "playlist.added": { one: "Added {n} video from the playlist to the queue.", other: "Added {n} videos from the playlist to the queue." },
-  "playlist.playing": { one: "Playing the first video; {n} more is in the queue.", other: "Playing the first video; {n} more are in the queue." },
+  "playlist.ready": { one: "The first video is ready; {n} more is in the queue.", other: "The first video is ready; {n} more are in the queue." },
   "playlist.scEmpty": "Couldn’t read that SoundCloud playlist. It may be private or empty, or SoundCloud didn’t answer. Try again, or paste one track.",
   "playlist.scAdded": { one: "Added {n} track from the playlist to the queue.", other: "Added {n} tracks from the playlist to the queue." },
   "playlist.scReady": { one: "The first track is ready; {n} more is in the queue.", other: "The first track is ready; {n} more are in the queue." },

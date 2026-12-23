@@ -276,7 +276,7 @@ const es: Messages = {
   "playlist.loading": "Leyendo la lista…",
   "playlist.empty": "No se pudo leer esa lista. Puede ser privada o estar vacía, o YouTube no respondió. Inténtalo de nuevo o pega un solo video.",
   "playlist.added": { one: "Se añadió {n} video de la lista a la cola.", other: "Se añadieron {n} videos de la lista a la cola." },
-  "playlist.playing": { one: "Suena el primer video; {n} más en la cola.", other: "Suena el primer video; {n} más en la cola." },
+  "playlist.ready": { one: "El primer video está listo; {n} más en la cola.", other: "El primer video está listo; {n} más en la cola." },
   "playlist.scEmpty": "No se pudo leer esa lista de SoundCloud. Puede ser privada o estar vacía, o SoundCloud no respondió. Inténtalo de nuevo o pega una sola pista.",
   "playlist.scAdded": { one: "Se añadió {n} pista de la lista a la cola.", other: "Se añadieron {n} pistas de la lista a la cola." },
   "playlist.scReady": { one: "La primera pista está lista; {n} más en la cola.", other: "La primera pista está lista; {n} más en la cola." },

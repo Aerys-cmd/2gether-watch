@@ -60,7 +60,7 @@ test("a playlist link plays its first video and queues the rest for everyone", a
 
   await a.page.waitForFunction(u => window.room2.sync.source?.url === u, watch(ids[0]));
   await b.page.waitForFunction(u => window.room2.sync.source?.url === u, watch(ids[0]));
-  await expect(a.page.getByTestId("room-notice")).toContainText("Playing the first video; 3 more are in the queue.");
+  await expect(a.page.getByTestId("room-notice")).toContainText("The first video is ready; 3 more are in the queue.");
   for (const p of [a, b]) {
     await expect(p.page.getByTestId("queue-item")).toHaveCount(3);
     expect(await p.page.evaluate(() => window.room2.queue.map(q => [q.url, q.title, q.by]))).toEqual(

@@ -276,7 +276,7 @@ const tr: Messages = {
   "playlist.loading": "Oynatma listesi okunuyor…",
   "playlist.empty": "Bu oynatma listesi okunamadı. Gizli ya da boş olabilir veya YouTube yanıt vermedi. Tekrar dene ya da tek bir video yapıştır.",
   "playlist.added": "Listeden {n} video sıraya eklendi.",
-  "playlist.playing": "İlk video oynuyor; {n} video daha sırada.",
+  "playlist.ready": "İlk video hazır; {n} video daha sırada.",
   "playlist.scEmpty": "Bu SoundCloud listesi okunamadı. Gizli ya da boş olabilir veya SoundCloud yanıt vermedi. Tekrar dene ya da tek bir parça yapıştır.",
   "playlist.scAdded": "Listeden {n} parça sıraya eklendi.",
   "playlist.scReady": "İlk parça hazır; {n} parça daha sırada.",

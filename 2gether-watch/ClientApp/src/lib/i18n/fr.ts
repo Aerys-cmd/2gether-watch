@@ -276,7 +276,7 @@ const fr: Messages = {
   "playlist.loading": "Lecture de la playlist…",
   "playlist.empty": "Impossible de lire cette playlist. Elle est peut-être privée ou vide, ou YouTube n’a pas répondu. Réessaie, ou colle une seule vidéo.",
   "playlist.added": { one: "{n} vidéo de la playlist ajoutée à la file.", other: "{n} vidéos de la playlist ajoutées à la file." },
-  "playlist.playing": { one: "La première vidéo démarre ; {n} autre dans la file.", other: "La première vidéo démarre ; {n} autres dans la file." },
+  "playlist.ready": { one: "La première vidéo est prête ; {n} autre dans la file.", other: "La première vidéo est prête ; {n} autres dans la file." },
   "playlist.scEmpty": "Impossible de lire cette playlist SoundCloud. Elle est peut-être privée ou vide, ou SoundCloud n’a pas répondu. Réessaie, ou colle un seul titre.",
   "playlist.scAdded": { one: "{n} titre de la playlist ajouté à la file.", other: "{n} titres de la playlist ajoutés à la file." },
   "playlist.scReady": { one: "Le premier titre est prêt ; {n} autre dans la file.", other: "Le premier titre est prêt ; {n} autres dans la file." },

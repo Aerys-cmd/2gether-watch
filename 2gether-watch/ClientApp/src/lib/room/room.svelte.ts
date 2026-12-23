@@ -491,7 +491,7 @@ export class Room {
       if (rest.length && !added) { this.mediaError = t("queue.full"); return; }
       track("playlist_add", { count: added + (first ? 1 : 0), played: first ? "yes" : "no", via });
       if (added && music) this.showNotice(t(first ? "playlist.scReady" : "playlist.scAdded", { n: added }));
-      else if (added) this.showNotice(t(first ? "playlist.playing" : "playlist.added", { n: added }));
+      else if (added) this.showNotice(t(first ? "playlist.ready" : "playlist.added", { n: added }));
     } finally {
       this.playlistLoading = false;
     }

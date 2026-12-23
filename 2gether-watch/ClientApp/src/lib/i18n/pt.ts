@@ -277,7 +277,7 @@ const pt: Messages = {
   "playlist.loading": "Lendo a playlist…",
   "playlist.empty": "Não deu para ler essa playlist. Ela pode ser privada ou vazia, ou o YouTube não respondeu. Tente de novo ou cole um vídeo só.",
   "playlist.added": { one: "{n} vídeo da playlist foi para a fila.", other: "{n} vídeos da playlist foram para a fila." },
-  "playlist.playing": { one: "Tocando o primeiro vídeo; mais {n} na fila.", other: "Tocando o primeiro vídeo; mais {n} na fila." },
+  "playlist.ready": { one: "O primeiro vídeo está pronto; mais {n} na fila.", other: "O primeiro vídeo está pronto; mais {n} na fila." },
   "playlist.scEmpty": "Não deu para ler essa playlist do SoundCloud. Ela pode ser privada ou vazia, ou o SoundCloud não respondeu. Tente de novo ou cole uma faixa só.",
   "playlist.scAdded": { one: "{n} faixa da playlist foi para a fila.", other: "{n} faixas da playlist foram para a fila." },
   "playlist.scReady": { one: "A primeira faixa está pronta; mais {n} na fila.", other: "A primeira faixa está pronta; mais {n} na fila." },
