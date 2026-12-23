@@ -205,6 +205,8 @@ const es: Messages = {
   "stage.exitFullscreen": "Salir de pantalla completa (F)",
   "stage.pip": "Imagen en imagen (P)",
   "stage.exitPip": "Volver a la página (P)",
+  "people.float": "Mostrar a la gente sobre otras pestañas",
+  "people.unfloat": "Cerrar la ventana flotante",
   "stage.rotateHint": "Gira el teléfono para ver más grande",
   "stage.screenOf": "Pantalla de {name}",
   "stage.sharing": "{name} está compartiendo su pantalla",

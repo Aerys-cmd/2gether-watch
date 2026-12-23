@@ -206,6 +206,8 @@ const pt: Messages = {
   "stage.exitFullscreen": "Sair da tela cheia (F)",
   "stage.pip": "Picture-in-picture (P)",
   "stage.exitPip": "Voltar para a página (P)",
+  "people.float": "Mostrar as pessoas sobre outras abas",
+  "people.unfloat": "Fechar a janela flutuante",
   "stage.rotateHint": "Vire o celular de lado para ver maior",
   "stage.screenOf": "Tela de {name}",
   "stage.sharing": "{name} está compartilhando a tela",

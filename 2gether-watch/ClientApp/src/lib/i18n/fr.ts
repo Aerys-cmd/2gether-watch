@@ -205,6 +205,8 @@ const fr: Messages = {
   "stage.exitFullscreen": "Quitter le plein écran (F)",
   "stage.pip": "Image dans l’image (P)",
   "stage.exitPip": "Revenir sur la page (P)",
+  "people.float": "Afficher les gens par-dessus les autres onglets",
+  "people.unfloat": "Fermer la fenêtre flottante",
   "stage.rotateHint": "Tourne ton téléphone pour une image plus grande",
   "stage.screenOf": "Écran de {name}",
   "stage.sharing": "{name} partage son écran",

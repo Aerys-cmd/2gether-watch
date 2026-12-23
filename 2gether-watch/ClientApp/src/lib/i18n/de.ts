@@ -205,6 +205,8 @@ const de: Messages = {
   "stage.exitFullscreen": "Vollbild beenden (F)",
   "stage.pip": "Bild im Bild (P)",
   "stage.exitPip": "Zurück auf die Seite (P)",
+  "people.float": "Leute über anderen Tabs anzeigen",
+  "people.unfloat": "Schwebendes Fenster schließen",
   "stage.rotateHint": "Dreh dein Handy quer für ein größeres Bild",
   "stage.screenOf": "Bildschirm von {name}",
   "stage.sharing": "{name} teilt den Bildschirm",

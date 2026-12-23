@@ -205,6 +205,8 @@ const tr: Messages = {
   "stage.exitFullscreen": "Tam ekrandan çık (F)",
   "stage.pip": "Pencere içinde pencere (P)",
   "stage.exitPip": "Sayfaya geri al (P)",
+  "people.float": "Kişileri diğer sekmelerin üstünde göster",
+  "people.unfloat": "Yüzen pencereyi kapat",
   "stage.rotateHint": "Daha büyük görüntü için telefonu yan çevir",
   "stage.screenOf": "{name} adlı kişinin ekranı",
   "stage.sharing": "{name} ekranını paylaşıyor",
