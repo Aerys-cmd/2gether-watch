@@ -3,7 +3,7 @@
   import { Room } from "../lib/room/room.svelte";
   import { createAdapter, hosts } from "../lib/player/hosts";
   import { canShareFile } from "../lib/player/file";
-  import { parseVideoInput, youtubePlaylistId } from "../lib/player/source";
+  import { parsePlaylistLink, parseVideoInput, type PlaylistLink } from "../lib/player/source";
   import { canShareScreen } from "../lib/media/local";
   import { VoiceActivity } from "../lib/media/voice";
   import { colorsFor } from "../lib/room/colors";
@@ -291,7 +291,7 @@
     const rest = params.toString();
     history.replaceState(history.state, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
     if (room.role !== "creator" || !raw.trim()) return;
-    const list = youtubePlaylistId(raw);
+    const list = parsePlaylistLink(raw);
     if (list) { void room.addPlaylist(list, true, "homepage"); return; }
     const parsed = parseVideoInput(raw);
     if (parsed.ok) room.loadVideo(parsed.source, "homepage");
@@ -308,8 +308,8 @@
   }
   const onPickFile = fileShareSupported ? pickFile : null;
 
-  function onPlaylist(listId: string, play: boolean) {
-    void room.addPlaylist(listId, play);
+  function onPlaylist(list: PlaylistLink, play: boolean) {
+    void room.addPlaylist(list, play);
     videoOpen = false;
   }
 

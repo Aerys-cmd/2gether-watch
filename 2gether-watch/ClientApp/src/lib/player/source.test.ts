@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseVideoInput, youtubePlaylistId } from "./source";
+import { parsePlaylistLink, parseVideoInput, soundcloudSetUrl, youtubePlaylistId } from "./source";
 
 describe("parseVideoInput", () => {
   it.each([
@@ -66,7 +66,7 @@ describe("parseVideoInput", () => {
     ["https://vimeo.com/channels/staffpicks", "Vimeo"],
     ["https://clips.twitch.tv/FunnyClipSlug", "clips"],
     ["https://www.twitch.tv/directory", "Twitch"],
-    ["https://soundcloud.com/artist/sets/an-album", "Playlists"],
+    ["https://soundcloud.com/artist/sets/an-album", "SoundCloud"],
     ["https://soundcloud.com/artist", "SoundCloud"],
     ["https://www.dailymotion.com/video/x8abc", "Dailymotion"],
     ["https://kick.com/somestreamer/videos/0b6f1d2a-1c2d-4e5f-8a9b-0c1d2e3f4a5b", "live"],
@@ -106,5 +106,37 @@ describe("youtubePlaylistId", () => {
   it("still tells a pasted playlist apart from a single video for other callers", () => {
     const r = parseVideoInput("https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI");
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("soundcloudSetUrl", () => {
+  it.each([
+    ["https://soundcloud.com/forss/sets/soulhack", "https://soundcloud.com/forss/sets/soulhack"],
+    ["soundcloud.com/Forss/sets/Soulhack?si=abc&utm_source=clipboard", "https://soundcloud.com/forss/sets/soulhack"],
+    ["  https://m.soundcloud.com/forss/sets/soulhack/  ", "https://soundcloud.com/forss/sets/soulhack"],
+    ["https://soundcloud.com/forss/sets/mine/s-AbC123xyz", "https://soundcloud.com/forss/sets/mine/s-AbC123xyz"],
+  ])("reads the set from %s", (input, url) => {
+    expect(soundcloudSetUrl(input)).toBe(url);
+  });
+
+  it.each([
+    "https://soundcloud.com/forss/flickermood",
+    "https://soundcloud.com/forss/flickermood?in=forss/sets/soulhack", // one track stays one track
+    "https://soundcloud.com/forss/sets",
+    "https://soundcloud.com/forss/likes",
+    "https://soundcloud.com/forss/sets/a%20b",
+    "https://example.com/forss/sets/soulhack",
+    "not a link at all",
+    "",
+  ])("ignores %s", input => {
+    expect(soundcloudSetUrl(input)).toBeNull();
+  });
+});
+
+describe("parsePlaylistLink", () => {
+  it("knows which service a playlist link belongs to", () => {
+    expect(parsePlaylistLink("https://www.youtube.com/playlist?list=PLabcdefghij")).toEqual({ service: "youtube", id: "PLabcdefghij" });
+    expect(parsePlaylistLink("https://soundcloud.com/forss/sets/soulhack")).toEqual({ service: "soundcloud", url: "https://soundcloud.com/forss/sets/soulhack" });
+    expect(parsePlaylistLink("https://soundcloud.com/forss/flickermood")).toBeNull();
   });
 });

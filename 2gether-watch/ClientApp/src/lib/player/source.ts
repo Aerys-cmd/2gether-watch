@@ -78,6 +78,44 @@ export function youtubePlaylistId(raw: string): string | null {
   return list && YT_LIST.test(list) ? list : null;
 }
 
+const SC_HOSTS = new Set(["soundcloud.com", "www.soundcloud.com", "m.soundcloud.com"]);
+const SC_SEGMENT = /^[A-Za-z0-9_-]{1,100}$/;
+const SC_SECRET = /^s-[A-Za-z0-9]{1,40}$/;
+
+/**
+ * A link to a SoundCloud playlist or album (soundcloud.com/<artist>/sets/<name>, plus the
+ * secret part of a private share link): its clean address, else null. A track link opened
+ * from a playlist (`?in=…`) stays one track.
+ */
+export function soundcloudSetUrl(raw: string): string | null {
+  const text = raw.trim();
+  if (!text) return null;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  if (!SC_HOSTS.has(url.hostname.toLowerCase())) return null;
+  const [artist, sets, name, secret] = url.pathname.split("/").filter(Boolean);
+  if (sets !== "sets" || !artist || !name || !SC_SEGMENT.test(artist) || !SC_SEGMENT.test(name)) return null;
+  const clean = `https://soundcloud.com/${artist.toLowerCase()}/sets/${name.toLowerCase()}`;
+  return secret && SC_SECRET.test(secret) ? `${clean}/${secret}` : clean;
+}
+
+/** A link to a whole playlist we can put in the queue. */
+export type PlaylistLink = { service: "youtube"; id: string } | { service: "soundcloud"; url: string };
+
+export function parsePlaylistLink(raw: string): PlaylistLink | null {
+  const id = youtubePlaylistId(raw);
+  if (id) return { service: "youtube", id };
+  const url = soundcloudSetUrl(raw);
+  return url ? { service: "soundcloud", url } : null;
+}
+
+/** How many videos (or tracks) one playlist link puts in the queue. */
+export const MAX_PLAYLIST = 50;
+
 const DRIVE_ID = /^[A-Za-z0-9_-]{20,100}$/;
 
 /**

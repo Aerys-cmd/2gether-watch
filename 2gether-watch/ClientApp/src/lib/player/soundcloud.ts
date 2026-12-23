@@ -1,14 +1,20 @@
 import { t } from "../i18n/index.svelte";
 import type { AdapterEvents, PlayerAdapter } from "./adapter";
 import { loadScript } from "./script";
-import type { VideoSource } from "./source";
+import { MAX_PLAYLIST, parseVideoInput, type VideoSource } from "./source";
 
 /* The slice of the SoundCloud Widget API we use (https://developers.soundcloud.com/docs/api/html5-widget). */
 interface Widget {
   play(): void; pause(): void; seekTo(ms: number): void; setVolume(v: number): void;
   getDuration(cb: (ms: number) => void): void;
+  /** The tracks of a loaded set; the ones the widget hasn't needed yet come without a title or address. */
+  getSounds?(cb: (sounds: Sound[]) => void): void;
   bind(event: string, cb: (e?: { currentPosition?: number }) => void): void;
   unbind(event: string): void;
+}
+interface Sound {
+  title?: string; permalink_url?: string; sharing?: string; embeddable_by?: string; policy?: string;
+  user?: { username?: string };
 }
 interface SCNamespace {
   Widget: ((iframe: HTMLIFrameElement) => Widget) & { Events: Record<string, string> };
@@ -16,6 +22,73 @@ interface SCNamespace {
 declare global { interface Window { SC?: SCNamespace } }
 
 const SDK = "https://w.soundcloud.com/player/api.js";
+
+export interface SetTrack { source: VideoSource; title: string }
+
+/** The tracks of a set we can play one by one: public, embeddable, each once, in order. */
+export function playableTracks(sounds: Sound[]): SetTrack[] {
+  const out = new Map<string, SetTrack>();
+  for (const s of sounds) {
+    if (!s.permalink_url || s.sharing === "private" || s.embeddable_by === "none" || s.policy === "BLOCK") continue;
+    const r = parseVideoInput(s.permalink_url);
+    if (!r.ok || r.source.kind !== "soundcloud" || out.has(r.source.url)) continue;
+    const title = s.title?.trim() ?? "";
+    const artist = s.user?.username?.trim();
+    // Same form as SoundCloud's oEmbed titles, which single tracks get.
+    out.set(r.source.url, { source: r.source, title: title && artist ? `${title} by ${artist}` : title });
+  }
+  return [...out.values()];
+}
+
+/**
+ * The first tracks of a SoundCloud set, read by a hidden widget (getSounds(); no API key,
+ * nothing plays). Resolves to [] when the set is private, empty, or SoundCloud doesn't
+ * answer in time. Never rejects.
+ */
+export function readSoundCloudSet(url: string, max = MAX_PLAYLIST, timeoutMs = 12000): Promise<SetTrack[]> {
+  return loadScript(SDK, () => !!window.SC?.Widget).then(() => new Promise<SetTrack[]>(resolve => {
+    const SC = window.SC!;
+    const E = SC.Widget.Events;
+    const host = document.createElement("div");
+    host.setAttribute("aria-hidden", "true");
+    host.style.cssText = "position:fixed;left:-10000px;top:0;overflow:hidden;pointer-events:none;";
+    const iframe = document.createElement("iframe");
+    iframe.tabIndex = -1;
+    // The widget only looks up the tracks its list has room to show: a short one stops at
+    // about 20, this one covers the 50 we take.
+    iframe.style.cssText = "width:400px;height:3000px;border:0;";
+    iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&visual=false`;
+    host.append(iframe);
+    document.body.append(host);
+
+    let sounds: Sound[] = [];
+    let known = 0;
+    let progressAt = 0;
+    let poll: ReturnType<typeof setInterval> | null = null;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (poll) clearInterval(poll);
+      clearTimeout(timer);
+      host.remove();
+      resolve(playableTracks(sounds));
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    const w = SC.Widget(iframe);
+    const read = () => w.getSounds?.(list => {
+      if (done || !Array.isArray(list) || !list.length) return;
+      sounds = list.slice(0, max);
+      const n = sounds.filter(s => s.permalink_url).length;
+      if (n > known) { known = n; progressAt = Date.now(); }
+      // Tracks that are gone or blocked never get their details: don't wait for them forever.
+      if (n === sounds.length || (n && Date.now() - progressAt > 3000)) finish();
+    });
+    w.bind(E.READY ?? "ready", () => { read(); poll ??= setInterval(read, 400); });
+    // Also fires when only the first track can't play, so see whether a list comes anyway.
+    w.bind(E.ERROR ?? "error", () => setTimeout(() => { if (!sounds.length) finish(); }, 1500));
+  })).catch(() => []);
+}
 
 export class SoundCloudAdapter implements PlayerAdapter {
   private widget: Widget | null = null;
