@@ -351,6 +351,24 @@ const en = {
   "mixer.noVideo": "No video yet. Your level is kept for when one starts.",
   "mixer.empty": "When someone joins, you can turn their voice up or down here.",
   "mixer.private": "Only you hear this mix. Everyone sets their own.",
+
+  // Keyboard shortcuts list
+  "keys.title": "Keyboard shortcuts",
+  "keys.video": "Video",
+  "keys.room": "Room",
+  "keys.space": "Space",
+  "keys.play": "Play or pause",
+  "keys.seek5": "Back or forward 5 seconds",
+  "keys.seek10": "Back or forward 10 seconds",
+  "keys.sound": "Video sound on or off",
+  "keys.subtitles": "Subtitles on or off",
+  "keys.next": "Next in queue",
+  "keys.fullscreen": "Full screen",
+  "keys.cinema": "Cinema mode",
+  "keys.pip": "Picture in picture",
+  "keys.mic": "Microphone on or off",
+  "keys.chat": "Show or hide chat",
+  "keys.help": "Open this list",
 } satisfies Record<string, Message>;
 
 export type Plural = { zero?: string; one?: string; two?: string; few?: string; many?: string; other: string };

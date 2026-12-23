@@ -69,7 +69,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `reaction` | `emoji` |
 | `mixer_open` | `where` (stage / people / more) — opened the sound mixer |
 | `mixer_set` | `target` (video / voice), `change` (volume / mute) — first time per visit for each pair; never names who |
-| `ui_feature` | `feature` (cinema / fullscreen / phone_fullscreen: the full screen button on a phone / pip: the video floated in picture-in-picture / pip_screen: someone's screen share floated) |
+| `ui_feature` | `feature` (cinema / fullscreen / phone_fullscreen: the full screen button on a phone / pip: the video floated in picture-in-picture / pip_screen: someone's screen share floated / shortcuts: the keyboard shortcuts list was opened) |
 | `language_changed` | `from`, `to` (en / tr / es / pt / de / fr), `where` (home / room) — picked a language by hand |
 | `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |
 | `room_leave` | `peers` — pressed Leave |

@@ -332,6 +332,24 @@ const de: Messages = {
   "mixer.noVideo": "Noch kein Video. Deine Einstellung gilt, sobald eins startet.",
   "mixer.empty": "Sobald jemand beitritt, kannst du hier die Stimme lauter oder leiser stellen.",
   "mixer.private": "Nur du hörst diese Mischung. Alle stellen ihre eigene ein.",
+
+  // Keyboard shortcuts list
+  "keys.title": "Tastenkürzel",
+  "keys.video": "Video",
+  "keys.room": "Raum",
+  "keys.space": "Leertaste",
+  "keys.play": "Abspielen oder pausieren",
+  "keys.seek5": "5 Sekunden zurück oder vor",
+  "keys.seek10": "10 Sekunden zurück oder vor",
+  "keys.sound": "Videoton an oder aus",
+  "keys.subtitles": "Untertitel an oder aus",
+  "keys.next": "Nächstes in der Warteschlange",
+  "keys.fullscreen": "Vollbild",
+  "keys.cinema": "Kinomodus",
+  "keys.pip": "Bild im Bild",
+  "keys.mic": "Mikrofon an oder aus",
+  "keys.chat": "Chat ein- oder ausblenden",
+  "keys.help": "Diese Liste öffnen",
 };
 
 export default de;

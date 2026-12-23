@@ -332,6 +332,24 @@ const fr: Messages = {
   "mixer.noVideo": "Pas encore de vidéo. Votre réglage s'appliquera dès qu'elle démarre.",
   "mixer.empty": "Quand quelqu'un arrive, vous pouvez monter ou baisser sa voix ici.",
   "mixer.private": "Vous seul entendez ce mélange. Chacun règle le sien.",
+
+  // Keyboard shortcuts list
+  "keys.title": "Raccourcis clavier",
+  "keys.video": "Vidéo",
+  "keys.room": "Salon",
+  "keys.space": "Espace",
+  "keys.play": "Lire ou mettre en pause",
+  "keys.seek5": "Reculer ou avancer de 5 secondes",
+  "keys.seek10": "Reculer ou avancer de 10 secondes",
+  "keys.sound": "Activer ou couper le son de la vidéo",
+  "keys.subtitles": "Afficher ou masquer les sous-titres",
+  "keys.next": "Suivante dans la file",
+  "keys.fullscreen": "Plein écran",
+  "keys.cinema": "Mode cinéma",
+  "keys.pip": "Image dans l’image",
+  "keys.mic": "Activer ou couper le micro",
+  "keys.chat": "Afficher ou masquer le chat",
+  "keys.help": "Ouvrir cette liste",
 };
 
 export default fr;

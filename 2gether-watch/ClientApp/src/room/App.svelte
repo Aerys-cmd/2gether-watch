@@ -20,6 +20,8 @@
   import RemoteAudio, { type AudioItem } from "../components/RemoteAudio.svelte";
   import Mixer from "../components/Mixer.svelte";
   import { mixer } from "../lib/audio/mixer.svelte";
+  import Shortcuts from "../components/Shortcuts.svelte";
+  import { ownsKey, shortcutFor, type Shortcut } from "../lib/ui/shortcuts";
   import LeaveDialog from "../components/LeaveDialog.svelte";
   import Sheet from "../components/Sheet.svelte";
   import NameEditor from "../components/NameEditor.svelte";
@@ -105,6 +107,8 @@
   let nameOpen = $state(false);
   let mixerOpen = $state(false);
   function openMixer(where: "stage" | "people" | "more") { mixerOpen = true; track("mixer_open", { where }); }
+  let keysOpen = $state(false);
+  function openShortcuts() { keysOpen = true; track("ui_feature", { feature: "shortcuts" }); }
   function openRename() { nameOpen = true; }
   let left = $state(false);
   let stage: Stage | undefined = $state();
@@ -343,15 +347,27 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    const t = e.target as HTMLElement | null;
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (t?.closest("input, textarea, select, dialog, [contenteditable]")) return;
-    if (e.key === "m" && !room.sync.source) return;
-    if (!phone && e.key === "c") { toggleChat(); e.preventDefault(); return; }
-    if (!phone && e.key === "t" && !room.sync.source) { toggleCinema(); e.preventDefault(); return; }
-    if (cinema && e.key === "Escape" && !document.fullscreenElement) { toggleCinema(); e.preventDefault(); return; }
-    if (phoneFull && e.key === "Escape" && !document.fullscreenElement) { exitPhoneFull(); e.preventDefault(); return; }
-    if (stage?.handleKey(e)) e.preventDefault();
+    const s = shortcutFor(e);
+    // Not after leaving (or being kicked): the page is just a card then.
+    if (!s || left || room.status.kind === "kicked" || room.status.kind === "full") return;
+    // An open sheet or dialog keeps the keys; "?" also closes the list it opened.
+    if (keysOpen && s === "help") { keysOpen = false; e.preventDefault(); return; }
+    if (document.querySelector("dialog[open]") || ownsKey(e.target, e.key)) return;
+    if (runShortcut(s, e.repeat)) e.preventDefault();
+  }
+  function runShortcut(s: Shortcut, repeat: boolean): boolean {
+    switch (s) {
+      case "help": openShortcuts(); return true;
+      case "mic": void room.toggleMic(); return true;
+      case "chat": if (phone) return false; toggleChat(); return true;
+      case "cinema": if (phone) return false; toggleCinema(); return true;
+      case "escape":
+        if (document.fullscreenElement) return false;
+        if (cinema) { toggleCinema(); return true; }
+        if (phoneFull) { exitPhoneFull(); return true; }
+        return false;
+    }
+    return stage?.runShortcut(s, repeat) ?? false;
   }
 </script>
 
@@ -503,9 +519,9 @@
     {#if !phone}
       {#if !cinema}
       <div class="controlbar">
-        <span class="grow"></span>
+        <span class="grow"><button class="keysbtn" aria-label={t("keys.title")} title="{t("keys.title")} (?)" onclick={openShortcuts} data-testid="open-shortcuts"><Icon name="keyboard" /></button></span>
         <button class="round" class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()}
-          aria-label={room.local.mic ? t("mic.off") : t("mic.on")} title={room.local.mic ? t("mic.off") : t("mic.on")} data-testid="mic">
+          aria-label={room.local.mic ? t("mic.off") : t("mic.on")} title="{room.local.mic ? t("mic.off") : t("mic.on")} (V)" data-testid="mic">
           <Icon name={room.local.mic ? "mic" : "micoff"} />
         </button>
         <button class="round" class:off={!room.local.camera} aria-pressed={room.local.camera} onclick={() => room.toggleCamera()}
@@ -666,6 +682,10 @@
   <Mixer people={room.present} hasVideo={!!room.sync.source} />
 </Sheet>
 
+<Sheet bind:open={keysOpen} title={t("keys.title")}>
+  <Shortcuts />
+</Sheet>
+
 <Sheet bind:open={moreOpen} title={t("more")}>
   <button class="btn raised wide" onclick={() => { moreOpen = false; openMixer("more"); }} data-testid="more-mixer"><Icon name="mixer" size={18} />{t("mixer.open")}</button>
   {#if screenShareSupported}
@@ -700,6 +720,10 @@
   .stage-wrap { flex-grow: 1; min-height: 0; display: flex; }
   .stage-wrap > :global(.stage) { flex-grow: 1; }
   .gone { display: none; }
+  .keysbtn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
+  .keysbtn:hover { color: var(--text); background: var(--raise); }
+  /* A touch-only screen has no keys to list. */
+  @media (hover: none) and (pointer: coarse) { .keysbtn { display: none; } }
   .controlbar { height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; }
   .pillbtn { height: 52px; border-radius: 999px; padding: 0 18px; }
   /* Side panel: people never get squeezed by the queue; queue and history shrink (and scroll) first; chat keeps room to type. */

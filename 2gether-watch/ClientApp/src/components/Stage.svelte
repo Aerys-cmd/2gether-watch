@@ -15,6 +15,7 @@
   import { fade, pop, rise } from "../lib/ui/motion";
   import { pipElement, pipSupported, routePipControls, togglePip } from "../lib/player/pip";
   import { track } from "../lib/room/analytics";
+  import { SEEK_SECONDS, SeekStepper, type Shortcut } from "../lib/ui/shortcuts";
   import { untrack } from "svelte";
 
   let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, startsAt = null, onMixer = null, ducked = false }:
@@ -203,18 +204,35 @@
     else await stageEl?.requestFullscreen?.().catch(() => {});
   }
 
-  export function handleKey(e: KeyboardEvent): boolean {
+  const stepper = new SeekStepper();
+  $effect(() => { void sync.source; stepper.reset(); });
+
+  /** Seek relative to now, for the whole room. Live streams and videos without a known length stay put. */
+  function seekBy(seconds: number, repeat: boolean) {
+    const p = room.engine.player;
+    const length = p?.duration() ?? 0;
+    if (!p || p.live || !(length > 0)) return;
+    // room.seek says why not when the room is locked; a held key needn't say it again.
+    if (!room.canControl) { if (!repeat) room.seek(p.currentTime()); return; }
+    const to = stepper.step(seconds, p.currentTime(), length, repeat);
+    if (to === null) return;
+    room.seek(to);
+    time = to;
+    poke();
+  }
+
+  /** Runs a player shortcut; false when there is nothing for it to act on. */
+  export function runShortcut(s: Shortcut, repeat = false): boolean {
     if (!sync.source) return false;
-    switch (e.key) {
-      case " ": case "k": togglePlay(); return true;
-      case "m": mixer.toggleFilm(); poke(); return true;
-      case "f": void toggleFullscreen(); return true;
-      case "p": if (!pipTarget) return false; void togglePipNow(); return true;
-      case "c": if (!subs) return false; subPrefs.on = !subPrefs.on; poke(); return true;
-      case "n": if (!onNext) return false; onNext(); poke(); return true;
-      case "t": if (!onToggleCinema) return false; onToggleCinema(); poke(); return true;
-      case "ArrowRight": room.seek(Math.min(duration, time + 10)); poke(); return true;
-      case "ArrowLeft": room.seek(Math.max(0, time - 10)); poke(); return true;
+    const seconds = SEEK_SECONDS[s];
+    if (seconds !== undefined) { seekBy(seconds, repeat); return true; }
+    switch (s) {
+      case "play": togglePlay(); return true;
+      case "sound": mixer.toggleFilm(); poke(); return true;
+      case "fullscreen": void toggleFullscreen(); return true;
+      case "pip": if (!pipTarget) return false; void togglePipNow(); return true;
+      case "subtitles": if (!subs) return false; subPrefs.on = !subPrefs.on; poke(); return true;
+      case "next": if (!onNext) return false; onNext(); poke(); return true;
     }
     return false;
   }
@@ -301,7 +319,7 @@
       <input class="seek" type="range" min="0" max={duration || 0} step="0.1" value={shown}
         style:--pct="{pct}%" aria-label={t("stage.seek")} aria-valuetext={fmt(shown)}
         oninput={e => (scrubbing = +(e.currentTarget as HTMLInputElement).value)}
-        onchange={e => { room.seek(+(e.currentTarget as HTMLInputElement).value); scrubbing = null; poke(); }}
+        onchange={e => { stepper.reset(); room.seek(+(e.currentTarget as HTMLInputElement).value); scrubbing = null; poke(); }}
         disabled={!duration || !room.canControl} data-testid="seek" />
       <div class="row">
         {#if !phone}
@@ -329,7 +347,7 @@
           {/if}
         </div>
         <div class="subswrap">
-          <button class="ctl" class:on={!!subs && subPrefs.on} aria-label={t("subs.button")} title={t("subs.button")} aria-expanded={subsOpen}
+          <button class="ctl" class:on={!!subs && subPrefs.on} aria-label={t("subs.button")} title={subs ? `${t("subs.button")} (S)` : t("subs.button")} aria-expanded={subsOpen}
             onclick={() => { subsOpen = !subsOpen; reactOpen = false; poke(); }} data-testid="subs"><Icon name="cc" size={phone ? 18 : 20} /></button>
           {#if subsOpen}
             <div class="subsmenu" style:max-height={stageH ? `${Math.max(120, stageH - (phone ? 56 : 64))}px` : null} transition:pop={{ scale: 0.85, duration: 220 }} role="group" aria-label={t("subs.button")} data-testid="subs-menu">

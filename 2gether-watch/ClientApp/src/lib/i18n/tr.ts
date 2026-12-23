@@ -332,6 +332,24 @@ const tr: Messages = {
   "mixer.noVideo": "Henüz video yok. Ayarın, video başlayınca kullanılır.",
   "mixer.empty": "Biri katılınca sesini buradan açıp kısabilirsin.",
   "mixer.private": "Bu karışımı sadece sen duyarsın. Herkes kendi ayarını yapar.",
+
+  // Keyboard shortcuts list
+  "keys.title": "Klavye kısayolları",
+  "keys.video": "Video",
+  "keys.room": "Oda",
+  "keys.space": "Boşluk",
+  "keys.play": "Oynat veya durdur",
+  "keys.seek5": "5 saniye geri veya ileri",
+  "keys.seek10": "10 saniye geri veya ileri",
+  "keys.sound": "Videonun sesini aç veya kapat",
+  "keys.subtitles": "Altyazıyı aç veya kapat",
+  "keys.next": "Sıradaki video",
+  "keys.fullscreen": "Tam ekran",
+  "keys.cinema": "Sinema modu",
+  "keys.pip": "Pencere içinde pencere",
+  "keys.mic": "Mikrofonu aç veya kapat",
+  "keys.chat": "Sohbeti göster veya gizle",
+  "keys.help": "Bu listeyi aç",
 };
 
 export default tr;
