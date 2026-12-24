@@ -188,6 +188,8 @@ const tr: Messages = {
   "stage.unmuteKey": "Sesi aç (M)",
   "stage.mute": "Sesi kapat",
   "stage.unmuteShort": "Sesi aç",
+  "stage.back10": "10 saniye geri",
+  "stage.forward10": "10 saniye ileri",
   "stage.next": "Sıradaki video (N)",
   "stage.react": "Tepki ver",
   "stage.reactions": "Tepkiler",

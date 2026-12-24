@@ -202,6 +202,8 @@ const en = {
   "stage.unmuteKey": "Unmute (M)",
   "stage.mute": "Mute",
   "stage.unmuteShort": "Unmute",
+  "stage.back10": "Back 10 seconds",
+  "stage.forward10": "Forward 10 seconds",
   "stage.next": "Next in queue (N)",
   "stage.react": "React",
   "stage.reactions": "Reactions",

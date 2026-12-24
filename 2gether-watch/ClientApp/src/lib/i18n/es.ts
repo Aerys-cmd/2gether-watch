@@ -188,6 +188,8 @@ const es: Messages = {
   "stage.unmuteKey": "Activar sonido (M)",
   "stage.mute": "Silenciar",
   "stage.unmuteShort": "Activar sonido",
+  "stage.back10": "10 segundos atrás",
+  "stage.forward10": "10 segundos adelante",
   "stage.next": "Siguiente en la cola (N)",
   "stage.react": "Reaccionar",
   "stage.reactions": "Reacciones",

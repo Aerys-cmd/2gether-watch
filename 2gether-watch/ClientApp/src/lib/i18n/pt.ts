@@ -189,6 +189,8 @@ const pt: Messages = {
   "stage.unmuteKey": "Ativar som (M)",
   "stage.mute": "Silenciar",
   "stage.unmuteShort": "Ativar som",
+  "stage.back10": "Voltar 10 segundos",
+  "stage.forward10": "Avançar 10 segundos",
   "stage.next": "Próximo da fila (N)",
   "stage.react": "Reagir",
   "stage.reactions": "Reações",

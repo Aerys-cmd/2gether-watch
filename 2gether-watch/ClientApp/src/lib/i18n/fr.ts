@@ -188,6 +188,8 @@ const fr: Messages = {
   "stage.unmuteKey": "Activer le son (M)",
   "stage.mute": "Couper le son",
   "stage.unmuteShort": "Activer le son",
+  "stage.back10": "Reculer de 10 secondes",
+  "stage.forward10": "Avancer de 10 secondes",
   "stage.next": "Suivante dans la file (N)",
   "stage.react": "Réagir",
   "stage.reactions": "Réactions",
