@@ -2,10 +2,12 @@
   import { cueTextAt, type SubtitleSize } from "../lib/player/subtitles";
   import type { Room } from "../lib/room/room.svelte";
 
-  let { room, size = "m", raised = false, phone = false }:
+  let { room, size = "m", raised = false, phone = false, win = window }:
     { room: Room; size?: SubtitleSize;
       /** The control bar is showing: sit above it. */
-      raised?: boolean; phone?: boolean } = $props();
+      raised?: boolean; phone?: boolean;
+      /** The window they show in: a hidden tab gets no animation frames, a floating window does. */
+      win?: Window } = $props();
 
   let text = $state("");
 
@@ -17,10 +19,10 @@
     const step = () => {
       const p = room.engine.player;
       text = p && room.sync.source?.url === track.url ? cueTextAt(track.cues, p.currentTime() - (track.offset ?? 0)) : "";
-      frame = requestAnimationFrame(step);
+      frame = win.requestAnimationFrame(step);
     };
     step();
-    return () => cancelAnimationFrame(frame);
+    return () => win.cancelAnimationFrame(frame);
   });
 </script>
 

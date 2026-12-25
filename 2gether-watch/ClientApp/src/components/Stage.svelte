@@ -6,6 +6,7 @@
   import StartsAt from "./StartsAt.svelte";
   import TrackVideo from "./TrackVideo.svelte";
   import Subtitles from "./Subtitles.svelte";
+  import VideoWindow from "./VideoWindow.svelte";
   import { loadSubtitlePrefs, saveSubtitlePrefs, OFFSET_STEP, MAX_OFFSET, type SubtitleSize } from "../lib/player/subtitles";
   import { currentLang } from "../lib/i18n/index.svelte";
   import { hosts } from "../lib/player/hosts";
@@ -15,8 +16,10 @@
   import { fade, pop, rise } from "../lib/ui/motion";
   import { pipElement, pipSupported, routePipControls, togglePip } from "../lib/player/pip";
   import { track } from "../lib/room/analytics";
-  import { SEEK_SECONDS, SeekStepper, type Shortcut } from "../lib/ui/shortcuts";
-  import { untrack } from "svelte";
+  import { SEEK_SECONDS, SeekStepper, shortcutFor, type Shortcut } from "../lib/ui/shortcuts";
+  import { floatWindowSupported, openFloatWindow } from "../lib/ui/floatWindow";
+  import { moveInto, videoWindowSize } from "../lib/ui/videoWindow";
+  import { mount, unmount, untrack } from "svelte";
 
   let { room, empty, onToggleChat = null, chatHidden = false, phone = false, cinema = false, onToggleCinema = null, onToggleFullscreen = null, fullscreen = false, overlay = null, onNext = null, startsAt = null, onMixer = null, ducked = false }:
     { room: Room; empty: Snippet; onToggleChat?: (() => void) | null; chatHidden?: boolean; phone?: boolean;
@@ -110,6 +113,9 @@
     : screenPeer ? screenVideoEl
     : !sharingSelf && (sync.source?.kind === "html5" || sync.source?.kind === "file") ? videoEl : undefined);
   let floating = $state(false);
+  /** The <video> in our own floating window, with the subtitles. `close` brings it back to the stage. */
+  let videoWin = $state.raw<{ close(): void } | null>(null);
+  const afloat = $derived(floating || !!videoWin);
   let pipRoute: ReturnType<typeof routePipControls> | null = null;
   $effect(() => {
     const v = pipTarget;
@@ -138,13 +144,61 @@
       v.removeEventListener("leavepictureinpicture", onChange);
       // Another kind of video (or the share ended): the floating window would only show black.
       if (pipElement() === v) void (document as Document & { exitPictureInPicture?: () => Promise<void> }).exitPictureInPicture?.().catch(() => {});
+      closeVideoWindow();
       floating = false;
     };
   });
   $effect(() => { void sync.playing; pipRoute?.refresh(); });
 
+  let openingWin = false;
+  function closeVideoWindow() { untrack(() => videoWin?.close()); }
+  async function openVideoWindow(v: HTMLVideoElement): Promise<boolean> {
+    if (openingWin) return true;
+    openingWin = true;
+    try {
+      const win = await openFloatWindow({ ...videoWindowSize(v.videoWidth, v.videoHeight), title: t("video"), lang: currentLang() }, (target, win) => {
+        const view = mount(VideoWindow, { target, props: {
+          room, win,
+          get hasSubs() { return !!subs; },
+          get subsOn() { return subPrefs.on; },
+          get subsSize() { return subPrefs.size; },
+          onPlay: togglePlay,
+          onSeek: (s: number) => seekBy(s, false),
+          onSubs: () => (subPrefs.on = !subPrefs.on),
+          onBack: closeVideoWindow,
+        } });
+        const putBack = moveInto(v, target.querySelector("[data-video-host]")!);
+        win.addEventListener("keydown", e => {
+          const s = shortcutFor(e);
+          // Full screen and the page's own panels make no sense from here.
+          if (s && s !== "fullscreen" && runShortcut(s, e.repeat)) e.preventDefault();
+        });
+        let open = true;
+        const back = () => {
+          if (!open) return;
+          open = false;
+          putBack();
+          void unmount(view);
+          videoWin = null;
+        };
+        videoWin = { close() { back(); win.close(); } };
+        return back;
+      });
+      // The stage moved on to something else while the window was opening.
+      if (win && pipTarget !== v) closeVideoWindow();
+      return !!win;
+    } finally {
+      openingWin = false;
+    }
+  }
+
   async function togglePipNow() {
     if (!pipTarget) return;
+    if (videoWin) { closeVideoWindow(); return; }
+    // The browser floats a bare <video>, without our subtitles: with subtitles on, float a window of ours.
+    if (pipTarget === videoEl && subs && subPrefs.on && !floating && floatWindowSupported()) {
+      if (await openVideoWindow(pipTarget)) { track("ui_feature", { feature: "pip" }); poke(); return; }
+    }
     if (await togglePip(pipTarget)) track("ui_feature", { feature: screenPeer ? "pip_screen" : "pip" });
     poke();
   }
@@ -307,7 +361,9 @@
       <div class="chip" transition:fade data-testid="file-chip"><Icon name="film" size={phone ? 12 : 14} />{file.text}</div>
     {/if}
 
-    {#if subs && subPrefs.on}
+    {#if videoWin}
+      <div class="center floated"><button class="btn raised" onclick={closeVideoWindow} data-testid="video-back"><Icon name="pip" size={18} />{t("stage.exitPip")}</button></div>
+    {:else if subs && subPrefs.on}
       <Subtitles {room} size={subPrefs.size} raised={controlsVisible || !sync.playing} {phone} />
     {/if}
 
@@ -419,7 +475,7 @@
           <button class="ctl" class:on={cinema} aria-pressed={cinema} aria-label={cinema ? t("exitCinemaTitle") : t("stage.cinema")} title={cinema ? t("exitCinemaTitle") : t("stage.cinema")} onclick={onToggleCinema} data-testid="cinema"><Icon name="theater" /></button>
         {/if}
         {#if pipTarget}
-          <button class="ctl" class:on={floating} aria-pressed={floating} aria-label={floating ? t("stage.exitPip") : t("stage.pip")} title={floating ? t("stage.exitPip") : t("stage.pip")} onclick={togglePipNow} data-testid="pip"><Icon name="pip" size={phone ? 18 : 20} /></button>
+          <button class="ctl" class:on={afloat} aria-pressed={afloat} aria-label={afloat ? t("stage.exitPip") : t("stage.pip")} title={afloat ? t("stage.exitPip") : t("stage.pip")} onclick={togglePipNow} data-testid="pip"><Icon name="pip" size={phone ? 18 : 20} /></button>
         {/if}
         <button class="ctl" aria-label={fs ? t("stage.exitFullscreen") : t("stage.fullscreen")} title={fs ? t("stage.exitFullscreen") : t("stage.fullscreen")} onclick={toggleFullscreen} data-testid="fullscreen"><Icon name={fs ? "exitfull" : "full"} size={phone ? 18 : 20} /></button>
       </div>
@@ -485,6 +541,7 @@
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 10px; padding: 16px; text-align: center; z-index: 2; pointer-events: none;
   }
+  .center.floated .btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; }
   .center.card { background: #0a0908; pointer-events: auto; }
   .center .btn { pointer-events: auto; }
   .sub { font-size: 13px; color: var(--text-2); max-width: 360px; }

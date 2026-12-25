@@ -188,6 +188,8 @@ const de: Messages = {
   "stage.unmuteKey": "Ton an (M)",
   "stage.mute": "Stumm",
   "stage.unmuteShort": "Ton an",
+  "stage.back10": "10 Sekunden zurück",
+  "stage.forward10": "10 Sekunden vor",
   "stage.next": "Nächstes in der Warteschlange (N)",
   "stage.react": "Reagieren",
   "stage.reactions": "Reaktionen",
