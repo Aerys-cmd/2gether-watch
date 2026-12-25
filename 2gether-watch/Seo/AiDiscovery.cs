@@ -67,7 +67,7 @@ public static class AiDiscovery
             - Local files: play a video file from your own computer for everyone; it streams from your browser and is never uploaded (Chrome, Edge, Firefox on desktop; not Safari or iOS).
             - Subtitles: load an .srt, .vtt or .ass file (or paste a link to one) and everyone sees it, with a shared timing fix.
             - Sync: play, pause and seek are shared; everyone stays on the same second. Shared queue (anyone can vote for what plays next) and "watched earlier" history.
-            - Calls: voice and video calls built in (peer-to-peer WebRTC, encrypted), per-person volume mixer, emoji reactions, live chat.
+            - Calls: voice and video calls built in (peer-to-peer WebRTC, encrypted), a small floating window with everyone in it over other tabs (Chrome, Edge, Firefox on desktop), per-person volume mixer, emoji reactions, live chat.
             - Screen sharing: from a desktop browser, with sound where the browser allows it.
             - Host controls: the room creator can lock playback, give or take control, hand over the room and remove people.
             - Privacy: rooms are private links. Video, voice and screen go directly between participants and never pass through the server; the server only relays small sync and chat messages.

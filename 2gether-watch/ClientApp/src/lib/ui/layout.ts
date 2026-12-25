@@ -28,6 +28,21 @@ export function peopleColumns(sideWidth: number, tiles = 0, maxHeight = Infinity
   return cols;
 }
 
+/**
+ * Biggest 4:3 tiles that show everyone in a `w` × `h` area without scrolling: how many per row, and
+ * how wide each is. Never narrower than 72 px; a window smaller than that scrolls.
+ */
+export function fitTiles(tiles: number, w: number, h: number, gap: number): { cols: number; width: number } {
+  let best = { cols: 1, width: 0 };
+  for (let cols = 1; cols <= Math.max(1, tiles); cols++) {
+    const rows = Math.ceil(tiles / cols);
+    const width = Math.floor(Math.min((w - (cols - 1) * gap) / cols, ((h - (rows - 1) * gap) / rows) * (4 / 3)));
+    if (width > best.width) best = { cols, width };
+  }
+  if (best.width >= 72) return best;
+  return { cols: Math.max(1, Math.floor((w + gap) / (72 + gap))), width: 72 };
+}
+
 export interface Box { x: number; y: number; w: number; h: number }
 
 export const FLOAT_MIN = { w: 160, h: 120 };

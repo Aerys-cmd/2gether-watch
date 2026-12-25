@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampBox, clampSide, parsePrefs, peopleColumns, SIDE_DEFAULT, SIDE_MAX, SIDE_MIN } from "./layout";
+import { clampBox, clampSide, fitTiles, parsePrefs, peopleColumns, SIDE_DEFAULT, SIDE_MAX, SIDE_MIN } from "./layout";
 
 describe("side panel width", () => {
   it("stays between its limits and leaves room for the video", () => {
@@ -18,6 +18,24 @@ describe("side panel width", () => {
     expect(peopleColumns(320, 3, 400)).toBe(2);
     expect(peopleColumns(320, 3, 200)).toBe(3);
     expect(peopleColumns(320, 10, 10)).toBe(4); // never smaller than 4 across: then it scrolls
+  });
+});
+
+describe("tiles in the floating people window", () => {
+  it("picks the arrangement with the biggest tiles that fit", () => {
+    expect(fitTiles(1, 320, 240, 6)).toEqual({ cols: 1, width: 320 });
+    expect(fitTiles(2, 400, 150, 6)).toEqual({ cols: 2, width: 197 }); // wide window: side by side
+    expect(fitTiles(2, 200, 400, 6)).toEqual({ cols: 1, width: 200 }); // tall window: stacked
+    expect(fitTiles(4, 400, 300, 6)).toEqual({ cols: 2, width: 196 });
+  });
+
+  it("shows a full room without scrolling, and scrolls only when tiles would get tiny", () => {
+    const { cols, width } = fitTiles(10, 400, 260, 6);
+    const rows = Math.ceil(10 / cols);
+    expect(cols * width + (cols - 1) * 6).toBeLessThanOrEqual(400);
+    expect(rows * width * 0.75 + (rows - 1) * 6).toBeLessThanOrEqual(260);
+    expect(fitTiles(10, 160, 60, 6)).toEqual({ cols: 2, width: 72 });
+    expect(fitTiles(3, -16, -68, 6)).toEqual({ cols: 1, width: 72 }); // before the window has a size
   });
 });
 

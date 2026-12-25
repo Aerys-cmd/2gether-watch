@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { mount, onDestroy, onMount, unmount } from "svelte";
   import { Room } from "../lib/room/room.svelte";
   import { createAdapter, hosts } from "../lib/player/hosts";
   import { canShareFile } from "../lib/player/file";
@@ -34,6 +34,8 @@
   import type { VideoSource } from "../lib/player/source";
   import type { Peer } from "../lib/room/room.svelte";
   import Splitter from "../components/Splitter.svelte";
+  import PeopleWindow from "../components/PeopleWindow.svelte";
+  import { floatWindowSupported, openFloatWindow } from "../lib/ui/floatWindow";
   import FloatingPanel from "../components/FloatingPanel.svelte";
   import { fade, fold, pop, reducedMotion, rise } from "../lib/ui/motion";
   import { clampBox, clampSide, loadPrefs, peopleColumns, savePrefs, SIDE_DEFAULT, SIDE_MAX, SIDE_MIN, type Box } from "../lib/ui/layout";
@@ -111,6 +113,23 @@
   function openShortcuts() { keysOpen = true; track("ui_feature", { feature: "shortcuts" }); }
   function openRename() { nameOpen = true; }
   let left = $state(false);
+  // The people in their own always-on-top window, for when this tab is behind others.
+  const canFloatPeople = floatWindowSupported();
+  let peopleWin = $state.raw<Window | null>(null);
+  async function togglePeopleWindow() {
+    if (peopleWin) { peopleWin.close(); return; }
+    const two = room.peers.length > 0;
+    peopleWin = await openFloatWindow(
+      { width: two ? 400 : 280, height: two ? 220 : 270, title: t("people"), lang: currentLang() },
+      (target, win) => {
+        const view = mount(PeopleWindow, { target, props: { room, win } });
+        return () => { void unmount(view); if (peopleWin === win) peopleWin = null; };
+      },
+    );
+    if (peopleWin) track("ui_feature", { feature: "people_window" });
+  }
+  $effect(() => { if (left || room.status.kind === "kicked" || room.status.kind === "full") peopleWin?.close(); });
+  onDestroy(() => peopleWin?.close());
   let stage: Stage | undefined = $state();
 
   onMount(() => {
@@ -439,6 +458,10 @@
               <FloatingPanel title={t("inTheRoom", { n: room.present.length + 1 })} box={camsBox} {bounds} onChange={b => (prefs.camsBox = b)}
                 onClose={() => (floatCamsOpen = false)} testid="float-cams">
                 {#snippet actions()}
+                  {#if canFloatPeople}
+                    <button class="mini" class:on={!!peopleWin} aria-pressed={!!peopleWin} onclick={togglePeopleWindow}
+                      aria-label={peopleWin ? t("people.unfloat") : t("people.float")} title={peopleWin ? t("people.unfloat") : t("people.float")}><Icon name="pip" size={15} /></button>
+                  {/if}
                   <button class="mini" class:off={!room.local.mic} aria-pressed={room.local.mic} onclick={() => room.toggleMic()}
                     aria-label={room.local.mic ? t("mic.off") : t("mic.on")}><Icon name={room.local.mic ? "mic" : "micoff"} size={15} /></button>
                   <button class="mini" class:off={!room.local.camera} aria-pressed={room.local.camera} onclick={() => room.toggleCamera()}
@@ -566,11 +589,15 @@
       <section class="sect people" class:collapsed={!prefs.peopleOpen} data-testid="people">
         <h2>
           <button class="collapse" aria-expanded={prefs.peopleOpen} onclick={() => (prefs.peopleOpen = !prefs.peopleOpen)} data-testid="people-toggle">
-            <span class="chev" class:shut={!prefs.peopleOpen}><Icon name="chevron" size={16} /></span>{t("inTheRoom", { n: room.present.length + 1 })}
+            <span class="chev" class:shut={!prefs.peopleOpen}><Icon name="chevron" size={16} /></span><span class="people-word">{t("inTheRoom", { n: room.present.length + 1 })}</span>
           </button>
           <span class="head-acts">
-            <button class="head-act solid" onclick={() => openMixer("people")} aria-label={t("mixer.open")} title={t("mixer.open")} data-testid="people-mixer"><Icon name="mixer" size={14} />{t("mixer.short")}</button>
-            <button class="head-act" onclick={openInvite} data-testid="people-invite"><Icon name="plus" size={14} />{t("invite")}</button>
+            {#if canFloatPeople}
+              <button class="head-act solid icon" class:on={!!peopleWin} aria-pressed={!!peopleWin} onclick={togglePeopleWindow}
+                aria-label={peopleWin ? t("people.unfloat") : t("people.float")} title={peopleWin ? t("people.unfloat") : t("people.float")} data-testid="people-float"><Icon name="pip" size={14} /></button>
+            {/if}
+            <button class="head-act solid" onclick={() => openMixer("people")} aria-label={t("mixer.open")} title={t("mixer.open")} data-testid="people-mixer"><Icon name="mixer" size={14} /><span class="mixer-word">{t("mixer.short")}</span></button>
+            <button class="head-act" onclick={openInvite} aria-label={t("invite")} title={t("invite")} data-testid="people-invite"><Icon name="plus" size={14} /><span class="invite-word">{t("invite")}</span></button>
           </span>
         </h2>
         {#if prefs.peopleOpen}
@@ -738,6 +765,20 @@
   .head-act { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px dashed var(--field); background: transparent; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
   .head-acts { margin-left: auto; display: flex; gap: 6px; }
   .head-act.solid { border-style: solid; border-color: var(--line-2); }
+  .head-act.icon { padding: 0 7px; }
+  .head-act.on, .mini.on { color: var(--accent); }
+  /* The people row never wraps: in a narrow panel its buttons keep only their icons, the sound mixer first. */
+  .people h2 { container-type: inline-size; }
+  .people .collapse { min-width: 0; }
+  .people-word { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .people .collapse, .people .head-act { white-space: nowrap; }
+  .people .head-acts { flex-shrink: 0; }
+  @container (max-width: 320px) {
+    .mixer-word { display: none; }
+    .people .head-act { padding: 0 7px; }
+    .people .head-acts { gap: 4px; }
+  }
+  @container (max-width: 270px) { .invite-word { display: none; } }
   .head-act:hover { color: var(--text); border-color: var(--text-2); }
   /* Small buttons around the room: colours ease, a press gives a little. */
   .head-act, .collapse, .dock-btn, .unread-pill, .mini, .pf-btn, .footer button, .invite-tile-phone button, .later {

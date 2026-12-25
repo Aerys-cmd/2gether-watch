@@ -219,6 +219,8 @@ const en = {
   "stage.exitFullscreen": "Exit full screen (F)",
   "stage.pip": "Picture in picture (P)",
   "stage.exitPip": "Back to the page (P)",
+  "people.float": "Float people over other tabs",
+  "people.unfloat": "Close the floating window",
   "stage.rotateHint": "Turn your phone sideways for a bigger picture",
   "stage.screenOf": "{name}'s screen",
   "stage.sharing": "{name} is sharing their screen",
