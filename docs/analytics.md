@@ -62,6 +62,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `playlist_add` | `count` (videos or tracks taken from the list, up to 50), `played` (yes: the first one started playing), `via` (picker / homepage) — a YouTube or SoundCloud playlist link went into the queue (no list id or link) |
 | `watch_together` | `minutes`, `kind`, `peers`, `role` — counts only while the video plays and at least one peer is connected |
 | `player_error` | `kind`, `reason` — `api_load` (the service's player script didn't load: network, blocker, country filter), YouTube `invalid` / `embed` / `removed` / `owner` / `other`, Vimeo `private` / `other`, Twitch `offline`, SoundCloud `track`, Kick `timeout`, HTML5 MediaError `aborted` / `network` / `decode` / `unsupported`, shared file `owner_left` / `reloaded`, else `unknown` |
+| `link_rejected` | `via` (picker / homepage / chat / history), `action` (play / queue), `reason` (HTML5 MediaError, as in `player_error`) — a pasted direct link didn't open as a video, so the room never got it. Before this event existed, such links counted as `video_loaded` + `player_error` with `kind` html5 |
 | `autoplay_blocked` | `kind` — the browser asked for a tap before playing |
 | `media_on` | `kind` (mic / camera / screen), `peers` — first time per visit |
 | `media_error` | `kind`, `reason` (denied / not_found / in_use / other) |

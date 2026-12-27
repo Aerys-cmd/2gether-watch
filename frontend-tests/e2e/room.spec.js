@@ -59,7 +59,7 @@ async function join(browser, url, name, contextOptions = {}) {
     }
   });
   await page.addInitScript(n => localStorage.setItem("2gw_username", n), name);
-  await page.route(CLIP_URL, serveClip);
+  await page.route(`${CLIP_URL}*`, serveClip); // with or without a ?part=
   await page.goto(url);
   return { context, page };
 }
@@ -120,8 +120,8 @@ test.describe("room (/room)", () => {
     const a = await join(browser, url, "Deniz");
     const b = await join(browser, url, "Ayşe");
     await allConnected(a.page, 1);
-    await b.page.route(CLIP_URL, serveClip);
-    await a.page.route(CLIP_URL, serveClip);
+    await b.page.route(`${CLIP_URL}*`, serveClip); // with or without a ?part=
+    await a.page.route(`${CLIP_URL}*`, serveClip); // with or without a ?part=
     await a.page.getByTestId("video-url").fill(CLIP_URL);
     await a.page.getByTestId("video-url").press("Enter");
     await b.page.waitForFunction(() => window.room2.sync.status === "ready");
@@ -166,7 +166,7 @@ test.describe("room (/room)", () => {
       };
     });
     await bPage.route(CLIP_URL, serveClip);
-    await a.page.route(CLIP_URL, serveClip);
+    await a.page.route(`${CLIP_URL}*`, serveClip); // with or without a ?part=
     await bPage.goto(url);
     await expect(status(a.page)).toHaveAttribute("data-status", "ok");
 
@@ -666,7 +666,7 @@ test.describe("room (/room)", () => {
       if (!localStorage.getItem("2gw_stats")) localStorage.setItem("2gw_stats", JSON.stringify({ visits: 2, together: 0, first: Date.now() - 3 * 86_400_000 }));
     });
     const page = await context.newPage();
-    await page.route(CLIP_URL, serveClip);
+    await page.route(`${CLIP_URL}*`, serveClip); // with or without a ?part=
     await page.goto(url);
     const b = await join(browser, url, "Ayşe");
     await allConnected(page, 1);
