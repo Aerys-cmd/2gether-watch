@@ -535,7 +535,7 @@
   .hit:focus-visible { outline-offset: -4px; }
   .empty {
     position: absolute; inset: 0; background: var(--surface); border: 1px solid var(--line); border-radius: inherit;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; overflow-y: auto; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: safe center; padding: 24px; overflow-y: auto; z-index: 2;
   }
   .center {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;

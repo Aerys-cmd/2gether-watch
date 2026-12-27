@@ -16,6 +16,8 @@
   import Tile, { type TileAction } from "../components/Tile.svelte";
   import Chat from "../components/Chat.svelte";
   import InviteCard from "../components/InviteCard.svelte";
+  import Picks from "../components/Picks.svelte";
+  import { pickSource, type Pick } from "../lib/player/picks";
   import VideoPicker from "../components/VideoPicker.svelte";
   import RemoteAudio, { type AudioItem } from "../components/RemoteAudio.svelte";
   import Mixer from "../components/Mixer.svelte";
@@ -163,6 +165,7 @@
   onDestroy(() => room.destroy());
 
   const alone = $derived(room.present.length === 0);
+  const screenOn = $derived(room.local.screen || room.present.some(p => p.screen));
   const tiles = $derived(room.peers);
 
   // Crown, "has control" badge and the host's menu on each person's tile.
@@ -322,6 +325,13 @@
     videoOpen = false;
   }
 
+  // Ready suggestions, only until the room has watched something (and only for those who may start it).
+  const showPicks = $derived(!room.sync.source && !room.history.length && !room.queue.length && room.canControl);
+  function playPick(p: Pick) {
+    room.playPick(pickSource(p));
+    videoOpen = false;
+  }
+
   async function pickFile(f: File) {
     if (!(await room.shareFile(f))) videoOpen = false;
   }
@@ -444,6 +454,7 @@
         <div class="what">
           <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
           <VideoPicker onLoad={load} {onPlaylist} {onPickFile} />
+          {#if showPicks}<Picks onPick={playPick} />{/if}
           <p class="hint">{t("hint.syncs")}{screenShareSupported ? "" : " " + t("hint.screenFromComputer")}</p>
         </div>
       </div>
@@ -527,12 +538,14 @@
               <div class="what">
                 <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
                 <VideoPicker onLoad={load} {onPlaylist} {onPickFile} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
+                {#if showPicks}<Picks onPick={playPick} />{/if}
               </div>
             </div>
           {:else}
             <div class="nothing">
               <strong>{t("nothingPlaying")}</strong>
               <VideoPicker onLoad={load} {onPlaylist} {onPickFile} compact={phone} onShareScreen={screenShareSupported ? () => room.toggleScreen() : null} />
+              {#if showPicks && !phone}<Picks onPick={playPick} />{/if}
             </div>
           {/if}
         {/snippet}
@@ -572,6 +585,9 @@
           <span>{t("invite")}</span>
         </div>
       </div>
+      {#if showPicks && !landscape && !screenOn}
+        <div class="pick-strip"><Picks row onPick={playPick} /></div>
+      {/if}
       <div class="panel">
         {#if alone}
           <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} variant="inline" />
@@ -693,6 +709,7 @@
 <Sheet bind:open={videoOpen} title={room.sync.source ? t("changeVideo") : t("pickVideo")}>
   {#if room.canControl}
     <VideoPicker onLoad={load} {onPlaylist} {onPickFile} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
+    {#if showPicks}<Picks onPick={playPick} />{/if}
     <p class="hint">{room.sync.source ? t("hint.queueOrPlay") : room.control.locked ? t("hint.syncs") : t("hint.syncsAnyone")}</p>
   {:else}
     <p class="hint locked-hint" data-testid="locked-hint"><Icon name="lock" size={16} />{t("hint.locked", { host: room.hostName })}</p>
@@ -809,6 +826,7 @@
   .sheet-queue { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 40vh; overflow-y: auto; }
   .desk-empty { width: min(560px, 100%); display: flex; flex-direction: column; gap: 22px; }
   .nothing { width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+  .nothing:has(:global(.picks)) { width: min(560px, 100%); }
   .nothing strong { font-size: 16px; }
   .divider-h { height: 1px; background: var(--line); }
   .what { display: flex; flex-direction: column; gap: 8px; }
@@ -841,6 +859,7 @@
   .strip { display: flex; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); overflow-x: auto; flex-shrink: 0; scrollbar-width: none; }
   .invite-tile-phone { width: 78px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
   .invite-tile-phone button { height: 58px; border-radius: 8px; border: 1px dashed var(--field); background: transparent; color: var(--text-2); display: flex; align-items: center; justify-content: center; }
+  .pick-strip { flex-shrink: 0; min-width: 0; padding: 10px 16px; border-bottom: 1px solid var(--line); }
   .panel { position: relative; flex-grow: 1; min-height: 0; padding: 14px 16px 12px; overflow-y: auto; }
   .footer {
     display: flex; justify-content: space-between; padding: 6px 8px calc(8px + env(safe-area-inset-bottom));

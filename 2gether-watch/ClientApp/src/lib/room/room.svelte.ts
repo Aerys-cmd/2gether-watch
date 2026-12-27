@@ -458,6 +458,13 @@ export class Room {
     this.trackVideo(source, via);
   }
 
+  /** One tap on a ready suggestion: it starts for everyone, unlike a pasted link, which waits for play. */
+  playPick(source: VideoSource): void {
+    if (!this.allowed()) return;
+    this.loadVideo(source, "pick");
+    this.engine.play();
+  }
+
   /** Add a video to the end of the shared queue (its YouTube title is looked up first). */
   async addToQueue(source: VideoSource, via: VideoVia = "picker"): Promise<void> {
     if (!this.allowed()) return;
