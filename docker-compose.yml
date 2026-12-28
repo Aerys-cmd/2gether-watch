@@ -18,7 +18,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=web"
-      - "traefik.http.routers.2gether-watch.rule=Host(`2getherwatch.com`) || Host(`2gether-watch.lunavex.com`)"
+      - "traefik.http.routers.2gether-watch.rule=Host(`2getherwatch.com`)"
       - "traefik.http.routers.2gether-watch.entrypoints=websecure"
       - "traefik.http.routers.2gether-watch.tls=true"
       - "traefik.http.services.2gether-watch.loadbalancer.server.port=8080"
