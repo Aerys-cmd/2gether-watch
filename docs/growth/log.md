@@ -4,6 +4,50 @@ The weekly growth job (Mondays) reads GA4 and Search Console through the Windsor
 picks 1-3 actions, and writes one entry here per week, newest first. Numbers are GA4 unless
 marked GSC. "7d" = the 7 days before the run, "28d" = the 28 days before it.
 
+## 2026-12-28
+
+**Numbers (7d: 2026-12-21..27, last week in brackets)**
+
+| Metric | 7d | 28d |
+|---|---|---|
+| Active users | 13 (25), 9 new (21) | 66 (62 new) |
+| Sessions | 16 (48), 12 engaged (31) | 121 (88 engaged) |
+| GSC clicks / impressions | 0 / 0 | 0 / 0 (no rows at all) |
+
+Christmas week and very small numbers: read the direction, not the percentages.
+
+New users by source 7d: direct 5, chatgpt.com 4 (Iraq, Türkiye, 2 in the Philippines). ChatGPT is still close to half;
+its blog visitors over 28d land mostly on `/blog/best-watch-party-apps` (5 of 6 sessions).
+
+Funnel 7d (events / users): `room_created` 6 / 5 → `invite_copied` 2 / 1 → `first_peer_joined` 6 / 4 →
+`video_loaded` 3 / 3 → `watch_together` 0 (11 last week).
+
+Health 7d: `peer_connected` 12, `peer_connect_failed` 0 (6 last week); `player_error` 4 (4 users), all html5 `unsupported`:
+**every video loaded this week was a link that isn't a video file, and none of them played**.
+
+**Findings**
+
+1. People came together but nobody got to watch: all three loads were non-video links. The fix (#96, link check) is
+   merged but newer than v1.10.0, so it isn't live; ready picks (#97) wait for review.
+2. The page ChatGPT sends people to was out of date and partly wrong: "2026" in the title, Teleparty "no calls" and
+   "no YouTube" (it has both, calls in Premium), Metastream "open source" (closed since Aug 2024), Kast listed as usable,
+   and our own newer features missing.
+3. Visits that started a room from the blog were re-labelled as source `blog`: the event sent a parameter named
+   `source`, which GA4 takes as the campaign source. So the "blog (internal)" visits of last week include ChatGPT ones,
+   and ChatGPT's share was undercounted.
+4. TURN is still off in prod (`/api/ice-servers` returns STUN only).
+5. Algeria, Iran and Iraq: 37 of 121 sessions and 23 of 62 new users in 28d, almost all phones, no Arabic or Persian UI.
+
+**Actions**
+
+- Rewrote `/blog/best-watch-party-apps` for 2027 (checked facts, who should pick what, FAQ data) and wrote its Turkish pair
+  `/tr/blog/birlikte-film-izleme-uygulamalari` (goes live 2026-12-31). Fixed the wrong Teleparty/Kast claims in four other posts.
+- Blog "Start a room" no longer overwrites the traffic source.
+- Backlog idea for the daily job: Arabic and Persian UI.
+
+**Check next week:** ChatGPT sessions on the two comparison pages and `room_created` with `blog_cta` from them; source `blog`
+gone; after the release, `link_rejected` against `video_loaded`, and `watch_together` back above 0.
+
 ## 2026-12-21 (first run)
 
 **Numbers (7d: 2026-12-14..20)**

@@ -23,6 +23,7 @@ Goal: more organic traffic. One post every 4 days, alternating Turkish and Engli
 | 2026-12-26 | EN | kast-alternative | kast alternative | compare | kast-alternatifi |
 | 2026-12-28 | EN | watch-youtube-together-without-discord | watch youtube together without discord | compare | discord-olmadan-birlikte-youtube-izleme |
 | 2026-12-30 | EN | discord-watch-together-time-limit | discord watch together time limit | compare | discord-watch-together-sure-siniri |
+| 2026-12-31 | TR | birlikte-film-izleme-uygulamalari | birlikte film izleme uygulaması | compare | best-watch-party-apps |
 | 2027-01-01 | TR | watch2gether-alternatifi | watch2gether alternatifi | compare | watch2gether-alternative |
 | 2027-01-03 | TR | kast-alternatifi | kast alternatifi | compare | kast-alternative |
 | 2027-01-05 | EN | watch-twitch-together | watch twitch together | guide | |
@@ -38,7 +39,15 @@ Six extra `compare` posts sit between the every-4-days posts, so Dec 18 – Jan 
 - Kast: kast.gg shows "Kast is joining the Amaze family" (Amaze operating deal, Apr 2025), no way to start a party. Competitors (Kosmi) call it shut down; no official statement seen, so posts don't say "shut down".
 - Discord Watch Together: 180 min cap in a group, 30 min alone, then 10 min cool-down; per person, timer shared across servers (Discord help page).
 - Watch2Gether: free version shows banner ads; PLUS removes them for you, PRO for everyone in your rooms. It DOES have webcams (up to 10) and desktop screen share, so never claim it has no calls. The "ad-free w2g alternative" angle went into the existing `watch2gether-alternative` / `watch2gether-alternatifi` pages instead of a new page, to avoid two pages competing for the same keyword. The w2g rows in best-watch-party-apps, watch2gether-vs-teleparty and free-watch-party-app were corrected the same day.
-- Playlist links are not supported in the room yet (src.ytPlaylist); posts say "add videos one by one".
+- Playlist links work in the room since PR #81 / #92 (YouTube, SoundCloud).
+
+### Facts re-checked 2026-12-28 (best-watch-party-apps refresh)
+
+ChatGPT sends most of its blog visitors to `best-watch-party-apps`, so keep that page right first. Sources: each app's own site, support page or Chrome Web Store listing.
+- Teleparty: free plan syncs Netflix, Disney+, Hulu, Max, Prime Video **and YouTube**, text chat only; Premium adds voice/video chat, more services and the iOS app. Never write "Teleparty has no calls" or "no YouTube".
+- Scener: account required, extension; voice/video chat and no ads are Premium; phones can only chat.
+- Metastream: web app plus extension, chat but no calls; closed source since August 2024 (the Electron app is long gone).
+- Kosmi: browser, "no sign-up", voice/video, games, public rooms, optional Premium.
 
 Listing texts for AlternativeTo, Product Hunt, Reddit and Turkish forums: `marketing/03-listings/listings.md`.
 

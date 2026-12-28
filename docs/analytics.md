@@ -26,7 +26,7 @@ in parameters (the room id is already in the page path; nothing else needs it).
 
 | Event | Parameters |
 |---|---|
-| `room_created` | `with_video`, `secs_on_page` |
+| `room_created` | `with_video`, `secs_on_page` (homepage), `blog_cta`: nav / side / form (started from a blog post) |
 | `home_video_pasted` | (none) — pasted a link into the homepage box |
 | `home_form_error` | `form`: start / join |
 | `home_paste_clicked` | (none) — used the Paste button next to the homepage box |
@@ -75,6 +75,10 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |
 | `room_leave` | `peers` — pressed Leave |
 | `room_session` | `role`, `duration_s`, `max_peers`, `had_video`, `reconnects`, `turn_available`, `together_s`, `watch_s`, `videos`, `chats`, `reactions`, `returning` |
+
+**Names to avoid:** never call an event parameter `source`, `medium`, `campaign`, `term` or `content`. GA4 reads them as
+campaign fields and changes the visit's traffic source (until 2026-12-28 rooms started from the blog sent
+`source: "blog"`, so their visits showed up as source `blog` instead of e.g. `chatgpt.com`).
 
 **User properties:** `room_visits` (1 / 2-3 / 4-9 / 10+ room visits in this browser) and `watched_together`
 (yes / no). Kept in `localStorage` `2gw_stats`; GA only gets the bucket. `ui_lang` (en / tr / es / pt / de / fr) is

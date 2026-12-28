@@ -51,3 +51,7 @@ would clearly help more people.
 
 The routine may add rows here when it finds a real gap (a bug, a competitor feature,
 an open finding in tests). It does not build its own idea on the same day it adds it.
+
+| Item | Why | Status |
+|------|-----|--------|
+| **Arabic and Persian, right to left**: homepage and room in `ar` and `fa` (all strings, `dir="rtl"`, mirrored layout; the player timeline stays left to right), with hreflang and the switcher. | GA 1-27 Dec: Algeria, Iran and Iraq brought 37 of 121 sessions and 23 of 62 new users, nearly all on phones; they get English or French today. | idea (growth job, 2026-12-28) |
