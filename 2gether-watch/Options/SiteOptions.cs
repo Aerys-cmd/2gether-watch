@@ -11,6 +11,12 @@ public sealed class SiteOptions
 {
     public const string SectionName = "Site";
     public string? PublicUrl { get; set; }
+
+    /// <summary>
+    /// Other host names this site answers on (an old domain, <c>www</c>), comma separated. Page visits
+    /// there go to the same path on <see cref="PublicUrl"/>. Nothing is redirected when unset.
+    /// </summary>
+    public string? RedirectHosts { get; set; }
 }
 
 public static class SiteUrl

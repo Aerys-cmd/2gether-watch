@@ -69,10 +69,18 @@ curl -fsSL https://raw.githubusercontent.com/Aerys-cmd/2gether-watch/main/docker
   -o docker-compose.yml
 ```
 
-Edit `docker-compose.yml` and replace `2gether-watch.lunavex.com` with **your own domain**:
+Edit `docker-compose.yml` and put in **your own domain**: the Traefik rule,
+plus `SITE_PUBLIC_URL` and `SITE_REDIRECT_HOSTS` in a `.env` file next to it:
 
 ```yaml
 - "traefik.http.routers.2gether-watch.rule=Host(`your.domain.com`)"
+```
+
+```bash
+# .env
+SITE_PUBLIC_URL=https://your.domain.com
+# Old addresses of yours to redirect to the public one, comma separated; empty for none
+SITE_REDIRECT_HOSTS=
 ```
 
 Then start the service:

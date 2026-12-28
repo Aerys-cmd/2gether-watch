@@ -6,7 +6,9 @@ services:
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
       # Public address for canonical/og/sitemap URLs (the app only sees http behind the tunnel).
-      - Site__PublicUrl=${SITE_PUBLIC_URL:-https://2gether-watch.lunavex.com}
+      - Site__PublicUrl=${SITE_PUBLIC_URL:-https://2getherwatch.com}
+      # Old addresses: page visits there are sent (301) to the public one. Empty = no redirect.
+      - Site__RedirectHosts=${SITE_REDIRECT_HOSTS-2gether-watch.lunavex.com,www.2getherwatch.com}
       - SaySift__PublicKey=${SAYSIFT_PUBLIC_KEY:-}
       - GoogleAnalytics__MeasurementId=${GA_MEASUREMENT_ID:-}
       - CloudflareTurn__KeyId=${CLOUDFLARE_TURN_KEY_ID:-}
@@ -18,7 +20,7 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=web"
-      - "traefik.http.routers.2gether-watch.rule=Host(`2gether-watch.lunavex.com`)"
+      - "traefik.http.routers.2gether-watch.rule=Host(`2getherwatch.com`) || Host(`www.2getherwatch.com`) || Host(`2gether-watch.lunavex.com`)"
       - "traefik.http.routers.2gether-watch.entrypoints=websecure"
       - "traefik.http.routers.2gether-watch.tls=true"
       - "traefik.http.services.2gether-watch.loadbalancer.server.port=8080"
