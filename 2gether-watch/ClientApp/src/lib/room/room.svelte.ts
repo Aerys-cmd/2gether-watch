@@ -11,6 +11,8 @@ import { readSoundCloudSet } from "../player/soundcloud";
 import { readYouTubePlaylist } from "../player/youtube";
 import { MAX_PLAYLIST, fileSource, isFileUrl, sourceFromUrl, type PlaylistLink } from "../player/source";
 import { LocalFileAdapter, RemoteFileAdapter, canShareFile, probeFile, type RemoteFileState } from "../player/file";
+import { errorKey } from "../player/html5";
+import { checkVideoLink } from "../player/linkCheck";
 import { parseHistory, recordWatched, type HistoryItem } from "../player/history";
 import { SubtitleLinkError, fetchSubtitleLink, nameFromLink, subtitleLink } from "../player/subtitleUrl";
 import { MAX_SUBTITLE_BYTES, SubtitleState, decodeSubtitleBytes, isSubsMessage, parseSubtitles, type SubtitleTrack } from "../player/subtitles";
@@ -112,6 +114,10 @@ export class Room {
   mediaError = $state<string | null>(null);
   /** A short "it worked" line (e.g. a playlist went into the queue); clears itself. */
   notice = $state<string | null>(null);
+  /** A pasted link turned out not to be a video: why. The room stays on what it was watching. */
+  badLink = $state<string | null>(null);
+  /** A direct link is being tried out before the room gets it (set only once it takes a moment). */
+  linkChecking = $state(false);
   /** A playlist link is being read. */
   playlistLoading = $state(false);
   sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, lastAction: null });
@@ -301,6 +307,7 @@ export class Room {
    */
   async shareFile(file: File): Promise<FileShareFailure | null> {
     if (!this.allowed()) return null;
+    this.newPick();
     this.mediaError = null;
     const fail = (reason: FileShareFailure): FileShareFailure => {
       this.mediaError = t(reason === "unsupported" ? "file.unsupported" : "file.cantPlay");
@@ -453,15 +460,64 @@ export class Room {
   /** `via` says where the pick came from (the video box, a chat link, history…), for analytics only. */
   loadVideo(source: VideoSource, via: VideoVia = "picker"): void {
     if (!this.allowed()) return;
+    const pick = this.newPick();
+    if (source.kind !== "html5") { this.startVideo(source, via); return; }
+    void this.linkPlays(source.url, via, "play", () => pick === this.pickSeq).then(plays => {
+      if (plays && this.allowed()) this.startVideo(source, via);
+    });
+  }
+
+  private startVideo(source: VideoSource, via: VideoVia): void {
     this.hadVideo = true;
     this.engine.load(source);
     this.trackVideo(source, via);
   }
 
+  /** Counts what this person chose to watch, so a link still being tried gives way to a newer choice. */
+  private pickSeq = 0;
+  private newPick(): number {
+    this.badLink = null;
+    return ++this.pickSeq;
+  }
+
+  private slowChecks = 0;
+  /**
+   * Any web address can be pasted as a "video link", and one that isn't a video would stop the
+   * whole room. So a direct link is tried here first; if it doesn't open, only this person hears.
+   * `current` says whether the answer still matters.
+   */
+  private async linkPlays(url: string, via: VideoVia, action: "play" | "queue", current: () => boolean = () => true): Promise<boolean> {
+    let slow = false;
+    const timer = setTimeout(() => { slow = true; this.slowChecks++; this.linkChecking = true; }, 400);
+    const check = await checkVideoLink(url);
+    clearTimeout(timer);
+    if (slow) this.linkChecking = --this.slowChecks > 0;
+    if (!current()) return false;
+    if (check.result !== "bad") return true;
+    const key = errorKey(url);
+    this.badLink = t(key === "err.html5" ? "link.notVideo" : key);
+    track("link_rejected", { via, action, reason: check.reason });
+    return false;
+  }
+
   /** Add a video to the end of the shared queue (its YouTube title is looked up first). */
   async addToQueue(source: VideoSource, via: VideoVia = "picker"): Promise<void> {
     if (!this.allowed()) return;
-    const title = await fetchTitle(source);
+    this.badLink = null;
+    // Two links added in a row keep their order, however long each one takes to look up.
+    const before = this.lastAdd;
+    let added = () => {};
+    this.lastAdd = new Promise<void>(resolve => (added = resolve));
+    try {
+      const [plays, title] = await Promise.all([source.kind !== "html5" || this.linkPlays(source.url, via, "queue"), fetchTitle(source), before]);
+      if (plays && this.allowed()) this.enqueue(source, title, via);
+    } finally {
+      added();
+    }
+  }
+  private lastAdd: Promise<void> = Promise.resolve();
+
+  private enqueue(source: VideoSource, title: string, via: VideoVia): void {
     if (this.queueEngine.add(source, title, this.name)) track("queue_add", { kind: source.kind, length: this.queueEngine.length, via });
     else this.mediaError = t("queue.full");
   }
@@ -531,6 +587,7 @@ export class Room {
     const item = this.queueEngine.take(id);
     const source = item ? sourceFromUrl(item.url) : null;
     if (!source) return;
+    if (!auto) this.newPick();
     this.hadVideo = true;
     this.engine.load(source, true);
     this.trackVideo(source, auto ? "auto_next" : "queue");
