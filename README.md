@@ -2,7 +2,7 @@
 
 > Watch videos together, in sync, from anywhere — no account required.
 
-**Live at [2gether-watch.lunavex.com](https://2gether-watch.lunavex.com)**
+**Live at [2getherwatch.com](https://2getherwatch.com)**
 
 ---
 
@@ -30,7 +30,7 @@
 
 ### Hosted version
 
-1. Go to **[2gether-watch.lunavex.com](https://2gether-watch.lunavex.com)**
+1. Go to **[2getherwatch.com](https://2getherwatch.com)**
 2. Enter a display name (optional — defaults to "Viewer")
 3. Click **✨ Create a New Room** — or paste a room ID someone sent you and click **Join →**
 4. Share the URL in your browser's address bar with your friends
