@@ -320,6 +320,9 @@
     else room.mediaError = parsed.error;
   }
 
+  /** What a pasted link is waiting for, if anything. */
+  const busy = $derived(room.playlistLoading ? t("playlist.loading") : room.linkChecking ? t("link.checking") : null);
+
   function load(s: VideoSource) {
     room.loadVideo(s);
     videoOpen = false;
@@ -686,10 +689,10 @@
   <p class="hint">{t("name.hint")}</p>
 </Sheet>
 
-{#if !room.mediaError && (room.playlistLoading || room.notice)}
+{#if !room.mediaError && !room.badLink && (busy || room.notice)}
   <div class="toast note" transition:rise={{ y: 16, duration: 260 }} role="status" data-testid="room-notice">
-    <Icon name={room.playlistLoading ? "film" : "check"} size={18} /><span>{room.playlistLoading ? t("playlist.loading") : room.notice}</span>
-    {#if !room.playlistLoading}<button aria-label={t("dismiss")} onclick={() => (room.notice = null)}><Icon name="x" size={18} /></button>{/if}
+    <Icon name={busy ? "film" : "check"} size={18} /><span>{busy ?? room.notice}</span>
+    {#if !busy}<button aria-label={t("dismiss")} onclick={() => (room.notice = null)}><Icon name="x" size={18} /></button>{/if}
   </div>
 {/if}
 
@@ -697,6 +700,17 @@
   <div class="toast" transition:rise={{ y: 16, duration: 260 }} role="alert">
     <Icon name="alert" size={18} /><span>{room.mediaError}</span>
     <button aria-label={t("dismiss")} onclick={() => (room.mediaError = null)}><Icon name="x" size={18} /></button>
+  </div>
+{:else if room.badLink}
+  <div class="toast" transition:rise={{ y: 16, duration: 260 }} role="alert" data-testid="bad-link">
+    <Icon name="alert" size={18} />
+    <div class="say">
+      <span>{room.badLink}{screenShareSupported ? "" : " " + t("hint.screenFromComputer")}</span>
+      {#if screenShareSupported && !room.local.screen}
+        <button class="btn small" onclick={() => { room.badLink = null; void room.toggleScreen(); }} data-testid="bad-link-screen"><Icon name="screen" size={16} />{t("link.shareScreen")}</button>
+      {/if}
+    </div>
+    <button aria-label={t("dismiss")} onclick={() => (room.badLink = null)}><Icon name="x" size={18} /></button>
   </div>
 {/if}
 
@@ -943,9 +957,11 @@
     display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border-radius: 12px;
     background: var(--raise); border: 1px solid var(--off-line); color: var(--off-fg); font-size: 14px;
   }
+  .toast > :global(svg) { flex-shrink: 0; }
   .toast span { flex-grow: 1; color: var(--text); }
   .toast.note { color: var(--accent); min-height: 62px; }
-  .toast button { width: 44px; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+  .toast .say { flex-grow: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 6px 0; line-height: 1.4; }
+  .toast button:not(.btn) { width: 44px; flex-shrink: 0; height: 44px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
 
   .endcard { height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
   .endcard h1 { margin: 0; font-family: var(--font-display); font-size: 32px; letter-spacing: -0.02em; }

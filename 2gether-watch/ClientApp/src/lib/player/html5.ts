@@ -3,7 +3,7 @@ import type { AdapterEvents, ErrorReason, PlayerAdapter } from "./adapter";
 import type { VideoSource } from "./source";
 
 /** Drive and Dropbox fail for their own reasons (sharing settings, file type); say which. */
-function errorKey(url: string): "err.drive" | "err.dropbox" | "err.html5" {
+export function errorKey(url: string): "err.drive" | "err.dropbox" | "err.html5" {
   const host = (() => { try { return new URL(url).hostname; } catch { return ""; } })();
   if (host === "drive.usercontent.google.com") return "err.drive";
   if (host === "www.dropbox.com") return "err.dropbox";

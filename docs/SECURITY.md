@@ -36,7 +36,7 @@ possibilities), making enumeration impractical.
 
 ### Transport security
 
-The hosted instance at `2gether-watch.lunavex.com` enforces:
+The hosted instance at `2getherwatch.com` enforces:
 
 - **HTTPS everywhere** — HTTP is redirected to HTTPS by Traefik
 - **HSTS** — browsers will refuse plain HTTP connections for 30 days after the

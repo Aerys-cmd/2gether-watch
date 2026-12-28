@@ -15,7 +15,7 @@ Facts used below (keep in sync with the product): free, no account, no ads, no p
 
 ## 1. AlternativeTo
 
-Link: `https://2gether-watch.lunavex.com/?utm_source=alternativeto&utm_medium=listing`
+Link: `https://2getherwatch.com/?utm_source=alternativeto&utm_medium=listing`
 
 Submit at alternativeto.net ("Add application"), then on the app page use "Suggest as alternative to" for: **Watch2Gether, Rave, Kast, Teleparty, Discord (Watch Together), Kosmi, Metastream, Syncplay**.
 
@@ -48,7 +48,7 @@ Free, open-source watch party in the browser: synced YouTube, Vimeo and Twitch w
 
 ## 2. Product Hunt
 
-Link: `https://2gether-watch.lunavex.com/?utm_source=producthunt&utm_medium=listing`
+Link: `https://2getherwatch.com/?utm_source=producthunt&utm_medium=listing`
 
 Launch on a Tuesday to Thursday, 00:01 Pacific time (11:01 Turkey time). Gallery: the hero screenshots in `wwwroot/img/home/` (keep the Big Buck Bunny credit) plus a 30-60 s screen recording of two people joining one room.
 
@@ -99,7 +99,7 @@ Rules change often; check each subreddit's sidebar before posting. Good fits:
 **Body:**
 My friends are split between iPhone and Android, half of them aren't on Discord, and Rave vanished from the App Store. Every movie night started with 15 minutes of "download this, make an account".
 
-So I built 2gether Watch: https://2gether-watch.lunavex.com/?utm_source=reddit&utm_medium=listing&utm_campaign=sideproject
+So I built 2gether Watch: https://2getherwatch.com/?utm_source=reddit&utm_medium=listing&utm_campaign=sideproject
 
 - Start a room, send the link, everyone watches the same frame
 - YouTube, Vimeo, Twitch, SoundCloud and video file links, plus a shared queue
@@ -126,7 +126,7 @@ I've been working on an open-source watch party app and it now has a proper Dock
 - Optional TURN via Cloudflare for people behind strict NATs; STUN only if you don't set it
 - UI in 6 languages
 
-Self-hosting guide: `docs/SELF-HOSTING.md` in the repo. There's also a hosted instance if you want to try it first: https://2gether-watch.lunavex.com/?utm_source=reddit&utm_medium=listing&utm_campaign=selfhosted
+Self-hosting guide: `docs/SELF-HOSTING.md` in the repo. There's also a hosted instance if you want to try it first: https://2getherwatch.com/?utm_source=reddit&utm_medium=listing&utm_campaign=selfhosted
 
 Limits: full mesh, so 10 people per room max. Feedback on the compose file and reverse-proxy setup is very welcome.
 
@@ -134,7 +134,7 @@ Limits: full mesh, so 10 people per room max. Feedback on the compose file and r
 
 **Title:** A website where you and your friends can watch the same YouTube video in sync and video chat, from one link, without signing up
 
-(Link post to `https://2gether-watch.lunavex.com/?utm_source=reddit&utm_medium=listing&utm_campaign=iib`. Don't comment as the maker unless asked.)
+(Link post to `https://2getherwatch.com/?utm_source=reddit&utm_medium=listing&utm_campaign=iib`. Don't comment as the maker unless asked.)
 
 ---
 
@@ -142,7 +142,7 @@ Limits: full mesh, so 10 people per room max. Feedback on the compose file and r
 
 Her forumun reklam/tanıtım kuralına önce bak: Technopat Sosyal ve DonanımHaber'de tanıtım genelde sadece ilgili bölümde ya da "kendi projem" konularında kabul ediliyor. Ekşi Sözlük'te reklam entry'si silinir; orada yazmamak en güvenlisi. Konu açtıktan sonra ilk saatlerde soruları cevapla.
 
-Link: `https://2gether-watch.lunavex.com/tr?utm_source=<forum>&utm_medium=listing` (`<forum>` yerine technopat, donanimhaber, eksi, reddit-turkey gibi)
+Link: `https://2getherwatch.com/tr?utm_source=<forum>&utm_medium=listing` (`<forum>` yerine technopat, donanimhaber, eksi, reddit-turkey gibi)
 
 ### Uzun sürüm (Technopat Sosyal, DonanımHaber "Yazılım / Kendi projeniz" bölümleri)
 
@@ -166,13 +166,13 @@ Neden yaptım: Rave iPhone'dan kalktı, Discord'un Watch Together'ı 180 dakikad
 
 Dürüst sınırlar: odaya en fazla 10 kişi giriyor; Netflix, Disney+, Prime gibi kopya korumalı platformlar hiçbir sitenin içinde oynatılamıyor.
 
-Link: https://2gether-watch.lunavex.com/tr?utm_source=technopat&utm_medium=listing
+Link: https://2getherwatch.com/tr?utm_source=technopat&utm_medium=listing
 
 Hata bulursanız ya da eksik gördüğünüz bir şey olursa yazın, düzeltirim.
 
 ### Kısa sürüm (r/Turkey, Discord sunucuları, WhatsApp grupları)
 
-Arkadaşlarla uzaktan aynı anda video izlemek için üyeliksiz, reklamsız bir site yaptım. Linki atıyorsun, herkes aynı saniyeyi izliyor, kamera ve mikrofon da aynı sekmede. YouTube, Twitch, Vimeo çalışıyor, telefonda da açılıyor. Deneyip ne eksik söylerseniz sevinirim: https://2gether-watch.lunavex.com/tr?utm_source=reddit-turkey&utm_medium=listing
+Arkadaşlarla uzaktan aynı anda video izlemek için üyeliksiz, reklamsız bir site yaptım. Linki atıyorsun, herkes aynı saniyeyi izliyor, kamera ve mikrofon da aynı sekmede. YouTube, Twitch, Vimeo çalışıyor, telefonda da açılıyor. Deneyip ne eksik söylerseniz sevinirim: https://2getherwatch.com/tr?utm_source=reddit-turkey&utm_medium=listing
 
 ### Ekşi Sözlük notu
 
