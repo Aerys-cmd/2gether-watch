@@ -21,7 +21,7 @@ En iyi uygulama iki şeye bağlı: ne izleyeceğin ve kiminle izleyeceğin. Aşa
 
 ## Kısa karşılaştırma
 
-| | Hesap | Kurulum | Sesli ve görüntülü konuşma | iPhone | Fiyat |
+| | Hesap | Kurulum | Görüşme | iPhone | Fiyat |
 |---|---|---|---|---|---|
 | 2gether Watch | Yok | Yok | Var | Var, tarayıcıda | Ücretsiz, reklamsız |
 | Watch2Gether | Kayıtlı oda için | Yok | Var, 10 kameraya kadar | Var, tarayıcıda | Reklamlı ücretsiz, ücretli paketler |

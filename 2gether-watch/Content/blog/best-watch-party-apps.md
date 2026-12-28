@@ -22,7 +22,7 @@ The best watch party app depends on two things: what you want to watch, and who 
 
 ## Quick comparison
 
-| | Account | Install | Voice and video calls | iPhone | Price |
+| | Account | Install | Calls | iPhone | Price |
 |---|---|---|---|---|---|
 | 2gether Watch | None | None | Yes | Yes, in the browser | Free, no ads |
 | Watch2Gether | For saved rooms | None | Yes, up to 10 cameras | Yes, in the browser | Free with ads, paid plans |

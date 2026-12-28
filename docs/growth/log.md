@@ -42,6 +42,7 @@ Health 7d: `peer_connected` 12, `peer_connect_failed` 0 (6 last week); `player_e
 
 - Rewrote `/blog/best-watch-party-apps` for 2027 (checked facts, who should pick what, FAQ data) and wrote its Turkish pair
   `/tr/blog/birlikte-film-izleme-uygulamalari` (goes live 2026-12-31). Fixed the wrong Teleparty/Kast claims in four other posts.
+- Comparison tables in the blog wrap and keep the first column in view: on a phone only one column used to be visible.
 - Blog "Start a room" no longer overwrites the traffic source.
 - Backlog idea for the daily job: Arabic and Persian UI.
 
