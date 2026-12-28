@@ -147,9 +147,6 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Old domain and www -> Site__PublicUrl (Seo/OldHostRedirect.cs). Off unless Site__RedirectHosts is set.
-app.UseOldHostRedirect();
-
 // An empty 4xx/5xx on a page gets the "not found"/"something went wrong" page in the visitor's
 // language. APIs, the WebSocket, feeds and static files keep their bare status codes.
 app.UseWhen(
