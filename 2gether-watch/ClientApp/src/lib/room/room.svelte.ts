@@ -446,6 +446,13 @@ export class Room {
     this.subtitles = null;
   }
 
+  /** One tap on a ready suggestion: it starts for everyone, unlike a pasted link, which waits for play. */
+  playPick(source: VideoSource): void {
+    if (!this.allowed()) return;
+    this.loadVideo(source, "pick");
+    this.engine.play();
+  }
+
   play(): void { if (this.allowed()) this.engine.play(); }
   pause(): void { if (this.allowed()) this.engine.pause(); }
   seek(time: number): void { if (this.allowed()) this.engine.seek(time); }
