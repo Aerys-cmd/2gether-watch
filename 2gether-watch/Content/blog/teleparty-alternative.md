@@ -1,41 +1,55 @@
 ---
-title: Teleparty Alternative With Video Chat and Screen Share
-description: Teleparty (formerly Netflix Party) has no calls or screen share and only works on supported platforms. Here's a browser-based alternative that adds both.
+title: Teleparty Alternative With Free Video Chat, No Extension
+description: Teleparty (formerly Netflix Party) needs an install, and video chat needs Premium. Here's a browser room with calls and screen sharing for free, on phones too.
 keyword: teleparty alternative
 date: 2026-07-14
-updated: 2026-12-13
+updated: 2026-12-28
 category: compare
 image: /img/blog/teleparty-alternative.jpg
 published: true
 ---
 
-Teleparty — the Chrome extension formerly known as Netflix Party — is genuinely good at one thing: adding synced playback and a chat sidebar on top of Netflix, Disney+, Hulu, Max, and a handful of other supported streaming platforms. What it doesn't do is calls, screen sharing, or anything outside those supported platforms. No YouTube, no direct video file links, no webcams.
+Teleparty, formerly Netflix Party, is genuinely good at one thing: syncing Netflix, Disney+, Hulu, Max, Prime Video and YouTube inside their own pages, with a chat sidebar. The catch is what everyone needs first: the extension or app, and their own subscription. Voice and video chat are part of paid Premium, and other video links don't work.
 
-[2gether Watch](/) covers the gap: it's a browser-based room (no extension install) that syncs YouTube, Vimeo, Twitch, SoundCloud and direct video links, and adds optional audio/video calls and screen sharing on top — all with no account.
+[2gether Watch](/) covers that gap: it's a room in the browser, on phones too, that syncs YouTube, Vimeo, Twitch, Kick, SoundCloud and direct video links, with free voice and video calls and screen sharing, and no account.
 
 ## Side by side
 
 | | 2gether Watch | Teleparty |
 |---|---|---|
-| Install required | None — just a browser | Chrome extension |
-| Video sources | YouTube, direct HTTP/HTTPS video URLs | Supported streaming platforms only (Netflix, Disney+, Hulu, Max, etc.) |
-| Audio/video calls | Yes, built in | No |
-| Screen sharing | Yes, built in | No |
-| Account required | No | No |
-| Cost | Free | Free |
+| Install required | None, just a browser | Extension (Chrome, Edge, Opera) or phone app |
+| Video sources | YouTube, Vimeo, Twitch, Kick, SoundCloud, direct video links | Supported platforms only (Netflix, Disney+, Hulu, Max, Prime Video, YouTube; more with Premium) |
+| Audio/video calls | Yes, free | Premium only |
+| Screen sharing | Yes, from a computer | No |
+| Account required | No | Your own streaming accounts; a Google account for Premium |
+| Cost | Free | Free, paid Premium |
 
 ## Why this matters beyond the feature list
 
-Teleparty's chat-only model works because it assumes you're already on a call somewhere else — Discord, FaceTime, whatever — if you want to actually talk while you watch. 2gether Watch folds that into the same room: the same WebRTC connection that syncs your view also carries the call, so there's one link to share instead of two apps to coordinate.
+On Teleparty's free plan you type, or you open a call somewhere else (Discord, FaceTime) to actually talk while you watch. In a 2gether Watch room the call is already there, so there's one link to share instead of two apps to coordinate.
 
-The tradeoff runs the other way too, and it's worth being upfront about it: Teleparty can sync inside Netflix's own player because its extension has platform-specific integrations. 2gether Watch can't do that — no third-party tool legally can, because of DRM. What it syncs instead is YouTube, Vimeo, Twitch, SoundCloud and any direct video file URL, which covers a lot of what people actually want to watch together outside of DRM-locked platforms.
+The tradeoff runs the other way too, and it's worth being upfront about it: Teleparty can sync inside Netflix's own player because its extension has platform-specific integrations. 2gether Watch has no extension, so it can't do that. What it syncs instead is YouTube, Vimeo, Twitch, Kick, SoundCloud and any direct video file URL, which covers a lot of what people actually want to watch together outside of DRM-locked platforms.
 
 ## What you get in a room
 
-- Synced YouTube, Vimeo, Twitch, SoundCloud and direct video playback, with a shared queue
+- Synced YouTube, Vimeo, Twitch, Kick, SoundCloud and direct video playback, with a shared queue
 - Live text chat
 - Optional webcam and microphone calls
 - Screen sharing
 - Up to 10 viewers, no account, nothing to install
 
 If your group already lives on YouTube or Twitch, or has a direct video link, [create a room](/) and skip the extension entirely.
+
+## FAQ
+
+### Does Teleparty have video chat?
+
+Yes, with Premium: only paying members can turn on their own camera and microphone. The free version has text chat.
+
+### Is there a Teleparty alternative that works on phones?
+
+A room in the browser works on iPhone and Android with nothing to install. 2gether Watch does this for YouTube, Vimeo, Twitch, Kick, SoundCloud and direct video links.
+
+### Can 2gether Watch play Netflix?
+
+No. For Netflix, Teleparty or another extension is the right tool, and everyone needs their own access to Netflix.

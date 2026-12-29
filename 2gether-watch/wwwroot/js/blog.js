@@ -13,7 +13,8 @@
     function start(video, from) {
         const id = roomId();
         try { sessionStorage.setItem("2gw_created", id); } catch { }
-        track("room_created", { with_video: !!video, source: "blog", blog_cta: from, page_path: location.pathname });
+        // No "source" parameter: GA4 reads that name as the campaign source, so the visit would lose where it came from.
+        track("room_created", { with_video: !!video, blog_cta: from, page_path: location.pathname });
         location.href = "/room/" + id + (video ? "?v=" + encodeURIComponent(video) : "");
     }
 

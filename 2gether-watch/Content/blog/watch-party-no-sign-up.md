@@ -3,6 +3,7 @@ title: Watch Party Apps With No Sign-Up
 description: Which watch party apps actually require no account, and which ones just don't require one for the first five minutes? A straight answer.
 keyword: watch party no sign up
 date: 2026-07-25
+updated: 2026-12-28
 category: compare
 image: /img/blog/watch-party-no-sign-up.jpg
 published: true
@@ -19,8 +20,8 @@ published: true
 - **Watch2Gether** — no account needed for a quick room, but saved rooms and history require one.
 - **Rave** — requires an account and phone number before you can create a room at all.
 - **Scener** — requires an account and browser extension.
-- **Kast** — requires an account and a desktop app download.
-- **Teleparty** — no account required, but also no calls, no screen share, and it only works on supported streaming platforms.
+- **Kast** — needed an account and an app; its site now shows a "joining Amaze" notice instead ([alternatives](/blog/kast-alternative)).
+- **Teleparty** — no Teleparty account for a basic party, but everyone needs the extension and their own streaming account. Premium, which adds voice and video chat, needs a Google account.
 
 ## Why this is worth caring about
 
@@ -33,4 +34,4 @@ Every account is one more thing tied to your identity, one more password, one mo
 - No "verify your email" step before the room even loads
 - Nothing to delete later if you stop using it
 
-If you just want to open a room and start watching, [go to the homepage](/), type a display name (optional), and click **Create New Room**.
+If you just want to open a room and start watching, [go to the homepage](/), paste a video link if you have one, and click **Start a room**.

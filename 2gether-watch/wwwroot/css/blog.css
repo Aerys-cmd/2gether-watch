@@ -83,9 +83,16 @@
 .prose pre { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; overflow-x: auto; font-size: 15px; line-height: 1.55; }
 .prose pre code { background: none; border: 0; padding: 0; }
 .prose table { width: 100%; border-collapse: collapse; font-size: 15px; display: block; overflow-x: auto; }
-.prose th, .prose td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.prose th, .prose td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .prose th { color: var(--text); font-weight: 600; background: var(--surface); }
 .prose td:first-child { color: var(--text); font-weight: 500; }
+@media (max-width: 640px) {
+    /* Names stay put while the rest scrolls; a column cut at the edge shows there is more. */
+    .prose table { font-size: 14px; }
+    .prose th, .prose td { padding: 9px 10px; min-width: 92px; }
+    .prose th:first-child, .prose td:first-child { position: sticky; left: 0; background: var(--bg); min-width: 84px; }
+    .prose th:first-child { background: var(--surface); }
+}
 .prose img { max-width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
 .prose hr { border: 0; border-top: 1px solid var(--line); margin: 2.5em 0; }
 
