@@ -35,6 +35,6 @@ Not everything you want to watch together has a tidy shareable URL. The screen-s
 
 ## Privacy, since it's a personal call
 
-Because calls run over peer-to-peer WebRTC rather than through a server, your video and audio aren't relayed through or stored on 2gether Watch's infrastructure — they go directly between your two browsers. See the [privacy page](/Privacy) for the full breakdown of what the app does and doesn't handle.
+Because calls run over peer-to-peer WebRTC rather than through a server, your video and audio go directly between your two browsers. If a network blocks that, they pass through a relay that can't decrypt or store them. See the [privacy page](/Privacy) for the full breakdown of what the app does and doesn't handle.
 
 If your long-distance movie night currently runs through two separate apps, [try running it in one room](/) instead.

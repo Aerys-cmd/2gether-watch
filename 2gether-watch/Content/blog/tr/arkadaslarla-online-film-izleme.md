@@ -42,7 +42,7 @@ Ekran paylaşımını denemek mümkün ama çoğu tarayıcı korumalı videoyu p
 
 ## İzlerken konuşabilir miyiz?
 
-Evet, ayrı bir Discord ya da WhatsApp araması açmana gerek yok. Odanın altındaki düğmelerle mikrofonunu ve kameranı açabilirsin. Görüntü ve ses doğrudan tarayıcıdan tarayıcıya gider (WebRTC), sunucumuzdan geçmez ve kaydedilmez. Yazışmak isteyenler için yan panelde sohbet ve emoji tepkileri de var.
+Evet, ayrı bir Discord ya da WhatsApp araması açmana gerek yok. Odanın altındaki düğmelerle mikrofonunu ve kameranı açabilirsin. Görüntü ve ses doğrudan tarayıcıdan tarayıcıya gider (WebRTC). Ağın buna izin vermezse şifreli olarak bir aktarma sunucusundan geçer; sunucularımız içeriği göremez ve kaydetmez. Yazışmak isteyenler için yan panelde sohbet ve emoji tepkileri de var.
 
 ## Kaç kişi aynı odada olabilir?
 

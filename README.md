@@ -8,7 +8,7 @@
 
 ## What is it?
 
-2gether Watch is a lightweight, privacy-first watch-party app. You and your friends share a room link, paste a video URL, and watch in perfect sync. Audio/video calls, live chat, and screen sharing are all included — powered entirely by peer-to-peer WebRTC so media never touches the server.
+2gether Watch is a lightweight, privacy-first watch-party app. You and your friends share a room link, paste a video URL, and watch in perfect sync. Audio/video calls, live chat, and screen sharing are all included — powered by peer-to-peer WebRTC, so media never touches the app server (an optional TURN relay only passes on encrypted packets).
 
 ---
 

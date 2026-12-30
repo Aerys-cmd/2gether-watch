@@ -70,7 +70,7 @@ public static class AiDiscovery
             - Calls: voice and video calls built in (peer-to-peer WebRTC, encrypted), a small floating window with everyone in it over other tabs (Chrome, Edge, Firefox on desktop), per-person volume mixer, emoji reactions, live chat.
             - Screen sharing: from a desktop browser, with sound where the browser allows it.
             - Host controls: the room creator can lock playback, give or take control, hand over the room and remove people.
-            - Privacy: rooms are private links. Video, voice and screen go directly between participants and never pass through the server; the server only relays small sync and chat messages.
+            - Privacy: rooms are private links. Video, voice and screen go directly between participants, encrypted; when a network blocks direct connections they pass, still encrypted, through a relay that can't see or store them. The app server only relays small sync and chat messages.
             - Languages: English, Turkish (Türkçe), Spanish, Portuguese (Brazil), German, French.
             - Open source and self-hostable: MIT license, runs with Docker Compose.
 

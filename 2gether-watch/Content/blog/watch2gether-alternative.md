@@ -49,7 +49,7 @@ If you're a small group, friends, a couple or a class, and you want no ads, no s
 
 ## What about privacy?
 
-In 2gether Watch, audio, video and screen sharing go directly between browsers over WebRTC. The server only helps people find each other; it never receives your camera, mic or screen. The code is open source, so you can check that, or [run your own server](/blog/self-hosted-watch-party).
+In 2gether Watch, audio, video and screen sharing go directly between browsers over WebRTC. The server only helps people find each other; it can't see your camera, mic or screen. If a network blocks direct connections, a relay passes the encrypted streams on without being able to open them. The code is open source, so you can check that, or [run your own server](/blog/self-hosted-watch-party).
 
 ## How do I switch?
 

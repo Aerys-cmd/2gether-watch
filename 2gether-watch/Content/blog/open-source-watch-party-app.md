@@ -14,7 +14,7 @@ Watch2Gether, Teleparty, Scener, Rave, and Kast are all closed source. That's no
 
 ## What being open source actually gets you
 
-- **You can verify the privacy claims instead of trusting them.** The README states that media never touches the server because everything is peer-to-peer WebRTC — with the code public, that's a claim you can check against `Rooms/RoomManager.cs` rather than take on faith.
+- **You can verify the privacy claims instead of trusting them.** The README states that media never touches the app server because calls are peer-to-peer WebRTC (at most an encrypted relay when a network blocks direct connections) — with the code public, that's a claim you can check against `Rooms/RoomManager.cs` rather than take on faith.
 - **You can self-host it.** See our [self-hosting guide](/blog/self-hosted-watch-party) — closed-source competitors don't offer this option at all.
 - **It can't disappear.** If a hosted SaaS watch-party tool shuts down, it's just gone. An open-source project can be forked and kept running by anyone.
 - **You can fix or extend it.** Missing a feature you want? The code is there to change, rather than a feature request sitting in someone else's backlog.

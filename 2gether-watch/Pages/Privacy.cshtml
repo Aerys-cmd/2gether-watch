@@ -46,10 +46,10 @@
         <section class="space-y-3">
             <h2 class="text-lg font-semibold text-white">Camera, Microphone, and Screen Sharing</h2>
             <p class="text-slate-400 leading-7">
-                Your browser asks before granting camera, microphone, or screen sharing access. Media streams are sent peer-to-peer with WebRTC when possible; 2gether Watch uses the server for signaling, not for storing your camera, microphone, or screen media.
+                Your browser asks before granting camera, microphone, or screen sharing access. Media streams are sent peer-to-peer with WebRTC when possible; 2gether Watch uses the server for signaling, not for storing your camera, microphone, or screen media. When a network blocks direct connections, the streams go through a relay (TURN) server instead. They stay encrypted between you and the other people in the room, and the relay does not store them.
             </p>
             <p class="text-slate-400 leading-7">
-                WebRTC may expose network information, including IP addresses, to peers or STUN infrastructure as part of connection setup.
+                WebRTC may expose network information, including IP addresses, to peers or STUN and TURN servers as part of connection setup.
             </p>
         </section>
 
