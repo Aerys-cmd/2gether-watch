@@ -21,6 +21,9 @@
   import VideoPicker from "../components/VideoPicker.svelte";
   import RemoteAudio, { type AudioItem } from "../components/RemoteAudio.svelte";
   import Mixer from "../components/Mixer.svelte";
+  import AlertSettings from "../components/AlertSettings.svelte";
+  import { TabAlerts, browserNotifications, sleepsInBackground } from "../lib/ui/alerts.svelte";
+  import { Chime } from "../lib/ui/chime";
   import { mixer } from "../lib/audio/mixer.svelte";
   import Shortcuts from "../components/Shortcuts.svelte";
   import { ownsKey, shortcutFor, type Shortcut } from "../lib/ui/shortcuts";
@@ -45,7 +48,20 @@
   let { roomId }: { roomId: string } = $props();
 
   // svelte-ignore state_referenced_locally
-  const room = new Room(roomId, { createAdapter, videoElement: () => hosts.video });
+  const room = new Room(roomId, { createAdapter, videoElement: () => hosts.video, onActivity: a => alerts?.note(a) });
+  // Calls this person back when someone comes or writes while the tab is behind others.
+  const chime = new Chime();
+  const alerts = sleepsInBackground(navigator.userAgent, navigator.maxTouchPoints) ? null : new TabAlerts({
+    hidden: () => document.hidden,
+    title: { get: () => document.title, set: v => (document.title = v) },
+    chime: kind => void chime.play(kind),
+    // svelte-ignore state_referenced_locally
+    notifications: browserNotifications(roomId, a => a.kind === "joined"
+      ? { title: t("chat.joined", { name: a.name }), body: t("alerts.joinedBody") }
+      : { title: a.name, body: (a.text ?? "").slice(0, 160) }),
+    storage: (() => { try { return localStorage; } catch { return null; } })(),
+  });
+  onDestroy(() => { alerts?.clear(); chime.destroy(); });
   // Carries the inviter's language so the link's preview card speaks it (see Room.cshtml).
   // A planned watch party: the time rides in the link (?at=&tz=), so it survives reloads and shares.
   let startsAt = $state(readAt(location.search, Date.now()));
@@ -404,6 +420,7 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
+<svelte:document onvisibilitychange={() => alerts?.visibilityChanged()} />
 
 {#if left}
   <div class="endcard stagger">
@@ -452,7 +469,7 @@
   <main class="main">
     {#if phoneInviteMode}
       <div class="phone-invite stagger">
-        <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} />
+        <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} {alerts} />
         <div class="divider-h"></div>
         <div class="what">
           <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
@@ -536,7 +553,7 @@
         {#snippet empty()}
           {#if alone && !phone}
             <div class="desk-empty stagger">
-              <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} />
+              <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} {alerts} />
               <div class="divider-h"></div>
               <div class="what">
                 <div class="what-label">{t("whatToWatch")} <span>{t("optional")}</span></div>
@@ -593,7 +610,7 @@
       {/if}
       <div class="panel">
         {#if alone}
-          <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} variant="inline" />
+          <InviteCard url={inviteUrl} title={videoTitle} {startsAt} onPlan={plan} {alerts} variant="inline" />
         {:else}
           <Chat items={room.chat} onSend={t => room.sendChat(t)} onPlayLink={s => room.loadVideo(s, "chat")} onQueueLink={room.sync.source ? s => void room.addToQueue(s, "chat") : null} {colorOf} />
         {/if}
@@ -738,6 +755,7 @@
 
 <Sheet bind:open={mixerOpen} title={t("mixer.title")}>
   <Mixer people={room.present} hasVideo={!!room.sync.source} />
+  {#if alerts}<AlertSettings {alerts} />{/if}
 </Sheet>
 
 <Sheet bind:open={keysOpen} title={t("keys.title")}>

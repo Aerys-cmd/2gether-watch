@@ -350,6 +350,15 @@ const de: Messages = {
   "mixer.noVideo": "Noch kein Video. Deine Einstellung gilt, sobald eins startet.",
   "mixer.empty": "Sobald jemand beitritt, kannst du hier die Stimme lauter oder leiser stellen.",
   "mixer.private": "Nur du hörst diese Mischung. Alle stellen ihre eigene ein.",
+  // Calling someone back to a tab in the background
+  "alerts.title": "Wenn dieser Tab im Hintergrund ist",
+  "alerts.sound": "Ton abspielen, wenn jemand beitritt oder schreibt",
+  "alerts.notify": "Auch eine Benachrichtigung zeigen",
+  "alerts.denied": "Benachrichtigungen für diese Seite sind in den Browsereinstellungen blockiert.",
+  "alerts.promise": "In einem anderen Tab? Ein Ton sagt dir, wenn jemand kommt.",
+  "alerts.notifyMe": "Auch per Benachrichtigung melden",
+  "alerts.notifyOn": "Du bekommst auch eine Benachrichtigung",
+  "alerts.joinedBody": "Wartet im Raum auf dich.",
 
   // Keyboard shortcuts list
   "keys.title": "Tastenkürzel",

@@ -350,6 +350,15 @@ const fr: Messages = {
   "mixer.noVideo": "Pas encore de vidéo. Votre réglage s'appliquera dès qu'elle démarre.",
   "mixer.empty": "Quand quelqu'un arrive, vous pouvez monter ou baisser sa voix ici.",
   "mixer.private": "Vous seul entendez ce mélange. Chacun règle le sien.",
+  // Calling someone back to a tab in the background
+  "alerts.title": "Quand cet onglet est en arrière-plan",
+  "alerts.sound": "Jouer un son quand quelqu’un arrive ou écrit",
+  "alerts.notify": "Afficher aussi une notification",
+  "alerts.denied": "Les notifications de ce site sont bloquées dans les réglages du navigateur.",
+  "alerts.promise": "Dans un autre onglet ? Un son te préviendra à son arrivée.",
+  "alerts.notifyMe": "M’envoyer aussi une notification",
+  "alerts.notifyOn": "Tu recevras aussi une notification",
+  "alerts.joinedBody": "On t’attend dans le salon.",
 
   // Keyboard shortcuts list
   "keys.title": "Raccourcis clavier",

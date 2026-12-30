@@ -350,6 +350,15 @@ const tr: Messages = {
   "mixer.noVideo": "Henüz video yok. Ayarın, video başlayınca kullanılır.",
   "mixer.empty": "Biri katılınca sesini buradan açıp kısabilirsin.",
   "mixer.private": "Bu karışımı sadece sen duyarsın. Herkes kendi ayarını yapar.",
+  // Calling someone back to a tab in the background
+  "alerts.title": "Bu sekme arka plandayken",
+  "alerts.sound": "Biri katılınca ya da yazınca ses çal",
+  "alerts.notify": "Bildirim de göster",
+  "alerts.denied": "Bu sitenin bildirimleri tarayıcı ayarlarından engellenmiş.",
+  "alerts.promise": "Başka sekmeye mi geçtin? Geldiğinde ses çalarız.",
+  "alerts.notifyMe": "Bildirim de gönder",
+  "alerts.notifyOn": "Bildirim de alacaksın",
+  "alerts.joinedBody": "Odada seni bekliyor.",
 
   // Keyboard shortcuts list
   "keys.title": "Klavye kısayolları",

@@ -351,6 +351,15 @@ const pt: Messages = {
   "mixer.noVideo": "Ainda não há vídeo. Seu nível fica salvo para quando começar.",
   "mixer.empty": "Quando alguém entrar, você pode aumentar ou abaixar a voz da pessoa aqui.",
   "mixer.private": "Só você ouve esta mixagem. Cada um ajusta a sua.",
+  // Calling someone back to a tab in the background
+  "alerts.title": "Quando esta aba está em segundo plano",
+  "alerts.sound": "Tocar um som quando alguém entrar ou escrever",
+  "alerts.notify": "Mostrar também uma notificação",
+  "alerts.denied": "As notificações deste site estão bloqueadas nas configurações do navegador.",
+  "alerts.promise": "Em outra aba? Um som avisa quando a pessoa chegar.",
+  "alerts.notifyMe": "Quero uma notificação também",
+  "alerts.notifyOn": "Você também vai receber uma notificação",
+  "alerts.joinedBody": "Está esperando você na sala.",
 
   // Keyboard shortcuts list
   "keys.title": "Atalhos do teclado",

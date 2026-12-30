@@ -6,13 +6,16 @@
   import { formatWhen, googleCalendarUrl, icsText, suggestStart, toLocalInput } from "../lib/room/schedule";
   import { currentLang } from "../lib/i18n/index.svelte";
   import { fold, fade, pop } from "../lib/ui/motion";
+  import type { TabAlerts } from "../lib/ui/alerts.svelte";
 
-  let { url, title = null, variant = "full", waiting = true, startsAt = null, onPlan = null }:
+  let { url, title = null, variant = "full", waiting = true, startsAt = null, onPlan = null, alerts = null }:
     { url: string; title?: string | null; variant?: "full" | "inline"; waiting?: boolean;
       /** Planned start (ms) the link carries, if any. */
       startsAt?: number | null;
       /** Set or clear the planned start; null hides "Plan for later". */
-      onPlan?: ((at: number | null) => void) | null } = $props();
+      onPlan?: ((at: number | null) => void) | null;
+      /** Calls them back from another tab; null where the browser can't. */
+      alerts?: TabAlerts | null } = $props();
 
   const when = $derived(startsAt ? formatWhen(startsAt, currentLang()) : null);
   // The message that goes with the link: names the time or the video when there is one.
@@ -118,6 +121,14 @@
       <span class="wtext">
         <strong>{t("invite.waiting")}</strong>
         <span>{sharedAgo ? t("invite.shared", { when: sharedAgo }) : ""}{t("invite.seeThem")}</span>
+        {#if alerts && alerts.permission !== "unsupported"}
+          {#if alerts.sound}<span data-testid="alert-promise">{t("alerts.promise")}</span>{/if}
+          {#if alerts.permission !== "denied" && !alerts.notify}
+            <button class="notify" onclick={() => alerts.setNotify(true, "invite")} data-testid="alert-me">{t("alerts.notifyMe")}</button>
+          {:else if alerts.notify}
+            <span class="notify-on" data-testid="alert-me-on"><Icon name="check" size={14} />{t("alerts.notifyOn")}</span>
+          {/if}
+        {/if}
       </span>
     </div>
   {/if}
@@ -192,6 +203,9 @@
   }
   .wtext { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
   .wtext strong { font-size: 15px; color: var(--text); font-weight: 600; }
+  .notify { align-self: flex-start; margin: 4px 0 -6px; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+  .notify:hover { text-decoration: underline; }
+  .notify-on { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text); }
   /* Sonar ring: someone could walk in any moment. */
   .beacon::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ping 2.4s var(--ease-out) infinite; }
   @keyframes ping { 0% { transform: scale(0.6); opacity: 0.7; } 70%, 100% { transform: scale(1.5); opacity: 0; } }
