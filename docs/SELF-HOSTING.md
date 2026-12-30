@@ -161,13 +161,40 @@ By default the app uses only public Google STUN servers. Users behind strict NAT
 or corporate firewalls may fail to establish peer-to-peer connections without a
 TURN relay.
 
-The room fetches its ICE servers from `/api/ice-servers`, which mints short-lived
-Cloudflare TURN credentials server-side (`Turn/IceServerProvider.cs`) when
-`CloudflareTurn__KeyId` and `CloudflareTurn__ApiToken` (or
-`CLOUDFLARE_TURN_KEY_ID` / `CLOUDFLARE_TURN_API_TOKEN`) are set, and falls back
-to STUN only otherwise. To use another TURN server, change `IceServerProvider`
-so it returns your server with time-limited credentials; never ship static
-TURN credentials to the browser.
+The room fetches its ICE servers from `/api/ice-servers`. The server makes
+short-lived credentials there; the secrets never reach the browser. With neither
+option below configured, it returns STUN only.
+
+### Your own server (coturn)
+
+Any small Debian or Ubuntu server with a public IPv4 address will do; the relay
+uses little CPU, but every relayed stream counts twice against its traffic quota
+(in and out).
+
+1. Point a DNS name such as `turn.your.domain.com` at the server with an A record.
+   On Cloudflare set it to **DNS only** (grey cloud): the proxy doesn't carry TURN.
+2. On that server:
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/Aerys-cmd/2gether-watch/main/deploy/turn/setup.sh
+   sudo bash setup.sh turn.your.domain.com
+   ```
+
+3. If the hosting provider has its own firewall, open UDP 3478, TCP 3478, TCP 443
+   and UDP 49152-53247.
+4. The script prints `TURN_URLS` and `TURN_SECRET`. Put both in the app's `.env`,
+   make sure its `docker-compose.yml` passes them on as `Turn__Urls` and
+   `Turn__Secret`, and run `docker compose up -d`.
+
+There is no `turns:` (TLS) address on purpose: the media is already encrypted end
+to end, and Chromium-based clients have been known to reject Let's Encrypt
+certificates for TURN. Plain TURN on TCP 443 covers networks that filter by port.
+
+### Cloudflare
+
+Set `CloudflareTurn__KeyId` and `CloudflareTurn__ApiToken` (or
+`CLOUDFLARE_TURN_KEY_ID` / `CLOUDFLARE_TURN_API_TOKEN`). Used only when your own
+server isn't configured.
 
 ---
 

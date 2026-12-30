@@ -34,7 +34,7 @@ Netflix ya da Disney+ gibi platformları başka bir sitenin içinde oynatmak mü
 
 ## Görüntülü konuşma güvenli mi?
 
-Görüntü ve sesiniz doğrudan ikinizin tarayıcısı arasında gider (WebRTC, uçtan uca şifreli). Sunucumuz sadece bağlantıyı kurmanıza yardım eder; görüntüye dokunmaz, kaydetmez. Odayı sadece linki olan biri bulabilir. Ayrıntılar için [gizlilik sayfasına](/Privacy) bakabilirsiniz.
+Görüntü ve sesiniz doğrudan ikinizin tarayıcısı arasında gider (WebRTC, uçtan uca şifreli). Ağınız doğrudan bağlantıya izin vermezse şifreli olarak bir aktarma sunucusundan geçer; sunucularımız görüntüyü göremez, kaydetmez. Odayı sadece linki olan biri bulabilir. Ayrıntılar için [gizlilik sayfasına](/Privacy) bakabilirsiniz.
 
 ## Saat farkı varsa?
 

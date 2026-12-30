@@ -24,7 +24,7 @@ All of it runs in the same room, over the same peer-to-peer WebRTC connection �
 
 ## Why peer-to-peer matters specifically for calls
 
-Video and audio are a different kind of data than a chat message — they're continuous, and they reveal a lot more about you than text does. Because 2gether Watch's calls are peer-to-peer, your camera and microphone feed travels directly to the other people in the room rather than through the server. The server's role is limited to signaling — helping peers find each other and set up the connection — not relaying the media itself.
+Video and audio are a different kind of data than a chat message — they're continuous, and they reveal a lot more about you than text does. Because 2gether Watch's calls are peer-to-peer, your camera and microphone feed travels directly to the other people in the room rather than through the server. The server's role is limited to signaling — helping peers find each other and set up the connection — not handling the media itself. If a network blocks direct connections, the call goes through a relay that only passes on encrypted packets.
 
 ## When you'd actually want this
 
