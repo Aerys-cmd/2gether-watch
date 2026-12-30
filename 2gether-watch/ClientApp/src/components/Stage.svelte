@@ -125,7 +125,7 @@
     pipRoute = untrack(() => routePipControls(v, screen
       ? { isPlaying: () => true, play: () => {}, pause: () => {} }
       : {
-          isPlaying: () => room.sync.playing,
+          isPlaying: () => room.sync.playing && !room.sync.held,
           play: () => { if (room.sync.blocked) room.engine.unblock(); else room.play(); },
           pause: () => room.pause(),
           seekBy: s => {
@@ -148,7 +148,7 @@
       floating = false;
     };
   });
-  $effect(() => { void sync.playing; pipRoute?.refresh(); });
+  $effect(() => { void sync.playing; void sync.held; pipRoute?.refresh(); });
 
   let openingWin = false;
   function closeVideoWindow() { untrack(() => videoWin?.close()); }
@@ -300,6 +300,8 @@
     return { self, name, text: self ? t("file.youShare", { file: src.name }) : t("file.sharedBy", { name, file: src.name }) };
   });
 
+  const waitingFor = $derived(room.waitingFor.join(", "));
+
   const chip = $derived.by(() => {
     const a = sync.lastAction;
     if (!a || a.by === "self") return null;
@@ -326,6 +328,9 @@
   <div class="surface" class:hidden={!sync.source || sync.source.kind === "youtube" || sync.source.kind === "html5" || sync.source.kind === "file"}><div class="embed" bind:this={embedEl}></div></div>
   <video class="surface" class:hidden={!sync.source || (sync.source.kind !== "html5" && sync.source.kind !== "file")} bind:this={videoEl} playsinline preload="metadata"></video>
 
+  {#snippet theyWait()}
+    {#if room.holdingUp}<span class="sub" data-testid="they-wait">{t("wait.forYou")}</span>{/if}
+  {/snippet}
   {#if !sync.source}
     <div class="empty" out:fade={{ duration: 200 }}>
       <!-- On the empty stage the countdown sits above the picker, not over it. -->
@@ -336,8 +341,13 @@
     <!-- Click layer over the iframe: our controls are the only way to act, so everyone stays in sync. -->
     <button class="hit" bind:this={hitEl} aria-label={sync.playing ? t("pause") : t("play")} onclick={onSurfaceClick}></button>
 
-    {#if sync.status === "loading"}
-      <div class="center" transition:fade><span class="spinner"></span><strong>{file && !file.self ? t("file.waiting", { name: file.name }) : t("stage.loading")}</strong></div>
+    {#if waitingFor && sync.status !== "loading" && sync.status !== "error"}
+      <div class="center waiting" in:fade={{ delay: 400 }} out:fade role="status" data-testid="waiting">
+        <span class="spinner"></span><strong>{t("wait.for", { names: waitingFor })}</strong>
+        {#if room.canControl}<button class="btn raised" onclick={() => { room.goOnWithout(); poke(); }} data-testid="go-on">{t("wait.goOn")}</button>{/if}
+      </div>
+    {:else if sync.status === "loading"}
+      <div class="center" transition:fade><span class="spinner"></span><strong>{file && !file.self ? t("file.waiting", { name: file.name }) : t("stage.loading")}</strong>{@render theyWait()}</div>
     {:else if sync.status === "error"}
       <div class="center card" role="alert" in:fade>
         <span class="bad"><Icon name="alert" size={24} /></span>
@@ -345,7 +355,7 @@
         <span class="sub">{sync.error}</span>
       </div>
     {:else if sync.status === "buffering" && sync.playing}
-      <div class="center" transition:fade={{ delay: 150 }}><span class="spinner"></span><span class="sub">{t("stage.buffering")}</span></div>
+      <div class="center" class:waiting={room.holdingUp} transition:fade={{ delay: 150 }}><span class="spinner"></span><span class="sub">{t("stage.buffering")}</span>{@render theyWait()}</div>
     {/if}
 
     {#if sync.autoMuted && sync.playing}
@@ -544,6 +554,9 @@
   .center.floated .btn { pointer-events: auto; display: inline-flex; align-items: center; gap: 8px; }
   .center.card { background: #0a0908; pointer-events: auto; }
   .center .btn { pointer-events: auto; }
+  /* Its button has to stay above the control bar, which reaches the middle of a phone's small stage. */
+  .center.waiting { z-index: 4; background: rgba(0, 0, 0, 0.6); }
+  .phone .center.waiting { gap: 8px; padding-bottom: 60px; }
   .sub { font-size: 13px; color: var(--text-2); max-width: 360px; }
   .bad { color: var(--bad); display: flex; }
   .spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }

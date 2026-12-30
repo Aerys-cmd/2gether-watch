@@ -725,6 +725,10 @@
     <VideoPicker onLoad={load} {onPlaylist} {onPickFile} onQueue={room.sync.source ? enqueue : null} autofocus={!phone} />
     {#if showPicks}<Picks onPick={playPick} />{/if}
     <p class="hint">{room.sync.source ? t("hint.queueOrPlay") : room.control.locked ? t("hint.syncs") : t("hint.syncsAnyone")}</p>
+    <label class="wait-set">
+      <input type="checkbox" checked={room.waitForAll} onchange={e => room.setWaitForAll(e.currentTarget.checked)} data-testid="wait-toggle" />
+      <span><strong>{t("wait.setting")}</strong><span class="hint">{t("wait.hint")}</span></span>
+    </label>
   {:else}
     <p class="hint locked-hint" data-testid="locked-hint"><Icon name="lock" size={16} />{t("hint.locked", { host: room.hostName })}</p>
   {/if}
@@ -968,5 +972,9 @@
   .endcard p { margin: 0 0 8px; color: var(--text-2); max-width: 420px; line-height: 1.5; }
   .endcard .row { display: flex; gap: 8px; }
 
+  .wait-set { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; cursor: pointer; font-size: 14px; }
+  .wait-set input { width: 20px; height: 20px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--accent); }
+  .wait-set > span { display: flex; flex-direction: column; gap: 2px; }
+  .wait-set strong { font-weight: 600; }
   .locked-hint { display: flex; align-items: center; gap: 8px; }
 </style>

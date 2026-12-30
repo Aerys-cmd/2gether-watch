@@ -45,11 +45,21 @@ export interface SyncEngineOptions {
    * instead of each side waiting for the other to catch up forever.
    */
   defersTo?: (from: string) => boolean;
+  /** The room holds its video while ours is stalled ("wait for everyone"), so we needn't jump ahead. */
+  waitsForMe?: () => boolean;
   /** Random tag that breaks revision ties; injectable for tests. */
   tag?: string;
   setInterval?: typeof setInterval;
   clearInterval?: typeof clearInterval;
 }
+
+/** Our player can't go on yet: it is still loading the video, or ran out of buffer at `time`. */
+export type Stall = { kind: "loading" } | { kind: "buffering"; time: number; /** It never got going yet. */ first: boolean };
+
+/** Behind someone we wait for by more than this: step back to where they stopped. */
+const STEP_BACK_S = 0.5;
+/** ...unless it is this much, which isn't lag (they are somewhere else in the video). */
+const STEP_BACK_MAX_S = 10;
 
 export const isSyncMessage = (p: { type: string }): p is SyncMessage & { type: "sync" } => p.type === "sync";
 
@@ -69,6 +79,9 @@ export const isSyncMessage = (p: { type: string }): p is SyncMessage & { type: "
  * click or key anywhere in the page (`userGesture`) turns the sound back on. Only if even
  * muted playback is refused does `blocked` ask for a tap. A watchdog retries playback
  * whenever the room is playing but our player is not.
+ *
+ * While the room waits for someone ("wait for everyone", see `wait.ts`), `hold` stops our player
+ * but not the room's play state: `playing` stays true and playback goes on when the hold ends.
  */
 export class SyncEngine {
   source: VideoSource | null = null;
@@ -84,7 +97,14 @@ export class SyncEngine {
   /** Set briefly after we jump to catch up, so the UI can say so. */
   caughtUpAt = 0;
 
+  /** Our player stands still while the room waits for someone. */
+  held = false;
+
   private adapter: PlayerAdapter | null = null;
+  /** We came into a video that was already running: nobody waits for that, we catch up as always. */
+  private joining = false;
+  /** This video has played here at least for a moment. */
+  private started = false;
   /** A snapshot taken while the room was playing: once our player is ready, jump ahead by the time loading took. */
   private catchUp: { time: number; at: number } | null = null;
   private wantPlaying = false;
@@ -96,6 +116,8 @@ export class SyncEngine {
   private stalled = 0;
   /** The adapter a play attempt is running on (a destroyed YouTube player never settles its promise). */
   private starting: PlayerAdapter | null = null;
+  /** Counts play attempts, so one that a hold interrupted can't report back. */
+  private attempt = 0;
 
   constructor(private readonly opts: SyncEngineOptions) {
     this.tolerance = opts.tolerance ?? 2;
@@ -107,6 +129,47 @@ export class SyncEngine {
 
   get player(): PlayerAdapter | null { return this.adapter; }
   get playing(): boolean { return this.wantPlaying; }
+  /** The current room state, as a tag peers can compare. */
+  get state(): string { return `${this.rev.n}|${this.rev.by}`; }
+  /** The video the room can wait on. Not a live stream or a shared file: those go on at their source. */
+  get waitUrl(): string | null {
+    return this.adapter && !this.adapter.live && this.source && this.source.kind !== "file" ? this.source.url : null;
+  }
+  get stall(): Stall | null {
+    if (!this.adapter || this.joining) return null;
+    if (this.status === "loading") return { kind: "loading" };
+    if (this.status === "buffering" && this.wantPlaying && !this.blocked) return { kind: "buffering", time: this.adapter.currentTime(), first: !this.started };
+    return null;
+  }
+
+  /** Stop our player while the room waits for someone (stepping back to where they stopped), or go on. */
+  hold(on: boolean, backTo?: number): void {
+    if (on === this.held) return;
+    this.held = on;
+    const a = this.adapter;
+    if (on) {
+      if (a && this.wantPlaying) {
+        this.rest();
+        const ahead = backTo === undefined ? 0 : a.currentTime() - backTo;
+        if (ahead > STEP_BACK_S && ahead <= STEP_BACK_MAX_S) a.seek(backTo!);
+      }
+    } else if (a && this.wantPlaying) {
+      this.startPlayback();
+    }
+    this.changed();
+  }
+
+  /** The room went on without us: the time from here on is time we have to make up. */
+  leftBehind(): void {
+    if (this.catchUp) this.catchUp.at = Date.now();
+  }
+
+  /** Stand still for a hold. A player that is itself short of data keeps loading, and rests once it has some. */
+  private rest(): void {
+    this.starting = null; // a play attempt cut short here says nothing about the autoplay policy
+    this.attempt++;
+    if (this.status !== "buffering") this.adapter?.pause();
+  }
 
   // ── Local intent (our controls) ─────────────────────────────────────────────
   /** Load a video for everyone; `autoplay` starts it right away (next in the queue). */
@@ -158,6 +221,7 @@ export class SyncEngine {
     if (!this.adapter) return;
     this.blocked = false;
     this.autoMuted = false;
+    if (this.held) { this.changed(); return; }
     void this.adapter.play().then(ok => { this.blocked = !ok && this.wantPlaying; this.changed(); });
     this.changed();
   }
@@ -196,7 +260,8 @@ export class SyncEngine {
       }
       if (rev && newer(this.rev, rev)) return; // they are the ones behind; our own tick will fix them
       const a = this.adapter;
-      if (a && !a.live && time !== null && this.wantPlaying && msg.playing !== false && time - a.currentTime() > this.tolerance
+      const waitedFor = this.held || (this.stall !== null && !!this.opts.waitsForMe?.());
+      if (a && !a.live && !waitedFor && time !== null && this.wantPlaying && msg.playing !== false && time - a.currentTime() > this.tolerance
         && (msg.url === undefined || msg.url === this.source?.url)) {
         a.seek(time);
         this.caughtUpAt = Date.now();
@@ -245,7 +310,10 @@ export class SyncEngine {
     const source = sourceFromUrl(url);
     if (!source) return;
     const same = this.source?.url === source.url;
-    if (!same) this.open(source);
+    if (!same) {
+      this.open(source);
+      this.joining = playing && time !== null && time > this.tolerance;
+    }
     if (time !== null && (!same || Math.abs(this.adapter!.currentTime() - time) > this.tolerance)) this.adapter!.seek(time);
     if (playing && time !== null && !same) this.catchUp = { time, at: Date.now() };
     if (playing) this.startPlayback();
@@ -277,16 +345,18 @@ export class SyncEngine {
     this.blocked = false;
     this.stalled = 0;
     const a = this.adapter;
-    if (!a || this.starting === a) return;
+    if (!a || this.held || this.starting === a) return;
     this.starting = a;
+    const attempt = ++this.attempt;
+    const current = () => a === this.adapter && attempt === this.attempt;
     const done = (ok: boolean) => {
-      if (a !== this.adapter) return;
+      if (!current()) return;
       this.starting = null;
       this.blocked = !ok && this.wantPlaying;
       this.changed();
     };
     void a.play().then(ok => {
-      if (ok || a !== this.adapter || !this.wantPlaying) return done(ok);
+      if (ok || !current() || !this.wantPlaying) return done(ok);
       // No sound allowed before the first tap: start muted rather than leave this person behind.
       this.autoMuted = true;
       this.changed();
@@ -305,9 +375,12 @@ export class SyncEngine {
 
   private open(source: VideoSource): void {
     this.adapter?.destroy();
+    this.adapter = null;
     this.catchUp = null;
     this.starting = null;
     this.stalled = 0;
+    this.joining = false;
+    this.started = false;
     this.source = source;
     this.status = "loading";
     this.error = null;
@@ -319,8 +392,13 @@ export class SyncEngine {
         if (status === "ready" && this.catchUp) {
           const { time, at } = this.catchUp;
           this.catchUp = null;
-          if (this.wantPlaying) this.adapter?.seek(time + (Date.now() - at) / 1000);
+          // A room that waited for us is still where it was.
+          const missed = !this.joining && this.opts.waitsForMe?.() ? 0 : (Date.now() - at) / 1000;
+          if (this.wantPlaying) this.adapter?.seek(time + missed);
         }
+        // We have our data again, but the room is waiting for someone else.
+        if (status === "ready" && this.wantPlaying && this.adapter?.isPlaying()) this.started = true;
+        if (status === "ready" && this.held && this.wantPlaying) this.adapter?.pause();
         this.error = status === "error" ? detail ?? t("err.cantPlay") : null;
         this.errorReason = status === "error" ? reason ?? null : null;
         this.changed();
@@ -334,8 +412,9 @@ export class SyncEngine {
     if (!a || !this.source) return;
     // Heartbeat while ready, playing or paused, so a missed action heals within one tick.
     if (this.status === "ready" || this.status === "buffering") this.opts.send(this.snapshot("tick"));
+    if (this.joining && this.status === "ready" && a.isPlaying()) this.joining = false;
     // Watchdog: the room is playing, nothing is in the way, yet our player sits still.
-    if (this.wantPlaying && !this.blocked && this.starting !== a && this.status === "ready" && !a.isPlaying()) {
+    if (this.wantPlaying && !this.held && !this.blocked && this.starting !== a && this.status === "ready" && !a.isPlaying()) {
       if (++this.stalled >= 2) this.startPlayback();
     } else {
       this.stalled = 0;
