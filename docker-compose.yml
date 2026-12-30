@@ -9,6 +9,9 @@ services:
       - Site__PublicUrl=${SITE_PUBLIC_URL:-https://2getherwatch.com}
       - SaySift__PublicKey=${SAYSIFT_PUBLIC_KEY:-}
       - GoogleAnalytics__MeasurementId=${GA_MEASUREMENT_ID:-}
+      # Own TURN server (deploy/turn/setup.sh prints both). Used instead of Cloudflare when set. The secret stays on the server.
+      - Turn__Urls=${TURN_URLS:-}
+      - Turn__Secret=${TURN_SECRET:-}
       - CloudflareTurn__KeyId=${CLOUDFLARE_TURN_KEY_ID:-}
       - CloudflareTurn__ApiToken=${CLOUDFLARE_TURN_API_TOKEN:-}
       # GlitchTip (Sentry-compatible) DSN. Secret: stays on the server, browsers report via /api/errors.

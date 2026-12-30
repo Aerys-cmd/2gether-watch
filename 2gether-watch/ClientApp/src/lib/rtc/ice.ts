@@ -1,7 +1,7 @@
 const FALLBACK: RTCIceServer[] = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
 
 /**
- * ICE servers from the backend, which mints Cloudflare TURN credentials. TURN is what
+ * ICE servers from the backend, which hands out short-lived TURN credentials. TURN is what
  * lets people behind strict NATs and mobile carriers connect at all, so it is worth a
  * short wait; but a slow or broken endpoint must never stop the room from loading.
  */

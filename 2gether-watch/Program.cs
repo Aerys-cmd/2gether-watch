@@ -98,6 +98,8 @@ builder.Services.AddOptions<TurnOptions>()
         o.KeyId ??= Environment.GetEnvironmentVariable("CLOUDFLARE_TURN_KEY_ID");
         o.ApiToken ??= Environment.GetEnvironmentVariable("CLOUDFLARE_TURN_API_TOKEN");
     });
+builder.Services.AddOptions<TurnServerOptions>()
+    .Bind(builder.Configuration.GetSection(TurnServerOptions.SectionName));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient(nameof(IceServerProvider), c => c.Timeout = TimeSpan.FromSeconds(5));
 // Singleton so the minted-credential cache lives as long as the app.
