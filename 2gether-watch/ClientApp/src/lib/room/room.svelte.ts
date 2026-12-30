@@ -16,6 +16,7 @@ import { checkVideoLink } from "../player/linkCheck";
 import { parseHistory, recordWatched, type HistoryItem } from "../player/history";
 import { SubtitleLinkError, fetchSubtitleLink, nameFromLink, subtitleLink } from "../player/subtitleUrl";
 import { MAX_SUBTITLE_BYTES, SubtitleState, decodeSubtitleBytes, isSubsMessage, parseSubtitles, type SubtitleTrack } from "../player/subtitles";
+import { WaitEngine, isStallMessage, isWaitMessage } from "../player/wait";
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
@@ -52,6 +53,8 @@ export interface SyncView {
   /** Playing without sound until the first tap (browser autoplay policy). */
   autoMuted: boolean;
   playing: boolean;
+  /** Playing, but standing still while the room waits for someone. */
+  held: boolean;
   lastAction: (LastAction & { name: string }) | null;
 }
 
@@ -120,7 +123,13 @@ export class Room {
   linkChecking = $state(false);
   /** A playlist link is being read. */
   playlistLoading = $state(false);
-  sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, lastAction: null });
+  sync = $state<SyncView>({ source: null, status: "idle", error: null, blocked: false, autoMuted: false, playing: false, held: false, lastAction: null });
+  /** The room's setting: hold the video while someone's is loading or buffering. */
+  waitForAll = $state(true);
+  /** The peers the video is held for right now. */
+  private waitingIds = $state<string[]>([]);
+  /** The others are holding the video for us. */
+  holdingUp = $state(false);
   /** The shared "up next" list. */
   queue = $state<QueueItem[]>([]);
   /** What this room watched in the last day, most recent first (kept by the server, topped up live). */
@@ -140,6 +149,7 @@ export class Room {
   private readonly media: LocalMedia;
   readonly engine: SyncEngine;
   readonly queueEngine: QueueEngine;
+  readonly wait: WaitEngine;
   private ghostTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private clock: ReturnType<typeof setInterval> | null = null;
   private chatSeq = 0;
@@ -189,6 +199,23 @@ export class Room {
       onChange: () => this.refreshSync(),
       onFinished: () => this.onVideoFinished(),
       defersTo: from => !this.canControl && this.hasControl(from),
+      waitsForMe: () => this.wait.waitsForMe,
+    });
+    this.wait = new WaitEngine({
+      send: (msg, to) => this.relay(msg, to),
+      onChange: () => this.refreshWait(),
+      selfId: () => this.selfId,
+      here: () => this.present.map(p => p.id),
+      mayControl: id => this.hasControl(id),
+      player: {
+        url: () => this.engine.waitUrl,
+        playing: () => this.engine.playing,
+        stall: () => this.engine.stall,
+        state: () => this.engine.state,
+        hold: (on, backTo) => this.engine.hold(on, backTo),
+        leftBehind: () => this.engine.leftBehind(),
+      },
+      onSkipped: (ids, why) => this.onWentOn(ids, why),
     });
     this.queueEngine = new QueueEngine({
       send: (msg, to) => this.relay(msg, to),
@@ -215,6 +242,12 @@ export class Room {
   get hostName(): string {
     const id = this.control.owners.find(o => o !== this.selfId);
     return (id && this.peers.find(p => p.id === id)?.name) || t("theHost");
+  }
+
+  /** Names of the people the playing video is held for; empty when it isn't. */
+  get waitingFor(): string[] {
+    if (!this.sync.playing) return [];
+    return this.present.filter(p => this.waitingIds.includes(p.id)).map(p => p.name);
   }
 
   get status(): RoomStatus {
@@ -278,6 +311,7 @@ export class Room {
     this.signaling?.close();
     this.engine.destroy();
     this.queueEngine.destroy();
+    this.wait.destroy();
     this.media.stopAll();
     for (const url of this.files.values()) URL.revokeObjectURL(url);
     this.files.clear();
@@ -456,6 +490,42 @@ export class Room {
   play(): void { if (this.allowed()) this.engine.play(); }
   pause(): void { if (this.allowed()) this.engine.pause(); }
   seek(time: number): void { if (this.allowed()) this.engine.seek(time); }
+
+  /** Whether the room holds the video when someone's falls behind (for everyone). */
+  setWaitForAll(on: boolean): void {
+    if (!this.allowed() || on === this.wait.on) return;
+    this.wait.setOn(on);
+    track("wait_set", { on });
+  }
+
+  /** Stop waiting for whoever we are waiting for, for the rest of this video. */
+  goOnWithout(): void { if (this.allowed()) this.wait.skip(); }
+
+  private onWentOn(ids: string[], why: "skip" | "timeout"): void {
+    if (this.selfId && ids.includes(this.selfId)) {
+      this.reportWait(why === "skip" ? "skipped" : "timeout");
+      this.system(t("wait.wentOnYou"));
+    }
+    const names = this.peers.filter(p => ids.includes(p.id)).map(p => p.name);
+    if (names.length) this.system(t("wait.wentOn", { names: names.join(", ") }));
+  }
+
+  /** When the others began to wait for us, for the one event that says how it went. */
+  private heldUpSince: number | null = null;
+  private reportWait(outcome: "ready" | "skipped" | "timeout"): void {
+    if (this.heldUpSince === null) return;
+    const seconds = Math.round((Date.now() - this.heldUpSince) / 1000);
+    this.heldUpSince = null;
+    if (seconds >= 1) track("room_waited", { kind: this.engine.source?.kind ?? "none", seconds, outcome, peers: this.present.length });
+  }
+
+  private refreshWait(): void {
+    this.waitForAll = this.wait.on;
+    this.waitingIds = [...this.wait.waitingFor];
+    this.holdingUp = this.wait.heldUp && this.engine.playing;
+    if (this.holdingUp) this.heldUpSince ??= Date.now();
+    else this.reportWait("ready");
+  }
 
   /** Whether I may change the player; tells me why not when the room is locked. */
   private allowed(): boolean {
@@ -684,7 +754,7 @@ export class Room {
     const step = Math.min(5, Math.round((now - this.lastTick) / 1000));
     this.lastTick = now;
     if (step <= 0) return;
-    if (this.engine.playing && this.engine.source) {
+    if (this.engine.playing && !this.engine.held && this.engine.source) {
       this.watchS += step;
       if (this.present.some(p => p.link === "connected")) {
         const before = this.togetherS;
@@ -748,6 +818,8 @@ export class Room {
           this.mesh?.connectTo(id);
         }
         this.broadcastHello();
+        this.wait.update();
+        this.wait.sendStateTo();
         break;
       case "peer-joined":
         this.upsertPeer(msg.peerId);
@@ -755,9 +827,12 @@ export class Room {
         this.engine.sendStateTo(msg.peerId);
         this.queueEngine.sendStateTo(msg.peerId);
         this.sendSubtitlesTo(msg.peerId);
+        this.wait.sendStateTo(msg.peerId);
+        this.wait.update();
         break;
       case "peer-left":
         this.onPeerLeft(msg.peerId);
+        this.wait.update();
         break;
       case "relay":
         this.onRelay(msg.from, msg.payload);
@@ -792,6 +867,10 @@ export class Room {
       this.subtitles = this.subs.track;
       // Catching up as a newcomer is silent; someone adding them while we're here is worth a line.
       if (this.subtitles && payload.live) this.system(t("subs.added", { name: this.peers.find(p => p.id === from)?.name ?? t("someone") }));
+      return;
+    }
+    if (isStallMessage(payload) || isWaitMessage(payload)) {
+      if (from !== "server") this.wait.handle(from, payload);
       return;
     }
     if (isQueueMessage(payload)) {
@@ -994,6 +1073,13 @@ export class Room {
   }
 
   private refreshSync(): void {
+    this.showSync();
+    // The player's state decides whether the room waits, and a hold in turn changes the player.
+    this.wait.update();
+    this.refreshWait();
+  }
+
+  private showSync(): void {
     const e = this.engine;
     if (e.source) this.hadVideo = true;
     if (e.source && e.source.url !== this.lastSourceUrl && e.source.kind !== "file") {
@@ -1014,6 +1100,7 @@ export class Room {
       blocked: e.blocked,
       autoMuted: e.autoMuted,
       playing: e.playing,
+      held: e.held && e.playing,
       lastAction: la ? { ...la, name: la.by === "self" ? t("you") : this.peers.find(p => p.id === la.by)?.name ?? t("someone") } : null,
     };
   }
