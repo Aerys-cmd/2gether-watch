@@ -369,6 +369,15 @@ const en = {
   "mixer.noVideo": "No video yet. Your level is kept for when one starts.",
   "mixer.empty": "When someone joins, you can turn their voice up or down here.",
   "mixer.private": "Only you hear this mix. Everyone sets their own.",
+  // Calling someone back to a tab in the background
+  "alerts.title": "When this tab is in the background",
+  "alerts.sound": "Play a sound when someone joins or writes",
+  "alerts.notify": "Show a notification too",
+  "alerts.denied": "Notifications are blocked for this site in your browser's settings.",
+  "alerts.promise": "In another tab? A sound will tell you when they arrive.",
+  "alerts.notifyMe": "Send me a notification too",
+  "alerts.notifyOn": "You'll get a notification too",
+  "alerts.joinedBody": "They're waiting for you in the room.",
 
   // Keyboard shortcuts list
   "keys.title": "Keyboard shortcuts",

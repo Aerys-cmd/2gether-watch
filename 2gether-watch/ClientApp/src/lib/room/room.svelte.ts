@@ -19,6 +19,7 @@ import { MAX_SUBTITLE_BYTES, SubtitleState, decodeSubtitleBytes, isSubsMessage, 
 import { RateLimit, isReaction, type Reaction } from "../chat/reactions";
 import type { AdapterEvents, PlayerAdapter, PlayerStatus } from "../player/adapter";
 import type { VideoSource } from "../player/source";
+import type { Activity } from "../ui/alerts.svelte";
 import { browserKey, clientId, hasSavedName, loadName, sanitizeName, saveName } from "./identity";
 import {
   bucket, crossedMilestones, noteRoomVisit, noteTogetherVisit, setVisitorProperties, track,
@@ -88,6 +89,8 @@ export interface RoomDeps {
   createAdapter: (source: VideoSource, events: AdapterEvents) => PlayerAdapter;
   /** The <video> a shared file plays in (the Stage's own). */
   videoElement?: () => HTMLVideoElement | null;
+  /** Someone else came in or wrote (not what a newcomer finds here, nor a reconnect). */
+  onActivity?: (a: Activity) => void;
 }
 
 /** Why sharing a file didn't start, for the message and analytics. */
@@ -176,9 +179,11 @@ export class Room {
   private files = new Map<string, string>();
   private fileAdapter: RemoteFileAdapter | null = null;
   private readonly subs = new SubtitleState();
+  private readonly onActivity: (a: Activity) => void;
 
   constructor(roomId: string, deps: RoomDeps) {
     this.roomId = roomId;
+    this.onActivity = deps.onActivity ?? (() => {});
     let created: string | null = null;
     try { created = sessionStorage.getItem("2gw_created"); } catch { /* private mode */ }
     this.role = created === roomId ? "creator" : "guest";
@@ -813,6 +818,7 @@ export class Room {
       const peer = this.peers.find(p => p.id === from);
       const name = peer?.name ?? sanitizeName(payload.name, t("someone"));
       this.pushChat({ kind: "message", id: ++this.chatSeq, from, name, text, ts: Date.now() });
+      this.onActivity({ kind: "message", name, text });
     }
   }
 
@@ -833,7 +839,9 @@ export class Room {
     if (returning) {
       this.dropGhost(returning.id);
     } else if (!wasNamed) {
-      this.system(t(this.foundOnArrival.has(from) ? "chat.here" : "chat.joined", { name: peer.name }));
+      const here = this.foundOnArrival.has(from);
+      this.system(t(here ? "chat.here" : "chat.joined", { name: peer.name }));
+      if (!here) this.onActivity({ kind: "joined", name: peer.name });
       if (!this.everHadPeer) {
         this.everHadPeer = true;
         track("first_peer_joined", { role: this.role, wait_s: Math.round((Date.now() - this.openedAt) / 1000) });

@@ -70,6 +70,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `reaction` | `emoji` |
 | `mixer_open` | `where` (stage / people / more) — opened the sound mixer |
 | `mixer_set` | `target` (video / voice), `change` (volume / mute) — first time per visit for each pair; never names who |
+| `alerts_set` | `kind` (sound / notify), `on` (for notify: whether it ended up on, so false also means the browser said no), `where` (invite / mixer) — changed how a background tab calls them back |
+| `alert_return` | `kind` (joined: someone arrived / message: only chat), `count` (arrivals and messages missed), `away_s` — came back to the room's tab after something happened there |
 | `ui_feature` | `feature` (cinema / fullscreen / phone_fullscreen: the full screen button on a phone / pip: the video floated in picture-in-picture / pip_screen: someone's screen share floated / people_window: the people were floated in their own small window / shortcuts: the keyboard shortcuts list was opened) |
 | `language_changed` | `from`, `to` (en / tr / es / pt / de / fr), `where` (home / room) — picked a language by hand |
 | `room_lock`, `room_unlock`, `room_grant`, `room_revoke`, `room_transfer`, `room_kick` | (none) — host controls |

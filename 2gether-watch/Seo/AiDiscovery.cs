@@ -68,6 +68,7 @@ public static class AiDiscovery
             - Subtitles: load an .srt, .vtt or .ass file (or paste a link to one) and everyone sees it, with a shared timing fix. They stay on the picture when a video link or shared file floats in its own small window (Chrome, Edge on desktop).
             - Sync: play, pause and seek are shared; everyone stays on the same second. Shared queue (anyone can vote for what plays next) and "watched earlier" history.
             - Calls: voice and video calls built in (peer-to-peer WebRTC, encrypted), a small floating window with everyone in it over other tabs (Chrome, Edge, Firefox on desktop), per-person volume mixer, emoji reactions, live chat.
+            - Alerts: with the room in a background tab, a soft sound and a count in the tab title when someone joins or writes, plus a browser notification if you turn it on (notifications on computers only; no alerts on iPhone/iPad).
             - Screen sharing: from a desktop browser, with sound where the browser allows it.
             - Host controls: the room creator can lock playback, give or take control, hand over the room and remove people.
             - Privacy: rooms are private links. Video, voice and screen go directly between participants and never pass through the server; the server only relays small sync and chat messages.
