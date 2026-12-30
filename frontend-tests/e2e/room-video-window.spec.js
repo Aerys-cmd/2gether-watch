@@ -141,7 +141,10 @@ test("in a locked room a guest can float the film but not steer it", async ({ br
   await expect(win.getByTestId("vw-play")).toBeDisabled();
   await expect(win.getByTestId("vw-forward")).toBeDisabled();
   await expect(win.getByTestId("vw-subs")).toBeEnabled();
-  await win.getByTestId("vw-exit").click();
+  // The button closes the window it is in, sometimes before click() has reported back; what counts is that it closed.
+  const closed = win.waitForEvent("close");
+  await win.getByTestId("vw-exit").click().catch(e => { if (!/has been closed/.test(String(e))) throw e; });
+  await closed;
   await expect(b.page.locator("video.surface")).toBeVisible();
   for (const p of [a, b]) await p.context.close();
 });
