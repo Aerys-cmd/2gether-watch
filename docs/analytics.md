@@ -35,6 +35,8 @@ in parameters (the room id is already in the page path; nothing else needs it).
 | `pwa_install_choice` | `outcome`: accepted / dismissed — answer to the browser's install dialog |
 | `pwa_installed` | (none) — the browser installed the app |
 | `pwa_launch` | (none) — the homepage was opened from the installed app (standalone); its page view also has `?source=pwa` |
+| `home_room_reopened` | `days` (since they were last in it), `had_company` (someone else had been there) — went back into a room from "Your rooms" on the homepage |
+| `home_room_removed` | (none) — took a room off that list |
 | `room_join_by_id` | (none) — joined with a code from the homepage |
 | `room_open` | `role`, `visits` (bucket), `returning`, `days_since_first` |
 | `name_set` | `from_prompt` (first-visit name card or later rename) |

@@ -13,6 +13,10 @@ public sealed class HomeText
     public required string Language { get; init; }
     public required string RoomFull { get; init; }
     public required string Dismiss { get; init; }
+    public required string RecentTitle { get; init; }
+    public required string RecentNote { get; init; }
+    public required string RecentRoom { get; init; } // {id}: a room with no names or video to show
+    public required string RecentRemove { get; init; } // {room}
     public required string HeroHtml { get; init; }
     public required string Lede { get; init; }
     public required string StartLabel { get; init; }
@@ -73,6 +77,10 @@ public sealed class HomeText
         Language = "Language",
         RoomFull = "That room is full (10 people). Start your own, or try another link.",
         Dismiss = "Dismiss",
+        RecentTitle = "Your rooms",
+        RecentNote = "Kept only in this browser.",
+        RecentRoom = "Room {id}",
+        RecentRemove = "Remove from the list: {room}",
         HeroHtml = "Watch together.<br><em>Same second.</em><br>Any distance.",
         Lede = "Start a room, send one link, press play. Everyone sees the same frame, hears each other and chats on the side.",
         StartLabel = "Paste a YouTube, Vimeo or Twitch link · optional",
@@ -143,6 +151,10 @@ public sealed class HomeText
         Language = "Dil",
         RoomFull = "O oda dolu (10 kişi). Kendi odanı aç ya da başka bir link dene.",
         Dismiss = "Kapat",
+        RecentTitle = "Son odaların",
+        RecentNote = "Yalnızca bu tarayıcıda saklanır.",
+        RecentRoom = "Oda {id}",
+        RecentRemove = "Listeden kaldır: {room}",
         HeroHtml = "Birlikte izleyin.<br><em>Aynı saniyede.</em><br>Her mesafeden.",
         Lede = "Bir oda aç, tek bir link gönder, oynat. Herkes aynı kareyi görür, birbirini duyar ve yanda sohbet eder.",
         StartLabel = "YouTube, Vimeo veya Twitch linki yapıştır · isteğe bağlı",
@@ -213,6 +225,10 @@ public sealed class HomeText
         Language = "Idioma",
         RoomFull = "Esa sala está llena (10 personas). Crea la tuya o prueba otro enlace.",
         Dismiss = "Cerrar",
+        RecentTitle = "Tus salas",
+        RecentNote = "Solo se guardan en este navegador.",
+        RecentRoom = "Sala {id}",
+        RecentRemove = "Quitar de la lista: {room}",
         HeroHtml = "Mirar juntos.<br><em>El mismo segundo.</em><br>A cualquier distancia.",
         Lede = "Crea una sala, envía un enlace y dale a reproducir. Todos ven el mismo fotograma, se escuchan y chatean al lado.",
         StartLabel = "Pega un enlace de YouTube, Vimeo o Twitch · opcional",
@@ -283,6 +299,10 @@ public sealed class HomeText
         Language = "Idioma",
         RoomFull = "Essa sala está cheia (10 pessoas). Crie a sua ou tente outro link.",
         Dismiss = "Fechar",
+        RecentTitle = "Suas salas",
+        RecentNote = "Ficam salvas só neste navegador.",
+        RecentRoom = "Sala {id}",
+        RecentRemove = "Remover da lista: {room}",
         HeroHtml = "Assistam juntos.<br><em>No mesmo segundo.</em><br>A qualquer distância.",
         Lede = "Crie uma sala, mande um link e dê play. Todo mundo vê o mesmo quadro, se ouve e conversa no chat ao lado.",
         StartLabel = "Cole um link do YouTube, Vimeo ou Twitch · opcional",
@@ -353,6 +373,10 @@ public sealed class HomeText
         Language = "Sprache",
         RoomFull = "Dieser Raum ist voll (10 Leute). Starte deinen eigenen oder probier einen anderen Link.",
         Dismiss = "Schließen",
+        RecentTitle = "Deine Räume",
+        RecentNote = "Nur in diesem Browser gespeichert.",
+        RecentRoom = "Raum {id}",
+        RecentRemove = "Aus der Liste entfernen: {room}",
         HeroHtml = "Zusammen schauen.<br><em>Dieselbe Sekunde.</em><br>Jede Entfernung.",
         Lede = "Raum starten, einen Link schicken, Play drücken. Alle sehen dasselbe Bild, hören sich und chatten nebenbei.",
         StartLabel = "YouTube-, Vimeo- oder Twitch-Link einfügen · optional",
@@ -423,6 +447,10 @@ public sealed class HomeText
         Language = "Langue",
         RoomFull = "Ce salon est plein (10 personnes). Crée le tien ou essaie un autre lien.",
         Dismiss = "Fermer",
+        RecentTitle = "Tes salons",
+        RecentNote = "Gardés uniquement dans ce navigateur.",
+        RecentRoom = "Salon {id}",
+        RecentRemove = "Retirer de la liste : {room}",
         HeroHtml = "Regardez ensemble.<br><em>À la même seconde.</em><br>À toute distance.",
         Lede = "Crée un salon, envoie un lien, lance la lecture. Tout le monde voit la même image, s'entend et discute à côté.",
         StartLabel = "Colle un lien YouTube, Vimeo ou Twitch · facultatif",
