@@ -37,8 +37,26 @@ p { margin: 0; }
 .banner span { flex-grow: 1; }
 .banner button { background: none; border: 0; color: inherit; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 
+/* Your rooms: one row that scrolls sideways, so the link field stays near the top. */
+.recent { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.recent[hidden] { display: none; }
+.recent h2 { font: 700 18px var(--display); letter-spacing: -0.01em; }
+.recent p { font-size: 13px; color: var(--muted); }
+.recent ul { flex: 0 0 calc(100% + 6px); min-width: 0; list-style: none; margin: 4px -3px 0; padding: 3px; display: flex; gap: 12px; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.recent li { flex: 0 1 280px; min-width: 210px; position: relative; display: flex; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); transition: border-color .15s; }
+.recent li:hover { border-color: var(--field); }
+.recent a { flex: 1; min-width: 0; padding: 12px 48px 12px 16px; border-radius: 13px; display: flex; flex-direction: column; gap: 2px; color: var(--text); text-decoration: none; }
+.recent strong { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent .sub { display: flex; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.recent .video { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.recent .when { flex: none; }
+.recent .video + .when::before { content: "·"; margin: 0 6px; }
+.recent button { position: absolute; right: 2px; top: 50%; width: 44px; height: 44px; margin-top: -22px; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.recent button:hover { color: var(--text); }
+
 /* Hero */
 .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; padding: 80px 0 96px; }
+.recent:not([hidden]) + script + .hero { padding-top: 48px; }
 .hero-copy { display: flex; flex-direction: column; gap: 28px; }
 .hero h1 { font: 700 60px/1.02 var(--display); letter-spacing: -0.035em; }
 .hero h1 em { font-style: normal; color: var(--accent); }
@@ -153,6 +171,11 @@ p { margin: 0; }
   .logo { font-size: 18px; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 36px 0 48px; }
   .hero-copy { gap: 22px; }
+  .recent { margin-top: 16px; }
+  .recent ul { flex-basis: calc(100% + 23px); margin-right: -20px; padding-right: 20px; }
+  .recent li { flex: 0 0 min(260px, 76vw); }
+  .recent li:only-child { flex-basis: 100%; }
+  .recent:not([hidden]) + script + .hero { padding-top: 28px; }
   .paste .field { height: 58px; font-size: 16px; }
   .paste-btn { height: 44px; }
   .demo { grid-template-columns: minmax(0, 1fr); gap: 24px; }
@@ -199,7 +222,7 @@ p { margin: 0; }
 .start .promises li:nth-child(3) { animation-delay: 380ms; }
 .preview { animation: pop-in 0.3s var(--ease-out); }
 .paste .field[aria-invalid="true"] { animation: shake 0.32s var(--ease-out); }
-.banner { animation: enter-up 0.4s var(--ease-out); }
+.banner, .recent li { animation: enter-up 0.4s var(--ease-out); }
 
 .btn-primary, .btn-raise, .paste-btn, .btn-ghost {
   transition: background-color .15s, border-color .15s, color .15s, box-shadow .25s, transform .15s var(--ease-out);

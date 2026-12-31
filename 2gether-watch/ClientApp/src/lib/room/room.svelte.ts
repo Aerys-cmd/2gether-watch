@@ -24,6 +24,7 @@ import {
   bucket, crossedMilestones, noteRoomVisit, noteTogetherVisit, setVisitorProperties, track,
   type VideoVia, type VisitorStats,
 } from "./analytics";
+import { enterRecent, forgetRecent, updateRecent } from "./recent";
 
 export interface Peer {
   id: string;
@@ -148,6 +149,8 @@ export class Room {
   private reactionSeq = 0;
   private readonly reactionLimit = new RateLimit(5, 2000);
   private everHadPeer = false;
+  /** Everyone met on this visit (clientId → latest name), for "Your rooms" on the homepage. */
+  private met = new Map<string, string>();
   /** Who was already in the room when we arrived: they are "here", not "joined". */
   private foundOnArrival = new Set<string>();
   // Funnel bookkeeping for the end-of-visit summary.
@@ -660,6 +663,7 @@ export class Room {
   private sendSummary(): void {
     if (this.summarySent) return;
     this.summarySent = true;
+    this.rememberRoom();
     track("room_session", {
       role: this.role,
       duration_s: Math.round((Date.now() - this.openedAt) / 1000),
@@ -727,6 +731,7 @@ export class Room {
       case "kicked":
         this.connection = "kicked";
         track("room_kicked");
+        forgetRecent(this.roomId);
         this.mesh?.close();
         this.mesh = null;
         this.engine.destroy();
@@ -736,6 +741,7 @@ export class Room {
         this.onControl(msg.state);
         break;
       case "self":
+        if (!this.selfId) enterRecent(this.roomId);
         this.selfId = msg.peerId;
         this.rebuildMesh(msg.peerId);
         break;
@@ -847,6 +853,8 @@ export class Room {
     if (!h.reply && !peer.video && this.engine.source) this.engine.sendStateTo(from);
     if (!h.reply) this.sendHello(from, true);
     this.feedFile();
+    if (cid) this.met.set(cid, peer.name);
+    this.rememberRoom();
   }
 
   private onControl(next: RoomControlState): void {
@@ -1032,6 +1040,15 @@ export class Room {
     const title = this.titles.get(url);
     const h = this.history.find(i => i.url === url);
     if (title && h && h.title !== title) h.title = title;
+    this.rememberRoom();
+  }
+
+  /** Keeps this room's entry in "Your rooms" (this browser only) up to date. */
+  private rememberRoom(): void {
+    if (!this.selfId) return;
+    // Our own phone next to the laptop isn't company.
+    const people = [...this.met.values()].filter(n => n !== this.name);
+    updateRecent(this.roomId, { people, video: this.history[0]?.title ?? "" });
   }
 
   private system(text: string): void {

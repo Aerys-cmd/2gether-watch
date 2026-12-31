@@ -170,6 +170,80 @@
             <button type="button" aria-label="@t.Dismiss" data-dismiss><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
         </div>
 
+        @* The last rooms opened in this browser, written by the room app (ClientApp lib/room/recent.ts).
+           Filled right here, before the first paint, so the page doesn't jump. *@
+        <section id="recent" class="recent" aria-labelledby="recentTitle" hidden data-testid="home-recent">
+            <h2 id="recentTitle">@t.RecentTitle</h2>
+            <p>@t.RecentNote</p>
+            <ul></ul>
+        </section>
+        <script>
+            (function () {
+                const KEY = "2gw_rooms";
+                const TEXT = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new { room = t.RecentRoom, remove = t.RecentRemove }));
+                const box = document.getElementById("recent"), list = box.querySelector("ul");
+                const DAY = 86400000;
+
+                function read() {
+                    try {
+                        const rooms = JSON.parse(localStorage.getItem(KEY) || "[]");
+                        return rooms.filter(r => r && /^[A-Za-z0-9_-]{1,64}$/.test(r.id) && Number.isFinite(r.at));
+                    } catch { return []; }
+                }
+                function ago(at) {
+                    const f = new Intl.RelativeTimeFormat("@lang.Locale", { numeric: "auto" });
+                    const min = Math.max(0, Math.round((Date.now() - at) / 60000));
+                    if (min < 1) return f.format(0, "second");
+                    if (min < 60) return f.format(-min, "minute");
+                    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / DAY);
+                    if (days < 1 || min < 360) return f.format(-Math.round(min / 60), "hour");
+                    return days < 30 ? f.format(-days, "day") : f.format(-Math.round(days / 30), "month");
+                }
+                function add(parent, tag, cls, text) {
+                    const el = document.createElement(tag);
+                    if (cls) el.className = cls;
+                    if (text) el.textContent = text; // names and titles come from other people: text only
+                    return parent.appendChild(el);
+                }
+                function render() {
+                    const rooms = read();
+                    list.textContent = "";
+                    box.hidden = !rooms.length;
+                    for (const r of rooms) {
+                        const people = (Array.isArray(r.people) ? r.people : []).filter(p => typeof p === "string").join(", ");
+                        const video = typeof r.video === "string" ? r.video : "";
+                        const name = people || video || TEXT.room.replace("{id}", () => r.id);
+                        const li = add(list, "li");
+                        const a = add(li, "a");
+                        a.href = "/room/" + r.id;
+                        add(a, "strong", "", name);
+                        const sub = add(a, "span", "sub");
+                        if (people && video) add(sub, "span", "video", video);
+                        add(sub, "span", "when", ago(r.at));
+                        a.addEventListener("click", () => {
+                            track("home_room_reopened", { days: Math.floor((Date.now() - r.at) / DAY), had_company: !!people });
+                            keepLang();
+                        });
+                        const x = add(li, "button");
+                        x.type = "button";
+                        x.setAttribute("aria-label", TEXT.remove.replace("{room}", () => name));
+                        x.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+                        x.addEventListener("click", () => {
+                            const i = [...list.children].indexOf(li);
+                            try { localStorage.setItem(KEY, JSON.stringify(read().filter(o => o.id !== r.id))); } catch { }
+                            track("home_room_removed");
+                            render();
+                            const next = list.children[Math.min(i, list.children.length - 1)];
+                            (next ? next.querySelector("button") : document.getElementById("videoInput")).focus();
+                        });
+                    }
+                }
+                render();
+                // Back from a room, the browser may show this page as it was before.
+                addEventListener("pageshow", e => { if (e.persisted) render(); });
+            })();
+        </script>
+
         <section class="hero">
             <div class="hero-copy">
                 <h1>@Html.Raw(t.HeroHtml)</h1>
